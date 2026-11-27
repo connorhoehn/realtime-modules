@@ -1,6 +1,6 @@
 # Deck layout: the scene model
 
-`layoutDeck(spec, theme, fonts, options?)` turns a validated `DeckSpec` into one **scene** per slide (plus the Sources slide) and a list of **findings**. Four painters read the scenes: `./deck/paint-pptx`, `./deck/paint-svg`, `./deck/paint-pdf` and `./deck/paint-png`. Layout is written once; painters switch on element kind only and never on the slide layout.
+`layoutDeck(spec, theme, fonts, options?)` (`theme` a `DeckThemeSpec`, or the older `LayoutTheme`) turns a validated `DeckSpec` into one **scene** per slide (plus the Sources slide) and a list of **findings**. Four painters read the scenes: `./deck/paint-pptx`, `./deck/paint-svg`, `./deck/paint-pdf` and `./deck/paint-png`. Layout is written once; painters switch on element kind only and never on the slide layout.
 
 ## Units and stage
 
@@ -11,17 +11,28 @@ Points (72 per inch) on a 960 x 540 stage (13.333 x 7.5 in). The SVG uses points
 | Kind | Carries |
 | --- | --- |
 | `text` | a box, role, font pair, style, size, colour, exact line pitch, letter spacing, alignment, paragraphs, `usedHeight` |
-| `rect` | a box, fill or none, optional stroke (colour, width, dashed) |
+| `rect` | a box, fill or none, optional stroke (colour, width, dashed), optional corner `radius` |
 | `line`, `polyline`, `circle` | geometry, colour, width |
+| `polygon` | points and a fill (pie wedges; only inside a chart's `parts`) |
 | `image` | a frame, an asset id (null today), alt text, fit; no bytes |
 | `chart` | data (labels, series with colours) plus every decision layout made (axis min, max and step, label skip, legend, fonts, line width) and drawn `parts` |
 | `table` | column widths, rows with measured heights, cells (text, style, colour, link), padding, rule colour and drawn `parts` |
 
-`parts` of a chart or table are only text, rect, line, polyline and circle.
+`parts` of a chart or table are only text, rect, line, polyline, circle and polygon.
 
 ## Two forms of every paragraph
 
 Each paragraph carries its text **unbroken** (`text`, whitespace collapsed) and its **measured lines** (`lines`: text, left offset, baseline from the box top, width). PowerPoint gets the unbroken text, so it stays editable, and is told everything that decides where it breaks lines: the office family, size, zero insets, the exact pitch, the hanging bullet indent and the space before. SVG and PDF draw the measured lines at their baselines. Agreement rests on the font pair being metric-identical. The first baseline centres the font's ascent plus descent in the line pitch.
+
+## Themes
+
+A theme is data, `DeckThemeSpec` (`themes.ts`): colour roles (`background`, `surface`, `text`, `muted`, `accent`, `accentInk`, `rule`, six to eight `series`), a type scale by role (`display`, `title`, `subtitle`, `body`, `caption`, each a size and a weight), a font pair from `FONT_PAIRS`, an optional logo (`{ assetId, placement }`: top-left or top-right above the eyebrow, or footer-left or footer-right in the footer row, which then makes room), `ruleWeight` (the accent rule's height), `cornerRadius` (panels; a `rect` carries `radius` only when it is above 0) and `footer` (`deckTitle`, `pageNumbers`; neither means no footer element).
+
+- The built-ins `product`, `engineering` and `plain` carry exactly the old palette, and their type scale gives the old title steps: a cover runs from `display` down by 4 to `title`, a section from halfway between them down by 2, a content slide `title`, -2, -4 (`titleSteps`). `layoutThemeOf(spec)` is the one place a spec becomes the palette layout draws with.
+- `validateDeckTheme` checks hex colours, size bounds, the font pair and contrast (`CONTRAST_PAIRS`): text and muted on the background, text on the surface, the accent on the background, the accent ink on the accent. A pair whose roles are only display or title needs 3:1, any other 4.5:1; the accent sets the eyebrow and links, so it needs 4.5:1. Muted text never sits on the surface in any layout, so that pair is not checked (`product` would fail it at 4.34:1).
+- `deckThemeFromTokens(tokens, brand?)` maps design-token values to a theme and fixes contrast in 5% steps toward black or white, listing every change in `adjustments`. The caller passes the token values; the engine never imports the design system.
+
+**The reference rule.** A deck names its theme and never describes it: `DeckSpec.theme` is a built-in name or `{ ref }`, a theme id the host resolves (and validates) before calling `layoutDeck`. The validator refuses a theme object carrying anything but `ref`. `DECK_THEME_RULE` is the sentence a model is given; the host appends the ids it offers.
 
 ## Fonts
 
@@ -38,11 +49,29 @@ A font pair is `{ office, embedded }`: `Calibri`/`Carlito` for `product`, `Arial
 
 A painter converts units, maps colours and fonts to its format, and draws. It may not measure, wrap, shrink, move or drop anything, and may not branch on slide layout. Allowed format-specific choices: PowerPoint's `fit: shrink` as a safety net only, and the SVG drawing a link as plain text (the SVG must stay inert: no `href` or `src`). An `image` element draws nothing until assets exist; the layout draws its frame and caption.
 
+## The layouts
+
+| Layout | Payload | Limits | Draws |
+| --- | --- | --- | --- |
+| `key-figures` | `figures` | 2 to 4; value 12, label 60, delta 24 characters | a hairline, the value at the display size in the accent, the label (3 lines), the delta; the block centred in the body |
+| `table` | `table: { header, rows }` | 1 to 5 columns, 1 to 8 rows, cells 40 characters | a native table; columns share the width by their widest cell (at least 80 pt) |
+| `comparison` | `comparison: { left, right, verdict? }` | 1 to 5 points of 120 characters, titles 40, verdict 140 | two headed columns of bullets, the verdict under a rule |
+| `timeline` | `timeline` | 3 to 6 steps; date 16, label 40, detail 80 | dates above a line with a dot per step, labels (3 lines) and details below, centred |
+| `agenda` | `agenda: { items, current? }` | 1 to 6 items of 80 characters | a numbered marker per row; the current one filled with the accent and set bold |
+| `closing` | `closing: { line, nextSteps?, contact? }` | line 100, 1 to 3 steps of 120, contact 100 | the closing line at the title size, next steps as bullets, the contact at the bottom |
+
+Charts also take `stacked-bar` (the axis holds each label's positive and negative totals) and `pie` (one series, values 0 or more, at most 6 slices; wedges are `polygon` parts and a legend with shares; PowerPoint gets a native pie). A layout's payload is refused on any other layout. The new layouts do not draw `bullets`. Region names in findings: `figure n value`, `figure n label`, `table`, `left points`, `verdict`, `step n label`, `item n`, `closing line`, `next steps`, `contact`, and so on.
+
+## Capacity
+
+`slideCapacity(layout, theme, fonts)` reports, per text region of a layout and for its worst case (four figures, six steps, a comparison with a verdict), the lines it holds, the one-line items of a list (gaps counted) and the characters of ordinary prose per line (`CAPACITY_SAMPLE`'s mean advance). It reads the same geometry and rules as the layouts, and tests hold it to them (the reported items fit; one more overflows). It is advice for a prompt: the stored-deck caps are unchanged (8 bullets of 200 characters still validate and still overflow), and `layoutDeck`'s findings remain the measured truth.
+
 ## Adding a layout
 
 1. Add the layout name and payload to `DeckSpec` and its validator.
-2. Write one `LayoutFn` in `layouts.ts`: build elements from regions in `GEOMETRY`, set text with `setText`, `fitTitle` or `fitBody`, and report anything that does not fit with `reportOverflow`.
-3. Add a slide using it to the test fixtures; the region and determinism tests then cover it, and the snapshots show it. No painter changes unless the layout needs a new element kind.
+2. Write one `LayoutFn` in `layouts.ts`: start from `furniture(ctx, slide, 'content')`, build elements from regions in `GEOMETRY`, take sizes from `ctx.deckTheme.typeScale` and colours from `ctx.theme`, set text with `setText`, `fitTitle` or `fitBody`, and report anything that does not fit with `reportOverflow`.
+3. Add its regions to `slideCapacity` (`capacity.ts`).
+4. Add a slide using it to the test fixtures; the region and determinism tests then cover it, and the snapshots show it. No painter changes unless the layout needs a new element kind.
 
 ## Known limits
 
