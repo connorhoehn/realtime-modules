@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+A deck layout model and four painters over it. Additive: `./deck` (`renderPptx`, `renderSlideSvg`, `renderDeckPreview`, the validator and the limits) is unchanged, and nothing switches to the new model yet.
+
+- **`./deck/layout`** (browser-safe). `layoutDeck(spec, theme, fonts, options?)` returns `{ stage, scenes, findings }`: one scene per slide plus the Sources slide on a 960 x 540 point stage, with elements from a closed union (`text`, `rect`, `line`, `polyline`, `circle`, `image`, `chart`, `table`). A text element carries each paragraph unbroken (for PowerPoint) and as measured lines with baselines (for SVG and PDF). Pure and deterministic; font metrics come from the caller (`FontMetrics`, or `metricsFromTables` for plain data). `layoutTheme(name)` gives the existing palettes with a font pair (`Calibri`/`Carlito`, `Arial`/`Liberation Sans`; `engineering` uses the Arial pair until a monospace pair is bundled). Findings `{ slideId, kind: 'overflow' | 'title-wrapped' | 'crowded', region, detail, byPoints? }`: titles shrink through fixed steps then wrap; body text keeps its size and overflow is reported, never shrunk. The Sources slide is now a table (Source, Document); `options.sourceLink` can link its rows. See `src/deck/layout/README.md`.
+- **`./deck/fonts`** (Node only). Carlito 1.104 and Liberation Sans 2.1.5 (regular, bold, italic; SIL Open Font License 1.1, licences in `assets/fonts/`) and `loadBundledFonts()` / `loadFontMetrics(files)` with fontkit.
+- **Painters** (Node only, one subpath each): `./deck/paint-pptx` `paintPptx(layout)` (native charts and tables, explicit sizes, zero insets, exact line pitch, office font family, `kern="100"` on every run, `fit: shrink` as a safety net); `./deck/paint-svg` `paintSvg(layout)` / `paintSceneSvg(scene)` (points as user units, inert: no `href` or `src`); `./deck/paint-pdf` `paintPdf(layout, { fonts })` (pdfkit, embedded subset fonts, selectable text, a bookmark per slide, vector charts); `./deck/paint-png` `paintPng(scene, { fonts, width })` (resvg with explicit font files; throws, without calling resvg, on a family or style it was not given, since resvg kills the process otherwise).
+- **Dependencies.** `pdfkit` 0.21.0, `fontkit` 3.0.0, `@resvg/resvg-js` 2.6.2 and `jszip` 3.10.2 (moved from devDependencies) are `optionalDependencies`. fontkit is ES-module only, so the fonts, PDF and PNG subpaths need a Node with `require(esm)` (20.19+ or 22.12+); jest turns those packages into CommonJS with `test/jest-esm-transform.cjs`. `package-lock.json` is not updated yet: run `npm install` once before a release.
+
 ## 0.151.0 — 2026-11-19
 
 An interview recording that starts mid-call shows to the candidate. Additive.
