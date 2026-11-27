@@ -4,7 +4,7 @@ import { validateDeckSpec, type DeckSpec } from '../../src/deck/DeckSpec';
 import { loadBundledFonts } from '../../src/deck/fonts';
 import {
   GEOMETRY, STAGE_HEIGHT, STAGE_WIDTH, layoutDeck, layoutTheme, metricsFromTables, niceAxis, sceneFaces,
-  type FontMetrics, type Frame, type SceneElement, type TextElement,
+  type DrawnElement, type FontMetrics, type Frame, type SceneElement, type TextElement,
 } from '../../src/deck/layout';
 import { Measurer } from '../../src/deck/layout/metrics';
 import { fitBody, fitTitle, setText, type FitContext } from '../../src/deck/layout/text';
@@ -26,11 +26,12 @@ const inside = (f: Frame, r: Frame): boolean =>
   f.x >= r.x - EPS && f.y >= r.y - EPS && f.x + f.w <= r.x + r.w + EPS && f.y + f.h <= r.y + r.h + EPS;
 const STAGE = { x: 0, y: 0, w: STAGE_WIDTH, h: STAGE_HEIGHT };
 
-function frameOf(e: SceneElement): Frame {
+function frameOf(e: SceneElement | DrawnElement): Frame {
   switch (e.kind) {
     case 'line': return { x: Math.min(e.x1, e.x2), y: Math.min(e.y1, e.y2), w: Math.abs(e.x2 - e.x1), h: Math.abs(e.y2 - e.y1) };
     case 'circle': return { x: e.cx - e.r, y: e.cy - e.r, w: 2 * e.r, h: 2 * e.r };
-    case 'polyline': {
+    case 'polyline':
+    case 'polygon': {
       const xs = e.points.map((p) => p[0]); const ys = e.points.map((p) => p[1]);
       return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
     }

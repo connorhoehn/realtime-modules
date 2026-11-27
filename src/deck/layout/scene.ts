@@ -84,6 +84,8 @@ export interface TextElement extends Frame {
 export interface RectElement extends Frame {
   kind: 'rect';
   fill: string | null;
+  /** Corner radius in points; absent for a square rect. */
+  radius?: number;
   stroke: { color: string; width: number; dash: boolean } | null;
 }
 
@@ -112,6 +114,13 @@ export interface CircleElement {
   fill: string;
 }
 
+/** A filled polygon (pie wedges). Only inside a chart's `parts`. */
+export interface PolygonElement {
+  kind: 'polygon';
+  points: Array<[number, number]>;
+  fill: string;
+}
+
 /** An image frame. No bytes ride the scene; painters resolve `assetId` (none do yet). */
 export interface ImageElement extends Frame {
   kind: 'image';
@@ -121,7 +130,7 @@ export interface ImageElement extends Frame {
 }
 
 /** The primitives charts and tables are drawn from. */
-export type DrawnElement = TextElement | RectElement | LineElement | PolylineElement | CircleElement;
+export type DrawnElement = TextElement | RectElement | LineElement | PolylineElement | CircleElement | PolygonElement;
 
 /**
  * A chart is data and drawing at once. PowerPoint gets a native chart from the

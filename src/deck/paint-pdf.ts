@@ -31,6 +31,8 @@ interface PdfDoc {
   addPage(opts: { size: [number, number]; margin: number }): PdfDoc;
   outline: { addItem(title: string): unknown };
   rect(x: number, y: number, w: number, h: number): PdfDoc;
+  roundedRect(x: number, y: number, w: number, h: number, r: number): PdfDoc;
+  closePath(): PdfDoc;
   circle(x: number, y: number, r: number): PdfDoc;
   moveTo(x: number, y: number): PdfDoc;
   lineTo(x: number, y: number): PdfDoc;
@@ -75,14 +77,25 @@ function draw(doc: PdfDoc, e: SceneElement | DrawnElement): void {
   switch (e.kind) {
     case 'text': drawText(doc, e); return;
     case 'rect':
-      if (e.fill) doc.rect(e.x, e.y, e.w, e.h).fill(e.fill);
+    {
+      const shape = (): PdfDoc => (e.radius ? doc.roundedRect(e.x, e.y, e.w, e.h, e.radius) : doc.rect(e.x, e.y, e.w, e.h));
+      if (e.fill) shape().fill(e.fill);
       if (e.stroke) {
-        doc.rect(e.x, e.y, e.w, e.h).lineWidth(e.stroke.width);
+        shape().lineWidth(e.stroke.width);
         if (e.stroke.dash) doc.dash(4, { space: 3 });
         doc.stroke(e.stroke.color);
         doc.undash();
       }
       return;
+    }
+    case 'polygon': {
+      const [first, ...rest] = e.points;
+      if (!first) return;
+      doc.moveTo(first[0], first[1]);
+      for (const [x, y] of rest) doc.lineTo(x, y);
+      doc.closePath().fill(e.fill);
+      return;
+    }
     case 'line': doc.moveTo(e.x1, e.y1).lineTo(e.x2, e.y2).lineWidth(e.width).stroke(e.color); return;
     case 'polyline': {
       const [first, ...rest] = e.points;

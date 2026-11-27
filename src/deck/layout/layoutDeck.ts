@@ -4,11 +4,12 @@
 // same spec, theme and metrics give deep-equal scenes, in Node or a browser.
 
 import { deckSources, type DeckSlide, type DeckSource, type DeckSpec } from '../DeckSpec';
-import { SOURCES_SLIDE_ID, SOURCES_SLIDE_TITLE, footerText } from '../theme';
-import { LAYOUTS, footer, layoutSources, type LayoutContext, type LayoutOptions, type SourcesSlide } from './layouts';
+import { SOURCES_SLIDE_ID, SOURCES_SLIDE_TITLE } from '../theme';
+import { LAYOUTS, footerElements, footerLine, layoutSources, type LayoutContext, type LayoutOptions, type SourcesSlide } from './layouts';
 import { Measurer, type FontMetrics } from './metrics';
-import { STAGE_HEIGHT, STAGE_WIDTH, type DeckLayout, type LayoutFinding, type Scene, type SceneElement } from './scene';
-import type { LayoutTheme } from './rules';
+import { STAGE_HEIGHT, STAGE_WIDTH, type DeckLayout, type DrawnElement, type LayoutFinding, type Scene, type SceneElement } from './scene';
+import { layoutThemeOf, themeSpecOf, type LayoutTheme } from './rules';
+import type { DeckThemeSpec } from './themes';
 
 const citation = (s: DeckSource): string => `${s.title} — ${s.documentId}${s.anchor ? `#${s.anchor}` : ''}`;
 const sourcesNote = (sources: DeckSource[]): string => `Sources:\n${sources.map((s) => `- ${citation(s)}`).join('\n')}`;
@@ -18,19 +19,25 @@ function notesFor(slide: DeckSlide): string {
   return [...(slide.notes ? [slide.notes] : []), sourcesNote(slide.sources)].join('\n\n');
 }
 
+const isThemeSpec = (t: DeckThemeSpec | LayoutTheme): t is DeckThemeSpec => typeof (t as DeckThemeSpec).colors === 'object';
+
 /**
  * Lays out every slide of `spec`, then the Sources slide. `spec` must already
- * have passed `validateDeckSpec`. `fonts` must cover `theme.font.embedded` in
- * the regular, bold and italic styles the layouts use.
+ * have passed `validateDeckSpec`, and `theme` (a `DeckThemeSpec`, or the older
+ * `LayoutTheme`) `validateDeckTheme`; a deck that names its theme by `{ ref }`
+ * gets the theme its host resolved. `fonts` must cover the theme's embedded
+ * family in the regular, bold and italic styles the layouts use.
  */
-export function layoutDeck(spec: DeckSpec, theme: LayoutTheme, fonts: FontMetrics, options: LayoutOptions = {}): DeckLayout {
+export function layoutDeck(spec: DeckSpec, themeIn: DeckThemeSpec | LayoutTheme, fonts: FontMetrics, options: LayoutOptions = {}): DeckLayout {
+  const deckTheme = isThemeSpec(themeIn) ? themeIn : themeSpecOf(themeIn);
+  const theme = isThemeSpec(themeIn) ? layoutThemeOf(themeIn) : themeIn;
   const findings: LayoutFinding[] = [];
   const m = new Measurer(fonts);
   const total = spec.slides.length + 1;
   const scene = (id: string, index: number, title: string, notes: string, build: (ctx: LayoutContext) => SceneElement[]): Scene => {
-    const ctx: LayoutContext = { m, theme, spec, options, findings, slideId: id };
+    const ctx: LayoutContext = { m, theme, deckTheme, spec, options, findings, slideId: id };
     const elements = build(ctx);
-    elements.push(footer(ctx, footerText(spec.title, index + 1, total)));
+    elements.push(...footerElements(ctx, footerLine(deckTheme, spec.title, index + 1, total)));
     return { id, index, title, notes, background: theme.background, elements };
   };
 
@@ -47,7 +54,7 @@ export function layoutDeck(spec: DeckSpec, theme: LayoutTheme, fonts: FontMetric
 /** Every `family|style` a scene draws text in, sorted. Painters check these against the fonts they hold. */
 export function sceneFaces(scene: Scene): string[] {
   const faces = new Set<string>();
-  const visit = (e: SceneElement): void => {
+  const visit = (e: SceneElement | DrawnElement): void => {
     if (e.kind === 'text') faces.add(`${e.font.embedded}|${e.style}`);
     else if (e.kind === 'chart') { for (const p of e.parts) visit(p); }
     else if (e.kind === 'table') { for (const p of e.parts) visit(p); }

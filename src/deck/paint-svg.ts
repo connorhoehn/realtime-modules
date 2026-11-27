@@ -44,12 +44,15 @@ function element(e: SceneElement | DrawnElement): string {
       const stroke = e.stroke
         ? ` stroke="${attr(e.stroke.color)}" stroke-width="${n(e.stroke.width)}"${e.stroke.dash ? ' stroke-dasharray="4 3"' : ''}`
         : '';
-      return `<rect x="${n(e.x)}" y="${n(e.y)}" width="${n(e.w)}" height="${n(e.h)}" ${fill}${stroke}/>`;
+      const rx = e.radius ? ` rx="${n(e.radius)}"` : '';
+      return `<rect x="${n(e.x)}" y="${n(e.y)}" width="${n(e.w)}" height="${n(e.h)}"${rx} ${fill}${stroke}/>`;
     }
     case 'line':
       return `<line x1="${n(e.x1)}" y1="${n(e.y1)}" x2="${n(e.x2)}" y2="${n(e.y2)}" stroke="${attr(e.color)}" stroke-width="${n(e.width)}"/>`;
     case 'polyline':
       return `<polyline points="${e.points.map(([x, y]) => `${n(x)},${n(y)}`).join(' ')}" fill="none" stroke="${attr(e.color)}" stroke-width="${n(e.width)}" stroke-linejoin="round" stroke-linecap="round"/>`;
+    case 'polygon':
+      return `<polygon points="${e.points.map(([x, y]) => `${n(x)},${n(y)}`).join(' ')}" fill="${attr(e.fill)}"/>`;
     case 'circle':
       return `<circle cx="${n(e.cx)}" cy="${n(e.cy)}" r="${n(e.r)}" fill="${attr(e.fill)}"/>`;
     case 'chart':

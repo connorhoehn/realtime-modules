@@ -5,8 +5,8 @@ import type { DeckTheme } from '../DeckSpec';
 import {
   ACCENT_HEIGHT_IN, ACCENT_WIDTH_IN, ACCENT_Y_IN, BODY_HEIGHT_IN, BODY_Y_IN,
   EYEBROW_Y_IN, FOOTER_HEIGHT_IN, FOOTER_Y_IN, MARGIN_IN, TITLE_HEIGHT_IN, TITLE_Y_IN,
-  paletteFor,
 } from '../theme';
+import { BUILTIN_THEMES, FONT_PAIRS, builtinTheme, type DeckThemeSpec } from './themes';
 import { STAGE_WIDTH, type FontPair, type Frame } from './scene';
 
 const PT = 72;
@@ -55,7 +55,7 @@ export const RULES = {
   standfirstHeight: 1.6 * PT,
 } as const;
 
-/** What layout needs from a theme: the palette and a font pair. */
+/** What layout needs from a theme: the palette and a font pair. Derived from a `DeckThemeSpec` by `layoutThemeOf`. */
 export interface LayoutTheme {
   name: DeckTheme;
   background: string;
@@ -69,22 +69,7 @@ export interface LayoutTheme {
   font: FontPair;
 }
 
-/** The bundled pairs. Each office family has an open family with identical advance widths. */
-export const FONT_PAIRS = {
-  calibri: { office: 'Calibri', embedded: 'Carlito' },
-  arial: { office: 'Arial', embedded: 'Liberation Sans' },
-} as const satisfies Record<string, FontPair>;
-
-/**
- * The font pair per built-in theme. `engineering` names Consolas today, and no
- * metric-compatible monospace is bundled yet, so it is laid out and painted in
- * the Arial pair until one is (its colours are unchanged).
- */
-const THEME_FONTS: Record<DeckTheme, FontPair> = {
-  product: FONT_PAIRS.calibri,
-  engineering: FONT_PAIRS.arial,
-  plain: FONT_PAIRS.arial,
-};
+export { FONT_PAIRS };
 
 /** `a` blended toward `b` by `t` (0 = a, 1 = b), as #RRGGBB. */
 export function mixHex(a: string, b: string, t: number): string {
@@ -93,20 +78,31 @@ export function mixHex(a: string, b: string, t: number): string {
   return `#${ca.map((v, i) => Math.round(v + (cb[i]! - v) * t).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
 }
 
+/** The one place a theme's colour roles become the palette layout draws with. */
+export function layoutThemeOf(spec: DeckThemeSpec, name?: DeckTheme): LayoutTheme {
+  const c = spec.colors;
+  return {
+    name: name ?? (spec.id in BUILTIN_THEMES ? spec.id as DeckTheme : 'product'),
+    background: c.background, text: c.text, muted: c.muted, accent: c.accent, panel: c.surface, grid: c.rule,
+    series: [...c.series], font: { ...spec.font },
+  };
+}
+
+/**
+ * The theme a `LayoutTheme` stands for: the built-in it names, with its
+ * colours and font pair. Lets `layoutDeck` keep taking a `LayoutTheme`.
+ */
+export function themeSpecOf(theme: LayoutTheme): DeckThemeSpec {
+  const base = builtinTheme(theme.name);
+  return {
+    ...base,
+    colors: { ...base.colors, background: theme.background, surface: theme.panel, text: theme.text, muted: theme.muted, accent: theme.accent, rule: theme.grid, series: [...theme.series] },
+    font: { ...theme.font },
+  };
+}
+
 /** The layout theme for a built-in theme name (default `product`). */
 export function layoutTheme(name?: DeckTheme): LayoutTheme {
   const theme = name ?? 'product';
-  const p = paletteFor(theme);
-  return {
-    name: theme,
-    background: p.background,
-    text: p.text,
-    muted: p.muted,
-    accent: p.accent,
-    panel: p.panel,
-    // The preview's grid is the muted colour at 25% over the background.
-    grid: mixHex(p.background, p.muted, 0.25),
-    series: [...p.series],
-    font: THEME_FONTS[theme],
-  };
+  return layoutThemeOf(BUILTIN_THEMES[theme], theme);
 }

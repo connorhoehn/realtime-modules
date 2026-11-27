@@ -106,8 +106,10 @@ function addElement(pptx: Pptx, slide: Slide, e: SceneElement): void {
   switch (e.kind) {
     case 'text': addText(slide, e); return;
     case 'rect':
-      slide.addShape('rect', {
+      slide.addShape(e.radius ? 'roundRect' : 'rect', {
         x: inch(e.x), y: inch(e.y), w: inch(e.w), h: inch(e.h),
+        // pptxgenjs 4.0.1 writes rectRadius (inches) as adj = r / min(w, h), whatever its typings say.
+        ...(e.radius ? { rectRadius: inch(e.radius) } : {}),
         fill: e.fill ? { color: bare(e.fill) } : { type: 'none' },
         line: e.stroke ? { color: bare(e.stroke.color), width: e.stroke.width, ...(e.stroke.dash ? { dashType: 'dash' as const } : {}) } : { type: 'none' },
       });

@@ -3,8 +3,10 @@
 import type { DeckSlide, DeckSource, DeckSpec, SlideLayout } from '../DeckSpec';
 import { layoutChart, layoutTable } from './chart';
 import type { Measurer } from './metrics';
-import type { Frame, LayoutFinding, SceneElement, TableCell, TextElement } from './scene';
+import type { Frame, LayoutFinding, RectElement, SceneElement, TableCell, TextElement } from './scene';
 import { CONTENT_WIDTH, GEOMETRY, MARGIN, RULES, type LayoutTheme } from './rules';
+import { titleSteps, type DeckThemeSpec } from './themes';
+import { footerText } from '../theme';
 import { fitBody, fitTitle, normalizeText, r2, reportOverflow, setText, type FitContext } from './text';
 
 export interface LayoutOptions {
@@ -14,7 +16,10 @@ export interface LayoutOptions {
 
 export interface LayoutContext extends FitContext {
   m: Measurer;
+  /** The palette, derived from `deckTheme` by `layoutThemeOf`. */
   theme: LayoutTheme;
+  /** The whole theme: type scale, rule weight, corner radius, logo, footer. */
+  deckTheme: DeckThemeSpec;
   spec: DeckSpec;
   options: LayoutOptions;
   findings: LayoutFinding[];
@@ -33,10 +38,19 @@ export type LayoutFn<S> = (ctx: LayoutContext, slide: S) => SceneElement[];
 
 const frame = (f: Frame): Frame => ({ x: r2(f.x), y: r2(f.y), w: r2(f.w), h: r2(f.h) });
 
+/** A panel or card: square unless the theme rounds its corners. */
+export function panel(ctx: LayoutContext, f: Frame, fill: string | null, stroke: RectElement['stroke'] = null): RectElement {
+  const r = ctx.deckTheme.cornerRadius;
+  return { kind: 'rect', ...frame(f), fill, stroke, ...(r > 0 ? { radius: r } : {}) };
+}
+
+export type TitleKind = 'title' | 'section' | 'content';
+
 function bulletSpec(ctx: LayoutContext, items: string[], f: Frame) {
+  const body = ctx.deckTheme.typeScale.body;
   return {
-    frame: f, role: 'body' as const, font: ctx.theme.font, size: RULES.bulletSize, color: ctx.theme.text,
-    lineHeight: RULES.bulletSize * RULES.bulletPitch, gap: RULES.bulletGap,
+    frame: f, role: 'body' as const, font: ctx.theme.font, style: body.weight, size: body.size, color: ctx.theme.text,
+    lineHeight: body.size * RULES.bulletPitch, gap: RULES.bulletGap,
     paragraphs: items.map((text) => ({ text, bullet: true })),
   };
 }
@@ -48,7 +62,7 @@ function bullets(ctx: LayoutContext, region: string, items: string[] | undefined
 }
 
 /** Eyebrow, title and accent rule: the master's furniture. */
-function furniture(ctx: LayoutContext, slide: { eyebrow?: string; title: string }, steps: readonly number[]): { title: TextElement; elements: SceneElement[] } {
+export function furniture(ctx: LayoutContext, slide: { eyebrow?: string; title: string }, kind: TitleKind): { title: TextElement; elements: SceneElement[] } {
   const { theme } = ctx;
   const elements: SceneElement[] = [];
   if (slide.eyebrow) {
@@ -60,9 +74,11 @@ function furniture(ctx: LayoutContext, slide: { eyebrow?: string; title: string 
     reportOverflow(ctx, 'eyebrow', eyebrow, 'line');
     elements.push(eyebrow);
   }
-  const title = fitTitle(ctx, { frame: frame(GEOMETRY.title), role: 'title', font: theme.font, color: theme.text }, slide.title, steps);
+  const steps = titleSteps(ctx.deckTheme.typeScale)[kind];
+  const style = (kind === 'title' ? ctx.deckTheme.typeScale.display : ctx.deckTheme.typeScale.title).weight;
+  const title = fitTitle(ctx, { frame: frame(GEOMETRY.title), role: 'title', font: theme.font, style, color: theme.text }, slide.title, steps);
   elements.push(title);
-  elements.push({ kind: 'rect', ...frame(GEOMETRY.accent), fill: theme.accent, stroke: null });
+  elements.push({ kind: 'rect', ...frame({ ...GEOMETRY.accent, h: ctx.deckTheme.ruleWeight }), fill: theme.accent, stroke: null });
   return { title, elements };
 }
 
@@ -72,14 +88,15 @@ function centreIn(box: TextElement, region: Frame): TextElement {
   return { ...box, y: r2(region.y + (region.h - box.usedHeight) / 2), h: box.usedHeight };
 }
 
-const cover = (steps: readonly number[], withSubtitle: boolean): LayoutFn<DeckSlide> => (ctx, slide) => {
-  const { elements } = furniture(ctx, slide, steps);
+const cover = (kind: TitleKind, withSubtitle: boolean): LayoutFn<DeckSlide> => (ctx, slide) => {
+  const { elements } = furniture(ctx, slide, kind);
   let standfirstY = GEOMETRY.body.y;
   if (withSubtitle && ctx.spec.subtitle) {
     const top = GEOMETRY.title.y + GEOMETRY.title.h + 0.15 * 72;
+    const st = ctx.deckTheme.typeScale.subtitle;
     const sub = setText(ctx.m, {
-      frame: { x: MARGIN, y: top, w: CONTENT_WIDTH, h: 2 * RULES.subtitleSize * 1.2 }, role: 'subtitle', font: ctx.theme.font,
-      size: RULES.subtitleSize, color: ctx.theme.muted, lineHeight: RULES.subtitleSize * 1.2, paragraphs: [{ text: ctx.spec.subtitle }],
+      frame: { x: MARGIN, y: top, w: CONTENT_WIDTH, h: 2 * st.size * 1.2 }, role: 'subtitle', font: ctx.theme.font, style: st.weight,
+      size: st.size, color: ctx.theme.muted, lineHeight: st.size * 1.2, paragraphs: [{ text: ctx.spec.subtitle }],
     });
     reportOverflow(ctx, 'subtitle', sub, 'line');
     elements.push(sub);
@@ -90,16 +107,16 @@ const cover = (steps: readonly number[], withSubtitle: boolean): LayoutFn<DeckSl
 };
 
 export const LAYOUTS: Record<SlideLayout, LayoutFn<DeckSlide>> = {
-  title: cover(RULES.titleSteps.title, true),
-  section: cover(RULES.titleSteps.section, false),
+  title: cover('title', true),
+  section: cover('section', false),
 
   bullets(ctx, slide) {
-    const { elements } = furniture(ctx, slide, RULES.titleSteps.content);
+    const { elements } = furniture(ctx, slide, 'content');
     return [...elements, ...bullets(ctx, 'body', slide.bullets, frame(GEOMETRY.body))];
   },
 
   'two-column'(ctx, slide) {
-    const { elements } = furniture(ctx, slide, RULES.titleSteps.content);
+    const { elements } = furniture(ctx, slide, 'content');
     const w = (CONTENT_WIDTH - RULES.columnGap) / 2;
     const [left, right] = slide.columns ?? [[], []];
     return [
@@ -110,7 +127,7 @@ export const LAYOUTS: Record<SlideLayout, LayoutFn<DeckSlide>> = {
   },
 
   chart(ctx, slide) {
-    const { elements } = furniture(ctx, slide, RULES.titleSteps.content);
+    const { elements } = furniture(ctx, slide, 'content');
     const cap = slide.bullets?.length ? RULES.chartCaptionHeight : 0;
     const body = GEOMETRY.body;
     if (slide.chart) elements.push(layoutChart(ctx, ctx.theme, slide.chart, { ...body, h: body.h - cap }));
@@ -119,10 +136,10 @@ export const LAYOUTS: Record<SlideLayout, LayoutFn<DeckSlide>> = {
   },
 
   quote(ctx, slide) {
-    const { elements } = furniture(ctx, slide, RULES.titleSteps.content);
+    const { elements } = furniture(ctx, slide, 'content');
     const body = GEOMETRY.body;
     const inset = RULES.panelInset;
-    elements.push({ kind: 'rect', ...frame(body), fill: ctx.theme.panel, stroke: null });
+    elements.push(panel(ctx, body, ctx.theme.panel));
     if (slide.quote) {
       const region = { x: body.x + inset, y: body.y + inset, w: body.w - 2 * inset, h: body.h - 1.4 * 72 };
       const quote = setText(ctx.m, {
@@ -142,16 +159,16 @@ export const LAYOUTS: Record<SlideLayout, LayoutFn<DeckSlide>> = {
   },
 
   image(ctx, slide) {
-    const { elements } = furniture(ctx, slide, RULES.titleSteps.content);
+    const { elements } = furniture(ctx, slide, 'content');
     const body = GEOMETRY.body;
     const inset = RULES.panelInset;
-    elements.push({ kind: 'rect', ...frame(body), fill: ctx.theme.panel, stroke: { color: ctx.theme.muted, width: 1, dash: true } });
+    elements.push(panel(ctx, body, ctx.theme.panel, { color: ctx.theme.muted, width: 1, dash: true }));
     if (slide.image) {
       elements.push({ kind: 'image', ...frame(body), assetId: null, alt: normalizeText(slide.image.alt), fit: 'contain' });
       const region = { x: body.x + inset, y: body.y + inset, w: body.w - 2 * inset, h: body.h - 2 * inset };
       const alt = setText(ctx.m, {
-        frame: region, role: 'caption', font: ctx.theme.font, size: RULES.imageAltSize, color: ctx.theme.muted,
-        lineHeight: RULES.imageAltSize * 1.5, align: 'center', paragraphs: [{ text: slide.image.alt }],
+        frame: region, role: 'caption', font: ctx.theme.font, style: ctx.deckTheme.typeScale.caption.weight, size: ctx.deckTheme.typeScale.caption.size, color: ctx.theme.muted,
+        lineHeight: ctx.deckTheme.typeScale.caption.size * 1.5, align: 'center', paragraphs: [{ text: slide.image.alt }],
       });
       reportOverflow(ctx, 'image caption', alt, 'line');
       elements.push(centreIn(alt, region));
@@ -162,7 +179,7 @@ export const LAYOUTS: Record<SlideLayout, LayoutFn<DeckSlide>> = {
 
 /** The Sources slide: the deck saying, on the record, what it stands on. */
 export const layoutSources: LayoutFn<SourcesSlide> = (ctx, slide) => {
-  const { elements } = furniture(ctx, slide, RULES.titleSteps.content);
+  const { elements } = furniture(ctx, slide, 'content');
   const { theme } = ctx;
   const rows: TableCell[][] = [
     [{ text: 'Source', style: 'bold', color: theme.text }, { text: 'Document', style: 'bold', color: theme.text }],
@@ -178,10 +195,49 @@ export const layoutSources: LayoutFn<SourcesSlide> = (ctx, slide) => {
   return elements;
 };
 
+/** The logo frame for a placement: a small box above the eyebrow, or at one end of the footer row. */
+export const LOGO_SIZE = { w: 88, h: GEOMETRY.footer.h } as const;
+export function logoFrame(placement: NonNullable<DeckThemeSpec['logo']>['placement']): Frame {
+  const top = (GEOMETRY.eyebrow.y - LOGO_SIZE.h) / 2;
+  const left = MARGIN;
+  const right = MARGIN + CONTENT_WIDTH - LOGO_SIZE.w;
+  switch (placement) {
+    case 'top-left': return frame({ x: left, y: top, ...LOGO_SIZE });
+    case 'top-right': return frame({ x: right, y: top, ...LOGO_SIZE });
+    case 'footer-left': return frame({ x: left, y: GEOMETRY.footer.y, ...LOGO_SIZE });
+    case 'footer-right': return frame({ x: right, y: GEOMETRY.footer.y, ...LOGO_SIZE });
+  }
+}
+
+/** The footer text a theme asks for: title, page numbers, both or neither (undefined). */
+export function footerLine(theme: DeckThemeSpec, deckTitle: string, position: number, total: number): string | undefined {
+  const { deckTitle: withTitle, pageNumbers } = theme.footer;
+  if (withTitle && pageNumbers) return footerText(deckTitle, position, total);
+  if (withTitle) return deckTitle;
+  if (pageNumbers) return `${position} / ${total}`;
+  return undefined;
+}
+
+/** The logo (when the theme has one) and the footer, which is always last when present. */
+export function footerElements(ctx: LayoutContext, text: string | undefined): SceneElement[] {
+  const out: SceneElement[] = [];
+  const logo = ctx.deckTheme.logo;
+  let region: Frame = GEOMETRY.footer;
+  if (logo) {
+    const f = logoFrame(logo.placement);
+    out.push({ kind: 'image', ...f, assetId: logo.assetId, alt: `${ctx.deckTheme.name} logo`, fit: 'contain' });
+    const gap = 12;
+    if (logo.placement === 'footer-left') region = { ...region, x: region.x + LOGO_SIZE.w + gap, w: region.w - LOGO_SIZE.w - gap };
+    if (logo.placement === 'footer-right') region = { ...region, w: region.w - LOGO_SIZE.w - gap };
+  }
+  if (text !== undefined) out.push(footer(ctx, text, region));
+  return out;
+}
+
 /** The footer every slide carries. */
-export function footer(ctx: LayoutContext, text: string): TextElement {
+export function footer(ctx: LayoutContext, text: string, region: Frame = GEOMETRY.footer): TextElement {
   const box = setText(ctx.m, {
-    frame: frame(GEOMETRY.footer), role: 'footer', font: ctx.theme.font, size: RULES.footerSize, color: ctx.theme.muted,
+    frame: frame(region), role: 'footer', font: ctx.theme.font, size: RULES.footerSize, color: ctx.theme.muted,
     lineHeight: GEOMETRY.footer.h, paragraphs: [{ text }],
   });
   reportOverflow(ctx, 'footer', box, 'line');
