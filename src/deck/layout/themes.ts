@@ -295,3 +295,151 @@ export function assertDeckTheme(input: unknown): DeckThemeSpec {
   if (errors.length) throw new Error(`invalid DeckThemeSpec: ${errors.join('; ')}`);
   return input as DeckThemeSpec;
 }
+
+// ---------------------------------------------------------------------------
+// A theme from design tokens
+// ---------------------------------------------------------------------------
+
+/**
+ * The token values the generator reads, as plain data: either the flat preset
+ * shape (`primary`, `textPrimary`, `background`, `radiusMd: '6px'`, ...) or
+ * `{ colors: {...}, borderRadius: { md: 6 } }`. The engine never imports the
+ * design-system package; the caller passes its exported values.
+ */
+export type DeckTokenInput = Record<string, unknown>;
+
+export interface DeckBrand {
+  /** The brand's accent; replaces the tokens' primary. */
+  accent: string;
+  /** Text on the accent; defaults to the tokens' inverse text colour. */
+  accentInk?: string;
+  logoAssetId?: string;
+}
+
+export interface DeckThemeFromTokens {
+  theme: DeckThemeSpec;
+  /** Every colour the generator had to change or fill in, and why. */
+  adjustments: string[];
+}
+
+/** The fixed step a failing colour moves toward black or white, as a share of the distance. */
+export const CONTRAST_STEP = 0.05;
+
+function mix(a: string, b: string, t: number): string {
+  const parse = (hex: string): number[] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const [ca, cb] = [parse(a), parse(b)];
+  return `#${ca!.map((v, i) => Math.round(v + (cb![i]! - v) * t).toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+}
+
+/** `#rgb` or `#rrggbb` (any case) as `#RRGGBB`; anything else (rgba(), var(--x)) is undefined. */
+export function normalizeHex(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const v = value.trim();
+  if (/^#[0-9A-Fa-f]{6}$/.test(v)) return v.toUpperCase();
+  if (/^#[0-9A-Fa-f]{3}$/.test(v)) return `#${[...v.slice(1)].map((c) => c + c).join('')}`.toUpperCase();
+  return undefined;
+}
+
+/**
+ * Moves `color` toward black (on a light `against`) or white (on a dark one)
+ * in fixed steps until it reaches `need`; returns the colour and the steps taken.
+ */
+export function adjustForContrast(color: string, against: string, need: number): { color: string; steps: number } {
+  const target = relativeLuminance(against) > 0.18 ? '#000000' : '#FFFFFF';
+  for (let k = 0; k <= 1 / CONTRAST_STEP; k += 1) {
+    const c = k === 0 ? color : mix(color, target, Math.min(1, k * CONTRAST_STEP));
+    if (contrastRatio(c, against) >= need) return { color: c, steps: k };
+  }
+  return { color: target, steps: Math.round(1 / CONTRAST_STEP) };
+}
+
+/**
+ * A deck theme from design tokens and an optional brand. Pure. Colours a token
+ * set lacks come from the `product` theme; a colour that fails its contrast
+ * rule is moved toward black or white in `CONTRAST_STEP` steps until it
+ * passes. Both are listed in `adjustments`. The result passes `validateDeckTheme`.
+ */
+export function deckThemeFromTokens(tokens: DeckTokenInput, brand?: DeckBrand): DeckThemeFromTokens {
+  const adjustments: string[] = [];
+  const flat: Record<string, unknown> = isObject(tokens.colors) ? { ...tokens, ...tokens.colors } : { ...tokens };
+  const fallback = PRODUCT_THEME.colors;
+  const pick = (role: string, keys: string[], fb: string): string => {
+    for (const k of keys) {
+      const hex = normalizeHex(flat[k]);
+      if (hex) return hex;
+    }
+    adjustments.push(`${role}: no hex value in ${keys.join(' or ')}; used ${fb}`);
+    return fb;
+  };
+
+  const background = pick('background', ['background'], fallback.background);
+  let accent = brand ? normalizeHex(brand.accent) : undefined;
+  if (brand && !accent) adjustments.push(`accent: the brand accent '${String(brand.accent)}' is not a hex colour; used the tokens' primary`);
+  accent ??= pick('accent', ['primary'], fallback.accent);
+  const text = pick('text', ['textPrimary'], fallback.text);
+  const muted = pick('muted', ['textSecondary', 'textMuted'], fallback.muted);
+  // A surface that barely differs from the background draws no visible panel;
+  // tint the background toward the accent instead, as `product` does.
+  let surface = normalizeHex(flat.surface);
+  if (!surface || contrastRatio(surface, background) < 1.08) {
+    const tinted = mix(background, accent, 0.08);
+    adjustments.push(`surface: ${surface ?? 'missing'} is too close to the background to show a panel; used ${tinted}`);
+    surface = tinted;
+  }
+  const rule = normalizeHex(flat.border) ?? mix(background, muted, 0.25);
+  let accentInk = brand?.accentInk !== undefined ? normalizeHex(brand.accentInk) : undefined;
+  if (brand?.accentInk !== undefined && !accentInk) adjustments.push(`accentInk: the brand accentInk '${String(brand.accentInk)}' is not a hex colour; used the tokens' inverse text`);
+  accentInk ??= normalizeHex(flat.textInverse) ?? '#FFFFFF';
+
+  const colors: DeckThemeColors = { background, surface, text, muted, accent, accentInk, rule, series: [] };
+  // Fix contrast in a fixed order: text and muted against the background,
+  // text against the surface, the accent against the background, then the ink.
+  const fix = (fg: ColorRole, bg: ColorRole): void => {
+    const need = Math.max(...CONTRAST_PAIRS.filter((p) => p.fg === fg && p.bg === bg).map((p) => requiredContrast(p.roles)));
+    const before = colors[fg];
+    const got = contrastRatio(before, colors[bg]);
+    if (got >= need) return;
+    if (fg === 'accentInk') {
+      // Ink is either light or dark: take whichever of white and black reads best before stepping.
+      const best = contrastRatio('#FFFFFF', colors.accent) >= contrastRatio('#000000', colors.accent) ? '#FFFFFF' : '#000000';
+      colors.accentInk = best;
+      adjustments.push(`accentInk: ${before} is ${ratio(got)} on the accent ${colors.accent}, below ${ratio(need)}; used ${best} (${ratio(contrastRatio(best, colors.accent))})`);
+      return;
+    }
+    const { color, steps } = adjustForContrast(before, colors[bg], need);
+    colors[fg] = color;
+    const way = relativeLuminance(colors[bg]) > 0.18 ? 'darkened' : 'lightened';
+    adjustments.push(`${fg}: ${before} is ${ratio(got)} on ${bg} ${colors[bg]}, below ${ratio(need)}; ${way} in ${steps} step${steps === 1 ? '' : 's'} of ${CONTRAST_STEP * 100}% to ${color} (${ratio(contrastRatio(color, colors[bg]))})`);
+  };
+  fix('text', 'background');
+  fix('muted', 'background');
+  fix('text', 'surface');
+  fix('accent', 'background');
+  fix('accentInk', 'accent');
+
+  const seriesKeys = ['success', 'warning', 'danger', 'info', 'primaryDark'];
+  const series = [colors.accent];
+  for (const k of seriesKeys) {
+    const hex = normalizeHex(flat[k]);
+    if (hex && !series.includes(hex)) series.push(hex);
+  }
+  for (const c of fallback.series) if (series.length < MIN_SERIES_COLORS && !series.includes(c)) series.push(c);
+  if (series.length < MIN_SERIES_COLORS) series.push(colors.muted);
+  colors.series = series.slice(0, MAX_SERIES_COLORS);
+
+  const radiusRaw = isObject(tokens.borderRadius) ? tokens.borderRadius.md : flat.radiusMd;
+  const radiusPx = typeof radiusRaw === 'number' ? radiusRaw : typeof radiusRaw === 'string' ? parseFloat(radiusRaw) : NaN;
+  // CSS px are 0.75 pt.
+  const cornerRadius = Number.isFinite(radiusPx) ? Math.min(MAX_CORNER_RADIUS, Math.max(0, Math.round(radiusPx * 0.75 * 100) / 100)) : 0;
+
+  const theme: DeckThemeSpec = {
+    ...builtinTheme('product'),
+    id: 'tokens',
+    name: 'From design tokens',
+    colors,
+    font: { ...FONT_PAIRS.arial },
+    cornerRadius,
+    ...(brand?.logoAssetId ? { logo: { assetId: brand.logoAssetId, placement: 'top-right' as const } } : {}),
+  };
+  return { theme, adjustments };
+}
