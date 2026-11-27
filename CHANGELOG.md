@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.152.0 — 2026-11-28
 
 A deck layout model and four painters over it. Additive: `./deck` (`renderPptx`, `renderSlideSvg`, `renderDeckPreview`, the validator and the limits) is unchanged, and nothing switches to the new model yet.
 

@@ -1,4 +1,4 @@
-import type { DeckTheme } from './DeckSpec';
+import type { DeckTheme, DeckThemeRef } from './DeckSpec';
 /** 16:9 at PowerPoint's widescreen size. */
 export declare const SLIDE_WIDTH_IN = 13.333;
 export declare const SLIDE_HEIGHT_IN = 7.5;
@@ -39,7 +39,11 @@ export interface DeckPalette {
 }
 /** Hex without the '#', which is what pptxgenjs wants. */
 export declare function bare(color: string): string;
-export declare function paletteFor(theme: DeckTheme | undefined): DeckPalette;
+/**
+ * The old renderers' palette. A `{ ref }` theme is resolved by the host for
+ * `layoutDeck`; the old renderers cannot resolve it and draw it as `product`.
+ */
+export declare function paletteFor(theme: DeckTheme | DeckThemeRef | undefined): DeckPalette;
 /** The footer every slide carries: `<deck title> · n / total`. */
 export declare function footerText(deckTitle: string, position: number, total: number): string;
 /** The last slide of every deck, and the reason the deck is allowed to exist. */

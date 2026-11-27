@@ -1,0 +1,202 @@
+/** Stage width in points (13.333 in). */
+export declare const STAGE_WIDTH = 960;
+/** Stage height in points (7.5 in). */
+export declare const STAGE_HEIGHT = 540;
+export type FontStyle = 'regular' | 'bold' | 'italic';
+/**
+ * A metric-compatible font pair. The PowerPoint file names `office`; measuring,
+ * SVG, PNG and PDF use `embedded`, an open font with the same advance widths.
+ */
+export interface FontPair {
+    office: string;
+    embedded: string;
+}
+export interface Frame {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+}
+/** One measured line: its text, its offset from the box's left edge, and its baseline from the box's top. */
+export interface TextLine {
+    text: string;
+    /** Left offset from the box's x, in points (indent and centring included). */
+    dx: number;
+    /** Baseline from the box's y, in points. */
+    baseline: number;
+    /** Advance width of the line as measured, in points. */
+    width: number;
+}
+/**
+ * One paragraph in both forms: `text` unbroken (the PowerPoint painter writes it
+ * as one editable paragraph and relies on the font pair to break it in the same
+ * places) and `lines` measured, with baselines (SVG and PDF draw these).
+ */
+export interface TextParagraph {
+    text: string;
+    /** A hanging bullet: `char` drawn at the box's left edge, the text indented by `indent` points. */
+    bullet: {
+        char: string;
+        indent: number;
+    } | null;
+    /** Extra space above this paragraph, in points (0 for the first). */
+    spaceBefore: number;
+    lines: TextLine[];
+    /** A link target; painters that cannot carry links (the inert SVG) draw the text only. */
+    link?: string;
+}
+export type TextRole = 'eyebrow' | 'title' | 'subtitle' | 'body' | 'quote' | 'attribution' | 'caption' | 'footer' | 'chart-label' | 'table-cell';
+export interface TextElement extends Frame {
+    kind: 'text';
+    role: TextRole;
+    font: FontPair;
+    style: FontStyle;
+    /** Font size in points. */
+    size: number;
+    color: string;
+    /** Exact line pitch in points (baseline to baseline). */
+    lineHeight: number;
+    /** Extra space after each character, in points. */
+    letterSpacing: number;
+    align: 'left' | 'center';
+    /** Insets are always zero: `x`/`y` is where the first glyph column and the first line box start. */
+    paragraphs: TextParagraph[];
+    /** Height the paragraphs need, in points; may exceed `h` (that is a finding). */
+    usedHeight: number;
+}
+export interface RectElement extends Frame {
+    kind: 'rect';
+    fill: string | null;
+    /** Corner radius in points; absent for a square rect. */
+    radius?: number;
+    stroke: {
+        color: string;
+        width: number;
+        dash: boolean;
+    } | null;
+}
+export interface LineElement {
+    kind: 'line';
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+    color: string;
+    width: number;
+}
+export interface PolylineElement {
+    kind: 'polyline';
+    points: Array<[number, number]>;
+    color: string;
+    width: number;
+}
+export interface CircleElement {
+    kind: 'circle';
+    cx: number;
+    cy: number;
+    r: number;
+    fill: string;
+}
+/** A filled polygon (pie wedges). Only inside a chart's `parts`. */
+export interface PolygonElement {
+    kind: 'polygon';
+    points: Array<[number, number]>;
+    fill: string;
+}
+/** An image frame. No bytes ride the scene; painters resolve `assetId` (none do yet). */
+export interface ImageElement extends Frame {
+    kind: 'image';
+    assetId: string | null;
+    alt: string;
+    fit: 'contain' | 'cover';
+}
+/** The primitives charts and tables are drawn from. */
+export type DrawnElement = TextElement | RectElement | LineElement | PolylineElement | CircleElement | PolygonElement;
+/**
+ * A chart is data and drawing at once. PowerPoint gets a native chart from the
+ * data plus every decision layout pinned (axis range and step, label skip,
+ * fonts, colours); SVG and PDF draw `parts`. PowerPoint still places the plot
+ * area inside the frame itself, so the two only resemble each other there.
+ */
+export interface ChartElement extends Frame {
+    kind: 'chart';
+    chartKind: 'bar' | 'line' | 'stacked-bar' | 'pie';
+    /** A pie's slice colours, one per label (absent for other kinds, whose colours are per series). */
+    pointColors?: string[];
+    labels: string[];
+    series: Array<{
+        name: string;
+        values: number[];
+        color: string;
+    }>;
+    axis: {
+        min: number;
+        max: number;
+        step: number;
+    };
+    /** Show every nth category label (1 = all). */
+    labelEvery: number;
+    legend: boolean;
+    font: FontPair;
+    fontSize: number;
+    textColor: string;
+    lineWidth: number;
+    parts: DrawnElement[];
+}
+export interface TableCell {
+    text: string;
+    style: FontStyle;
+    color: string;
+    link?: string;
+}
+/**
+ * A table: rows with heights layout measured (PowerPoint gets them as row
+ * heights and may still grow a row whose wrap differs) and drawn `parts`.
+ */
+export interface TableElement extends Frame {
+    kind: 'table';
+    columns: number[];
+    rows: Array<{
+        height: number;
+        fill: string | null;
+        cells: TableCell[];
+    }>;
+    font: FontPair;
+    fontSize: number;
+    /** Cell padding on every side, in points. */
+    padding: number;
+    ruleColor: string;
+    parts: DrawnElement[];
+}
+export type SceneElement = TextElement | RectElement | LineElement | PolylineElement | CircleElement | ImageElement | ChartElement | TableElement;
+export interface Scene {
+    /** The slide id (`sources` for the generated Sources slide). */
+    id: string;
+    /** Zero-based position in the deck. */
+    index: number;
+    /** The slide's title, for outlines and bookmarks. */
+    title: string;
+    /** Speaker notes: the slide's notes, then what it stands on. */
+    notes: string;
+    background: string;
+    elements: SceneElement[];
+}
+export type FindingKind = 'overflow' | 'title-wrapped' | 'crowded';
+export interface LayoutFinding {
+    slideId: string;
+    kind: FindingKind;
+    /** Which text or element the finding is about: `title`, `body`, `left column`, `chart`, ... */
+    region: string;
+    detail: string;
+    /** For an overflow: how many points past its region the content runs. */
+    byPoints?: number;
+}
+export interface DeckLayout {
+    stage: {
+        width: number;
+        height: number;
+    };
+    scenes: Scene[];
+    findings: LayoutFinding[];
+}
+//# sourceMappingURL=scene.d.ts.map

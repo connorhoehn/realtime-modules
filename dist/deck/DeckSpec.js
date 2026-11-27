@@ -3,13 +3,20 @@
 // Unchanged except import paths (NodeNext `.js` suffixes). Extraction into a shared
 // package is queued in docs/ui-components-queue.md — do not fork behaviour here.
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.REVISE_TARGET_FIELDS = exports.SLIDE_ID_PATTERN = exports.MAX_SOURCES_PER_SLIDE = exports.MAX_QUOTE_CHARS = exports.MAX_CHART_SERIES = exports.MAX_CHART_LABELS = exports.MAX_NOTES_CHARS = exports.MAX_EYEBROW_CHARS = exports.MAX_SUBTITLE_CHARS = exports.MAX_TITLE_CHARS = exports.MAX_BULLET_CHARS = exports.MAX_BULLETS_PER_SLIDE = exports.MAX_SLIDES = void 0;
+exports.REVISE_TARGET_FIELDS = exports.SLIDE_ID_PATTERN = exports.MAX_CONTACT_CHARS = exports.MAX_NEXT_STEP_CHARS = exports.MAX_NEXT_STEPS = exports.MAX_CLOSING_LINE_CHARS = exports.MAX_AGENDA_ITEM_CHARS = exports.MAX_AGENDA_ITEMS = exports.MAX_TIMELINE_DETAIL_CHARS = exports.MAX_TIMELINE_LABEL_CHARS = exports.MAX_TIMELINE_DATE_CHARS = exports.MAX_TIMELINE_STEPS = exports.MIN_TIMELINE_STEPS = exports.MAX_VERDICT_CHARS = exports.MAX_COMPARISON_TITLE_CHARS = exports.MAX_COMPARISON_POINT_CHARS = exports.MAX_COMPARISON_POINTS = exports.MAX_TABLE_CELL_CHARS = exports.MAX_TABLE_COLUMNS = exports.MAX_TABLE_ROWS = exports.MAX_FIGURE_DELTA_CHARS = exports.MAX_FIGURE_LABEL_CHARS = exports.MAX_FIGURE_VALUE_CHARS = exports.MAX_FIGURES = exports.MIN_FIGURES = exports.MAX_PIE_SLICES = exports.MAX_SOURCES_PER_SLIDE = exports.MAX_QUOTE_CHARS = exports.MAX_CHART_SERIES = exports.MAX_CHART_LABELS = exports.MAX_NOTES_CHARS = exports.MAX_EYEBROW_CHARS = exports.MAX_SUBTITLE_CHARS = exports.MAX_TITLE_CHARS = exports.MAX_BULLET_CHARS = exports.MAX_BULLETS_PER_SLIDE = exports.MAX_SLIDES = exports.DECK_THEME_RULE = exports.THEME_REF_PATTERN = void 0;
 exports.validateDeckSpec = validateDeckSpec;
 exports.assertDeckSpec = assertDeckSpec;
 exports.parseDeckSpecJson = parseDeckSpecJson;
 exports.deckSources = deckSources;
 exports.validateReviseTarget = validateReviseTarget;
 exports.describeReviseTarget = describeReviseTarget;
+/** Theme ids a `{ ref }` may carry: the same shape as slide ids. */
+exports.THEME_REF_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+/**
+ * What a model is told about `theme`: it picks, it does not design. A host
+ * that offers published themes lists their ids after this sentence.
+ */
+exports.DECK_THEME_RULE = "theme: optional. Either one of the built-in names 'product', 'engineering' or 'plain', or { \"ref\": \"<theme id>\" } naming one of the theme ids you were given. Pick only among the ids you were given; never write colours, fonts or sizes into the deck.";
 // ---------------------------------------------------------------------------
 // Caps — the limits a slide can hold and still be read from the back of a room
 // ---------------------------------------------------------------------------
@@ -24,19 +31,57 @@ exports.MAX_CHART_LABELS = 24;
 exports.MAX_CHART_SERIES = 6;
 exports.MAX_QUOTE_CHARS = 400;
 exports.MAX_SOURCES_PER_SLIDE = 10;
+/** A pie's slices each need their own colour, and every theme has at least six. */
+exports.MAX_PIE_SLICES = 6;
+exports.MIN_FIGURES = 2;
+exports.MAX_FIGURES = 4;
+exports.MAX_FIGURE_VALUE_CHARS = 12;
+exports.MAX_FIGURE_LABEL_CHARS = 60;
+exports.MAX_FIGURE_DELTA_CHARS = 24;
+exports.MAX_TABLE_ROWS = 8;
+exports.MAX_TABLE_COLUMNS = 5;
+exports.MAX_TABLE_CELL_CHARS = 40;
+exports.MAX_COMPARISON_POINTS = 5;
+exports.MAX_COMPARISON_POINT_CHARS = 120;
+exports.MAX_COMPARISON_TITLE_CHARS = 40;
+exports.MAX_VERDICT_CHARS = 140;
+exports.MIN_TIMELINE_STEPS = 3;
+exports.MAX_TIMELINE_STEPS = 6;
+exports.MAX_TIMELINE_DATE_CHARS = 16;
+exports.MAX_TIMELINE_LABEL_CHARS = 40;
+exports.MAX_TIMELINE_DETAIL_CHARS = 80;
+exports.MAX_AGENDA_ITEMS = 6;
+exports.MAX_AGENDA_ITEM_CHARS = 80;
+exports.MAX_CLOSING_LINE_CHARS = 100;
+exports.MAX_NEXT_STEPS = 3;
+exports.MAX_NEXT_STEP_CHARS = 120;
+exports.MAX_CONTACT_CHARS = 100;
 /** Slide ids stay filename- and handle-safe: they end up in preview handles and blob keys. */
 exports.SLIDE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 const THEMES = new Set(['product', 'engineering', 'plain']);
-const LAYOUTS = new Set(['title', 'section', 'bullets', 'two-column', 'chart', 'quote', 'image']);
+const LAYOUTS = new Set([
+    'title', 'section', 'bullets', 'two-column', 'chart', 'quote', 'image',
+    'key-figures', 'table', 'comparison', 'timeline', 'agenda', 'closing',
+]);
 const SPEC_KEYS = new Set(['title', 'subtitle', 'theme', 'slides']);
 const SLIDE_KEYS = new Set([
-    'id', 'layout', 'title', 'eyebrow', 'bullets', 'columns', 'chart', 'quote', 'image', 'notes', 'sources',
+    'id', 'layout', 'title', 'eyebrow', 'bullets', 'columns', 'chart', 'quote', 'image',
+    'figures', 'table', 'comparison', 'timeline', 'agenda', 'closing', 'notes', 'sources',
 ]);
+const THEME_REF_KEYS = new Set(['ref']);
 const SOURCE_KEYS = new Set(['documentId', 'anchor', 'title']);
 const CHART_KEYS = new Set(['kind', 'labels', 'series']);
+const CHART_KINDS = new Set(['bar', 'line', 'stacked-bar', 'pie']);
 const SERIES_KEYS = new Set(['name', 'values']);
 const QUOTE_KEYS = new Set(['text', 'by']);
 const IMAGE_KEYS = new Set(['alt']);
+const FIGURE_KEYS = new Set(['value', 'label', 'delta']);
+const TABLE_KEYS = new Set(['header', 'rows']);
+const COMPARISON_KEYS = new Set(['left', 'right', 'verdict']);
+const SIDE_KEYS = new Set(['title', 'points']);
+const STEP_KEYS = new Set(['date', 'label', 'detail']);
+const AGENDA_KEYS = new Set(['items', 'current']);
+const CLOSING_KEYS = new Set(['line', 'nextSteps', 'contact']);
 function isObject(value) {
     return !!value && typeof value === 'object' && !Array.isArray(value);
 }
@@ -78,12 +123,8 @@ function validateDeckSpec(input) {
     if (subtitle && subtitle.length > exports.MAX_SUBTITLE_CHARS)
         errors.push(`deck.subtitle: longer than ${exports.MAX_SUBTITLE_CHARS} characters`);
     let theme;
-    if (input.theme !== undefined) {
-        if (typeof input.theme !== 'string' || !THEMES.has(input.theme))
-            errors.push("deck.theme: must be 'product', 'engineering' or 'plain'");
-        else
-            theme = input.theme;
-    }
+    if (input.theme !== undefined)
+        theme = validateThemeChoice(input.theme, errors);
     if (!Array.isArray(input.slides) || input.slides.length === 0) {
         errors.push('deck.slides: at least one slide is required');
         return { ok: false, errors };
@@ -108,6 +149,35 @@ function validateDeckSpec(input) {
             slides,
         },
     };
+}
+/**
+ * A built-in name or `{ ref }`. Anything else, and above all anything carrying
+ * colours, is refused: a deck chooses among published themes, it cannot
+ * inject a palette.
+ */
+function validateThemeChoice(raw, errors) {
+    const rule = "deck.theme: must be 'product', 'engineering', 'plain' or { ref: '<theme id>' } naming a theme you were given";
+    if (typeof raw === 'string') {
+        if (THEMES.has(raw))
+            return raw;
+        errors.push(rule);
+        return undefined;
+    }
+    if (!isObject(raw)) {
+        errors.push(rule);
+        return undefined;
+    }
+    const extra = unknownKeys(raw, THEME_REF_KEYS);
+    if (extra.length) {
+        errors.push(`deck.theme: a deck names its theme and never describes it; only { ref } is accepted, not ${extra.map((k) => `'${k}'`).join(', ')}`);
+        return undefined;
+    }
+    const ref = typeof raw.ref === 'string' ? raw.ref.trim() : '';
+    if (!exports.THEME_REF_PATTERN.test(ref)) {
+        errors.push(`deck.theme.ref: must match ${exports.THEME_REF_PATTERN} (a theme id you were given)`);
+        return undefined;
+    }
+    return { ref };
 }
 function validateSlide(raw, index, seenIds, errors) {
     const at = `slides[${index}]`;
@@ -148,6 +218,12 @@ function validateSlide(raw, index, seenIds, errors) {
     const chart = raw.chart === undefined ? undefined : validateChart(raw.chart, `${at}.chart`, errors);
     const quote = raw.quote === undefined ? undefined : validateQuote(raw.quote, `${at}.quote`, errors);
     const image = raw.image === undefined ? undefined : validateImage(raw.image, `${at}.image`, errors);
+    const figures = raw.figures === undefined ? undefined : validateFigures(raw.figures, `${at}.figures`, errors);
+    const table = raw.table === undefined ? undefined : validateTable(raw.table, `${at}.table`, errors);
+    const comparison = raw.comparison === undefined ? undefined : validateComparison(raw.comparison, `${at}.comparison`, errors);
+    const timeline = raw.timeline === undefined ? undefined : validateTimeline(raw.timeline, `${at}.timeline`, errors);
+    const agenda = raw.agenda === undefined ? undefined : validateAgenda(raw.agenda, `${at}.agenda`, errors);
+    const closing = raw.closing === undefined ? undefined : validateClosing(raw.closing, `${at}.closing`, errors);
     // A layout's own payload belongs to it and nowhere else; bullets are the one
     // thing every layout may carry, as supporting text.
     if (layout === 'bullets' && !bullets?.length)
@@ -168,6 +244,20 @@ function validateSlide(raw, index, seenIds, errors) {
         errors.push(`${at}.quote: only a 'quote' slide may carry a quote`);
     if (image && layout !== 'image')
         errors.push(`${at}.image: only an 'image' slide may carry an image`);
+    const owned = [
+        [figures, 'key-figures', 'figures'], [table, 'table', 'table'], [comparison, 'comparison', 'comparison'],
+        [timeline, 'timeline', 'timeline'], [agenda, 'agenda', 'agenda'], [closing, 'closing', 'closing'],
+    ];
+    for (const [value, owner, field] of owned) {
+        if (layout === owner && !value && raw[field] === undefined)
+            errors.push(`${at}: a '${owner}' slide needs ${field}`);
+        if (value && layout !== owner)
+            errors.push(`${at}.${field}: only a '${owner}' slide may carry ${field}`);
+    }
+    if (layout === 'chart' && chart && chart.kind === 'pie' && chart.series.length !== 1)
+        errors.push(`${at}.chart.series: a pie takes exactly one series`);
+    if (layout === 'chart' && chart && chart.kind === 'pie' && chart.labels.length > exports.MAX_PIE_SLICES)
+        errors.push(`${at}.chart.labels: a pie takes at most ${exports.MAX_PIE_SLICES} slices`);
     const sources = validateSources(raw.sources, at, errors);
     if (!id || !title || !LAYOUTS.has(layout))
         return null;
@@ -181,6 +271,12 @@ function validateSlide(raw, index, seenIds, errors) {
         ...(chart ? { chart } : {}),
         ...(quote ? { quote } : {}),
         ...(image ? { image } : {}),
+        ...(figures ? { figures } : {}),
+        ...(table ? { table } : {}),
+        ...(comparison ? { comparison } : {}),
+        ...(timeline ? { timeline } : {}),
+        ...(agenda ? { agenda } : {}),
+        ...(closing ? { closing } : {}),
         ...(notes ? { notes } : {}),
         sources,
     };
@@ -227,9 +323,9 @@ function validateChart(raw, at, errors) {
     }
     for (const key of unknownKeys(raw, CHART_KEYS))
         errors.push(`${at}: unknown field '${key}'`);
-    const kind = raw.kind === 'bar' || raw.kind === 'line' ? raw.kind : undefined;
+    const kind = typeof raw.kind === 'string' && CHART_KINDS.has(raw.kind) ? raw.kind : undefined;
     if (!kind)
-        errors.push(`${at}.kind: must be 'bar' or 'line'`);
+        errors.push(`${at}.kind: must be 'bar', 'line', 'stacked-bar' or 'pie'`);
     const labels = [];
     if (!Array.isArray(raw.labels) || raw.labels.length === 0) {
         errors.push(`${at}.labels: at least one label is required`);
@@ -272,6 +368,14 @@ function validateChart(raw, at, errors) {
             }
             if (entry.values.length !== labels.length) {
                 errors.push(`${where}.values: ${entry.values.length} values for ${labels.length} labels`);
+                return;
+            }
+            if (kind === 'pie' && entry.values.some((v) => v < 0)) {
+                errors.push(`${where}.values: a pie's values must be 0 or more`);
+                return;
+            }
+            if (kind === 'pie' && !entry.values.some((v) => v > 0)) {
+                errors.push(`${where}.values: a pie needs at least one value above 0`);
                 return;
             }
             series.push({ name: name.slice(0, 40), values: entry.values });
@@ -317,6 +421,184 @@ function validateImage(raw, at, errors) {
         return undefined;
     }
     return { alt };
+}
+/** A required short string, collapsed, within `max` characters; pushes the error and returns undefined otherwise. */
+function shortText(raw, at, max, errors, required = true) {
+    const text = clean(raw);
+    if (raw === undefined && !required)
+        return undefined;
+    if (!text) {
+        errors.push(required ? `${at}: required` : `${at}: must be a non-empty string when present`);
+        return undefined;
+    }
+    if (text.length > max) {
+        errors.push(`${at}: longer than ${max} characters`);
+        return undefined;
+    }
+    return text;
+}
+/** An array of short strings between `min` and `max` long. */
+function textList(raw, at, min, max, maxChars, errors) {
+    if (!Array.isArray(raw)) {
+        errors.push(`${at}: expected an array of strings`);
+        return [];
+    }
+    if (raw.length < min)
+        errors.push(`${at}: ${raw.length} item${raw.length === 1 ? '' : 's'}, at least ${min} needed`);
+    if (raw.length > max)
+        errors.push(`${at}: ${raw.length} items, the cap is ${max}`);
+    const out = [];
+    raw.slice(0, max).forEach((item, i) => {
+        const text = shortText(item, `${at}[${i}]`, maxChars, errors);
+        if (text)
+            out.push(text);
+    });
+    return out;
+}
+function validateFigures(raw, at, errors) {
+    if (!Array.isArray(raw)) {
+        errors.push(`${at}: expected an array of { value, label, delta? }`);
+        return undefined;
+    }
+    if (raw.length < exports.MIN_FIGURES || raw.length > exports.MAX_FIGURES)
+        errors.push(`${at}: ${raw.length} figures, expected ${exports.MIN_FIGURES} to ${exports.MAX_FIGURES}`);
+    const out = [];
+    raw.slice(0, exports.MAX_FIGURES).forEach((entry, i) => {
+        const where = `${at}[${i}]`;
+        if (!isObject(entry)) {
+            errors.push(`${where}: expected an object`);
+            return;
+        }
+        for (const key of unknownKeys(entry, FIGURE_KEYS))
+            errors.push(`${where}: unknown field '${key}'`);
+        const value = shortText(entry.value, `${where}.value`, exports.MAX_FIGURE_VALUE_CHARS, errors);
+        const label = shortText(entry.label, `${where}.label`, exports.MAX_FIGURE_LABEL_CHARS, errors);
+        const delta = shortText(entry.delta, `${where}.delta`, exports.MAX_FIGURE_DELTA_CHARS, errors, false);
+        if (value && label)
+            out.push({ value, label, ...(delta ? { delta } : {}) });
+    });
+    return out.length >= exports.MIN_FIGURES && out.length === raw.length ? out : undefined;
+}
+function validateTable(raw, at, errors) {
+    if (!isObject(raw)) {
+        errors.push(`${at}: expected { header, rows }`);
+        return undefined;
+    }
+    for (const key of unknownKeys(raw, TABLE_KEYS))
+        errors.push(`${at}: unknown field '${key}'`);
+    const before = errors.length;
+    const header = textList(raw.header, `${at}.header`, 1, exports.MAX_TABLE_COLUMNS, exports.MAX_TABLE_CELL_CHARS, errors);
+    const rows = [];
+    if (!Array.isArray(raw.rows) || raw.rows.length === 0)
+        errors.push(`${at}.rows: at least one row is required`);
+    else {
+        if (raw.rows.length > exports.MAX_TABLE_ROWS)
+            errors.push(`${at}.rows: ${raw.rows.length} rows, the cap is ${exports.MAX_TABLE_ROWS}`);
+        raw.rows.slice(0, exports.MAX_TABLE_ROWS).forEach((row, i) => {
+            const where = `${at}.rows[${i}]`;
+            if (!Array.isArray(row)) {
+                errors.push(`${where}: expected an array of strings`);
+                return;
+            }
+            if (row.length !== header.length) {
+                errors.push(`${where}: ${row.length} cells for ${header.length} columns`);
+                return;
+            }
+            // An empty cell is allowed (a blank in a table reads as "none"); a long one is not.
+            const cells = row.map((cell, j) => {
+                if (cell === '')
+                    return '';
+                return shortText(cell, `${where}[${j}]`, exports.MAX_TABLE_CELL_CHARS, errors) ?? '';
+            });
+            rows.push(cells);
+        });
+    }
+    return errors.length === before ? { header, rows } : undefined;
+}
+function validateComparison(raw, at, errors) {
+    if (!isObject(raw)) {
+        errors.push(`${at}: expected { left, right, verdict? }`);
+        return undefined;
+    }
+    for (const key of unknownKeys(raw, COMPARISON_KEYS))
+        errors.push(`${at}: unknown field '${key}'`);
+    const before = errors.length;
+    const side = (v, where) => {
+        if (!isObject(v)) {
+            errors.push(`${where}: expected { title, points }`);
+            return undefined;
+        }
+        for (const key of unknownKeys(v, SIDE_KEYS))
+            errors.push(`${where}: unknown field '${key}'`);
+        const title = shortText(v.title, `${where}.title`, exports.MAX_COMPARISON_TITLE_CHARS, errors);
+        const points = textList(v.points, `${where}.points`, 1, exports.MAX_COMPARISON_POINTS, exports.MAX_COMPARISON_POINT_CHARS, errors);
+        return title ? { title, points } : undefined;
+    };
+    const left = side(raw.left, `${at}.left`);
+    const right = side(raw.right, `${at}.right`);
+    const verdict = shortText(raw.verdict, `${at}.verdict`, exports.MAX_VERDICT_CHARS, errors, false);
+    if (errors.length !== before || !left || !right)
+        return undefined;
+    return { left, right, ...(verdict ? { verdict } : {}) };
+}
+function validateTimeline(raw, at, errors) {
+    if (!Array.isArray(raw)) {
+        errors.push(`${at}: expected an array of { date, label, detail? }`);
+        return undefined;
+    }
+    const before = errors.length;
+    if (raw.length < exports.MIN_TIMELINE_STEPS || raw.length > exports.MAX_TIMELINE_STEPS)
+        errors.push(`${at}: ${raw.length} steps, expected ${exports.MIN_TIMELINE_STEPS} to ${exports.MAX_TIMELINE_STEPS}`);
+    const out = [];
+    raw.slice(0, exports.MAX_TIMELINE_STEPS).forEach((entry, i) => {
+        const where = `${at}[${i}]`;
+        if (!isObject(entry)) {
+            errors.push(`${where}: expected an object`);
+            return;
+        }
+        for (const key of unknownKeys(entry, STEP_KEYS))
+            errors.push(`${where}: unknown field '${key}'`);
+        const date = shortText(entry.date, `${where}.date`, exports.MAX_TIMELINE_DATE_CHARS, errors);
+        const label = shortText(entry.label, `${where}.label`, exports.MAX_TIMELINE_LABEL_CHARS, errors);
+        const detail = shortText(entry.detail, `${where}.detail`, exports.MAX_TIMELINE_DETAIL_CHARS, errors, false);
+        if (date && label)
+            out.push({ date, label, ...(detail ? { detail } : {}) });
+    });
+    return errors.length === before ? out : undefined;
+}
+function validateAgenda(raw, at, errors) {
+    if (!isObject(raw)) {
+        errors.push(`${at}: expected { items, current? }`);
+        return undefined;
+    }
+    for (const key of unknownKeys(raw, AGENDA_KEYS))
+        errors.push(`${at}: unknown field '${key}'`);
+    const before = errors.length;
+    const items = textList(raw.items, `${at}.items`, 1, exports.MAX_AGENDA_ITEMS, exports.MAX_AGENDA_ITEM_CHARS, errors);
+    let current;
+    if (raw.current !== undefined) {
+        if (typeof raw.current !== 'number' || !Number.isInteger(raw.current) || raw.current < 0 || raw.current >= items.length) {
+            errors.push(`${at}.current: must be the 0-based position of one of the ${items.length} items`);
+        }
+        else
+            current = raw.current;
+    }
+    return errors.length === before ? { items, ...(current !== undefined ? { current } : {}) } : undefined;
+}
+function validateClosing(raw, at, errors) {
+    if (!isObject(raw)) {
+        errors.push(`${at}: expected { line, nextSteps?, contact? }`);
+        return undefined;
+    }
+    for (const key of unknownKeys(raw, CLOSING_KEYS))
+        errors.push(`${at}: unknown field '${key}'`);
+    const before = errors.length;
+    const line = shortText(raw.line, `${at}.line`, exports.MAX_CLOSING_LINE_CHARS, errors);
+    const nextSteps = raw.nextSteps === undefined ? undefined : textList(raw.nextSteps, `${at}.nextSteps`, 1, exports.MAX_NEXT_STEPS, exports.MAX_NEXT_STEP_CHARS, errors);
+    const contact = shortText(raw.contact, `${at}.contact`, exports.MAX_CONTACT_CHARS, errors, false);
+    if (errors.length !== before || !line)
+        return undefined;
+    return { line, ...(nextSteps?.length ? { nextSteps } : {}), ...(contact ? { contact } : {}) };
 }
 /**
  * The rule that makes this a grounded generator: a slide with no citation is

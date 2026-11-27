@@ -63,8 +63,12 @@ const PALETTES = {
         svgFontStack: "Arial, 'Helvetica Neue', Helvetica, sans-serif",
     },
 };
+/**
+ * The old renderers' palette. A `{ ref }` theme is resolved by the host for
+ * `layoutDeck`; the old renderers cannot resolve it and draw it as `product`.
+ */
 function paletteFor(theme) {
-    return PALETTES[theme ?? 'product'];
+    return PALETTES[typeof theme === 'string' ? theme : 'product'];
 }
 /** The footer every slide carries: `<deck title> · n / total`. */
 function footerText(deckTitle, position, total) {
