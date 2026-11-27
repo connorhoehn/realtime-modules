@@ -140,7 +140,9 @@ export type DrawnElement = TextElement | RectElement | LineElement | PolylineEle
  */
 export interface ChartElement extends Frame {
   kind: 'chart';
-  chartKind: 'bar' | 'line';
+  chartKind: 'bar' | 'line' | 'stacked-bar' | 'pie';
+  /** A pie's slice colours, one per label (absent for other kinds, whose colours are per series). */
+  pointColors?: string[];
   labels: string[];
   series: Array<{ name: string; values: number[]; color: string }>;
   axis: { min: number; max: number; step: number };

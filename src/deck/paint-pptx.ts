@@ -61,6 +61,15 @@ function addText(slide: Slide, t: TextElement): void {
 function addChart(pptx: Pptx, slide: Slide, c: ChartElement): void {
   const face = c.font.office;
   const color = bare(c.textColor);
+  if (c.chartKind === 'pie') {
+    slide.addChart(pptx.ChartType.pie, c.series.map((s) => ({ name: s.name, labels: c.labels, values: s.values })), {
+      x: inch(c.x), y: inch(c.y), w: inch(c.w), h: inch(c.h),
+      chartColors: (c.pointColors ?? c.series.map((s) => s.color)).map(bare),
+      showLegend: true, legendPos: 'r', legendFontFace: face, legendFontSize: c.fontSize, legendColor: color,
+      showPercent: true, showValue: false, dataLabelFontFace: face, dataLabelFontSize: c.fontSize, firstSliceAng: 0,
+    });
+    return;
+  }
   slide.addChart(
     c.chartKind === 'line' ? pptx.ChartType.line : pptx.ChartType.bar,
     c.series.map((s) => ({ name: s.name, labels: c.labels, values: s.values })),
@@ -77,6 +86,7 @@ function addChart(pptx: Pptx, slide: Slide, c: ChartElement): void {
       catAxisLineShow: false, valAxisLineShow: false,
       lineSize: c.lineWidth, lineDataSymbol: 'circle', lineDataSymbolSize: 8,
       barGapWidthPct: 60,
+      ...(c.chartKind === 'stacked-bar' ? { barGrouping: 'stacked' as const, barOverlapPct: 100 } : {}),
     },
   );
 }

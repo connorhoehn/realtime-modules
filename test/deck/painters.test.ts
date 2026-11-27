@@ -8,7 +8,8 @@ import { paintPdf } from '../../src/deck/paint-pdf';
 import { paintPptx } from '../../src/deck/paint-pptx';
 import { paintSceneSvg, paintSvg } from '../../src/deck/paint-svg';
 import type { DeckSpec } from '../../src/deck/DeckSpec';
-import { chartDeck, longDeck, shortDeck } from './fixtures/decks';
+import { chartDeck, layoutsDeck, longDeck, shortDeck } from './fixtures/decks';
+import { builtinTheme } from '../../src/deck/layout';
 import { hidePptxNodeDetection } from './pptxTestEnv';
 import { readPdf } from './pdfText';
 
@@ -73,6 +74,29 @@ describe('paintPptx', () => {
     const last = await zip.file(`ppt/slides/slide${layout.scenes.length}.xml`)!.async('string');
     expect(last).toContain('<a:tbl>');
     expect(last).toContain('doc-2#s2');
+  });
+});
+
+describe('the new layouts in the painters', () => {
+  it('pptx: stacked bar and pie are native charts, the table is native, a rounded theme writes roundRect', async () => {
+    const layout = layoutDeck(layoutsDeck, { ...builtinTheme('product'), cornerRadius: 8 }, metrics);
+    const zip = await JSZip.loadAsync(await paintPptx(layout));
+    const charts = await Promise.all(Object.keys(zip.files).filter((n) => /^ppt\/charts\/chart\d+\.xml$/.test(n)).sort().map((n) => zip.file(n)!.async('string')));
+    expect(charts).toHaveLength(2);
+    expect(charts.some((x) => x.includes('<c:grouping val="stacked"/>') && x.includes('<c:overlap val="100"/>'))).toBe(true);
+    expect(charts.some((x) => x.includes('<c:pieChart>'))).toBe(true);
+    expect(await zip.file('ppt/slides/slide3.xml')!.async('string')).toContain('<a:tbl>');
+    const quoteLayout = layoutDeck({ ...shortDeck }, { ...builtinTheme('product'), cornerRadius: 8 }, metrics);
+    const qzip = await JSZip.loadAsync(await paintPptx(quoteLayout));
+    expect(await qzip.file('ppt/slides/slide6.xml')!.async('string')).toContain('prstGeom prst="roundRect"');
+  });
+
+  it('svg draws pie wedges as polygons and rounded panels with rx; pdf keeps the text in scene order', async () => {
+    const layout = layoutDeck(layoutsDeck, builtinTheme('product'), metrics);
+    expect(paintSceneSvg(layout.scenes[6]!)).toContain('<polygon points=');
+    expect(paintSceneSvg(layoutDeck(shortDeck, { ...builtinTheme('product'), cornerRadius: 8 }, metrics).scenes[5]!)).toContain(' rx="8"');
+    const pdf = readPdf(await paintPdf(layout, { fonts: files, compress: false, creationDate: new Date(Date.UTC(2026, 0, 1)) }));
+    expect(pdf.pageText).toEqual(layout.scenes.map(sceneStrings));
   });
 });
 

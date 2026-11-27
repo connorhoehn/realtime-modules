@@ -35,7 +35,9 @@ export const THEME_REF_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 export const DECK_THEME_RULE =
   "theme: optional. Either one of the built-in names 'product', 'engineering' or 'plain', or { \"ref\": \"<theme id>\" } naming one of the theme ids you were given. Pick only among the ids you were given; never write colours, fonts or sizes into the deck.";
 
-export type SlideLayout = 'title' | 'section' | 'bullets' | 'two-column' | 'chart' | 'quote' | 'image';
+export type SlideLayout =
+  | 'title' | 'section' | 'bullets' | 'two-column' | 'chart' | 'quote' | 'image'
+  | 'key-figures' | 'table' | 'comparison' | 'timeline' | 'agenda' | 'closing';
 
 /** A citation: the document the claim came from, and (optionally) where in it. */
 export interface DeckSource {
@@ -44,8 +46,9 @@ export interface DeckSource {
   title: string;
 }
 
+/** `stacked-bar` stacks the series per label; `pie` takes one series of non-negative values, one slice per label. */
 export interface DeckChart {
-  kind: 'bar' | 'line';
+  kind: 'bar' | 'line' | 'stacked-bar' | 'pie';
   labels: string[];
   series: Array<{ name: string; values: number[] }>;
 }
@@ -64,6 +67,51 @@ export interface DeckImage {
   alt: string;
 }
 
+/** One big number: `value` as it should read ("42%", "$1.2M"), a label, and an optional change ("+8 pts"). */
+export interface DeckFigure {
+  value: string;
+  label: string;
+  delta?: string;
+}
+
+/** A small table of short text: a header row and up to 8 rows of the same width. */
+export interface DeckTable {
+  header: string[];
+  rows: string[][];
+}
+
+export interface DeckComparisonSide {
+  title: string;
+  points: string[];
+}
+
+/** Two titled columns of points, and optionally the line that settles it. */
+export interface DeckComparison {
+  left: DeckComparisonSide;
+  right: DeckComparisonSide;
+  verdict?: string;
+}
+
+/** One dated step on a timeline. */
+export interface DeckTimelineStep {
+  date: string;
+  label: string;
+  detail?: string;
+}
+
+/** Numbered agenda items; `current` (0-based) marks where the talk is. */
+export interface DeckAgenda {
+  items: string[];
+  current?: number;
+}
+
+/** The last word: a closing line, up to three next steps, and a contact line. */
+export interface DeckClosing {
+  line: string;
+  nextSteps?: string[];
+  contact?: string;
+}
+
 export interface DeckSlide {
   id: string;
   layout: SlideLayout;
@@ -74,6 +122,12 @@ export interface DeckSlide {
   chart?: DeckChart;
   quote?: DeckQuote;
   image?: DeckImage;
+  figures?: DeckFigure[];
+  table?: DeckTable;
+  comparison?: DeckComparison;
+  timeline?: DeckTimelineStep[];
+  agenda?: DeckAgenda;
+  closing?: DeckClosing;
   notes?: string;
   sources: DeckSource[];
 }
@@ -101,23 +155,60 @@ export const MAX_CHART_LABELS = 24;
 export const MAX_CHART_SERIES = 6;
 export const MAX_QUOTE_CHARS = 400;
 export const MAX_SOURCES_PER_SLIDE = 10;
+/** A pie's slices each need their own colour, and every theme has at least six. */
+export const MAX_PIE_SLICES = 6;
+export const MIN_FIGURES = 2;
+export const MAX_FIGURES = 4;
+export const MAX_FIGURE_VALUE_CHARS = 12;
+export const MAX_FIGURE_LABEL_CHARS = 60;
+export const MAX_FIGURE_DELTA_CHARS = 24;
+export const MAX_TABLE_ROWS = 8;
+export const MAX_TABLE_COLUMNS = 5;
+export const MAX_TABLE_CELL_CHARS = 40;
+export const MAX_COMPARISON_POINTS = 5;
+export const MAX_COMPARISON_POINT_CHARS = 120;
+export const MAX_COMPARISON_TITLE_CHARS = 40;
+export const MAX_VERDICT_CHARS = 140;
+export const MIN_TIMELINE_STEPS = 3;
+export const MAX_TIMELINE_STEPS = 6;
+export const MAX_TIMELINE_DATE_CHARS = 16;
+export const MAX_TIMELINE_LABEL_CHARS = 40;
+export const MAX_TIMELINE_DETAIL_CHARS = 80;
+export const MAX_AGENDA_ITEMS = 6;
+export const MAX_AGENDA_ITEM_CHARS = 80;
+export const MAX_CLOSING_LINE_CHARS = 100;
+export const MAX_NEXT_STEPS = 3;
+export const MAX_NEXT_STEP_CHARS = 120;
+export const MAX_CONTACT_CHARS = 100;
 
 /** Slide ids stay filename- and handle-safe: they end up in preview handles and blob keys. */
 export const SLIDE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 const THEMES: ReadonlySet<string> = new Set(['product', 'engineering', 'plain']);
-const LAYOUTS: ReadonlySet<string> = new Set(['title', 'section', 'bullets', 'two-column', 'chart', 'quote', 'image']);
+const LAYOUTS: ReadonlySet<string> = new Set([
+  'title', 'section', 'bullets', 'two-column', 'chart', 'quote', 'image',
+  'key-figures', 'table', 'comparison', 'timeline', 'agenda', 'closing',
+]);
 
 const SPEC_KEYS: ReadonlySet<string> = new Set(['title', 'subtitle', 'theme', 'slides']);
 const SLIDE_KEYS: ReadonlySet<string> = new Set([
-  'id', 'layout', 'title', 'eyebrow', 'bullets', 'columns', 'chart', 'quote', 'image', 'notes', 'sources',
+  'id', 'layout', 'title', 'eyebrow', 'bullets', 'columns', 'chart', 'quote', 'image',
+  'figures', 'table', 'comparison', 'timeline', 'agenda', 'closing', 'notes', 'sources',
 ]);
 const THEME_REF_KEYS: ReadonlySet<string> = new Set(['ref']);
 const SOURCE_KEYS: ReadonlySet<string> = new Set(['documentId', 'anchor', 'title']);
 const CHART_KEYS: ReadonlySet<string> = new Set(['kind', 'labels', 'series']);
+const CHART_KINDS: ReadonlySet<string> = new Set(['bar', 'line', 'stacked-bar', 'pie']);
 const SERIES_KEYS: ReadonlySet<string> = new Set(['name', 'values']);
 const QUOTE_KEYS: ReadonlySet<string> = new Set(['text', 'by']);
 const IMAGE_KEYS: ReadonlySet<string> = new Set(['alt']);
+const FIGURE_KEYS: ReadonlySet<string> = new Set(['value', 'label', 'delta']);
+const TABLE_KEYS: ReadonlySet<string> = new Set(['header', 'rows']);
+const COMPARISON_KEYS: ReadonlySet<string> = new Set(['left', 'right', 'verdict']);
+const SIDE_KEYS: ReadonlySet<string> = new Set(['title', 'points']);
+const STEP_KEYS: ReadonlySet<string> = new Set(['date', 'label', 'detail']);
+const AGENDA_KEYS: ReadonlySet<string> = new Set(['items', 'current']);
+const CLOSING_KEYS: ReadonlySet<string> = new Set(['line', 'nextSteps', 'contact']);
 
 export type DeckSpecValidation =
   | { ok: true; spec: DeckSpec }
@@ -247,6 +338,12 @@ function validateSlide(raw: unknown, index: number, seenIds: Set<string>, errors
   const chart = raw.chart === undefined ? undefined : validateChart(raw.chart, `${at}.chart`, errors);
   const quote = raw.quote === undefined ? undefined : validateQuote(raw.quote, `${at}.quote`, errors);
   const image = raw.image === undefined ? undefined : validateImage(raw.image, `${at}.image`, errors);
+  const figures = raw.figures === undefined ? undefined : validateFigures(raw.figures, `${at}.figures`, errors);
+  const table = raw.table === undefined ? undefined : validateTable(raw.table, `${at}.table`, errors);
+  const comparison = raw.comparison === undefined ? undefined : validateComparison(raw.comparison, `${at}.comparison`, errors);
+  const timeline = raw.timeline === undefined ? undefined : validateTimeline(raw.timeline, `${at}.timeline`, errors);
+  const agenda = raw.agenda === undefined ? undefined : validateAgenda(raw.agenda, `${at}.agenda`, errors);
+  const closing = raw.closing === undefined ? undefined : validateClosing(raw.closing, `${at}.closing`, errors);
 
   // A layout's own payload belongs to it and nowhere else; bullets are the one
   // thing every layout may carry, as supporting text.
@@ -259,6 +356,16 @@ function validateSlide(raw: unknown, index: number, seenIds: Set<string>, errors
   if (chart && layout !== 'chart') errors.push(`${at}.chart: only a 'chart' slide may carry a chart`);
   if (quote && layout !== 'quote') errors.push(`${at}.quote: only a 'quote' slide may carry a quote`);
   if (image && layout !== 'image') errors.push(`${at}.image: only an 'image' slide may carry an image`);
+  const owned: Array<[unknown, string, string]> = [
+    [figures, 'key-figures', 'figures'], [table, 'table', 'table'], [comparison, 'comparison', 'comparison'],
+    [timeline, 'timeline', 'timeline'], [agenda, 'agenda', 'agenda'], [closing, 'closing', 'closing'],
+  ];
+  for (const [value, owner, field] of owned) {
+    if (layout === owner && !value && raw[field] === undefined) errors.push(`${at}: a '${owner}' slide needs ${field}`);
+    if (value && layout !== owner) errors.push(`${at}.${field}: only a '${owner}' slide may carry ${field}`);
+  }
+  if (layout === 'chart' && chart && chart.kind === 'pie' && chart.series.length !== 1) errors.push(`${at}.chart.series: a pie takes exactly one series`);
+  if (layout === 'chart' && chart && chart.kind === 'pie' && chart.labels.length > MAX_PIE_SLICES) errors.push(`${at}.chart.labels: a pie takes at most ${MAX_PIE_SLICES} slices`);
 
   const sources = validateSources(raw.sources, at, errors);
 
@@ -273,6 +380,12 @@ function validateSlide(raw: unknown, index: number, seenIds: Set<string>, errors
     ...(chart ? { chart } : {}),
     ...(quote ? { quote } : {}),
     ...(image ? { image } : {}),
+    ...(figures ? { figures } : {}),
+    ...(table ? { table } : {}),
+    ...(comparison ? { comparison } : {}),
+    ...(timeline ? { timeline } : {}),
+    ...(agenda ? { agenda } : {}),
+    ...(closing ? { closing } : {}),
     ...(notes ? { notes } : {}),
     sources,
   };
@@ -302,8 +415,8 @@ function validateColumns(raw: unknown, at: string, errors: string[]): [string[],
 function validateChart(raw: unknown, at: string, errors: string[]): DeckChart | undefined {
   if (!isObject(raw)) { errors.push(`${at}: expected an object`); return undefined; }
   for (const key of unknownKeys(raw, CHART_KEYS)) errors.push(`${at}: unknown field '${key}'`);
-  const kind = raw.kind === 'bar' || raw.kind === 'line' ? raw.kind : undefined;
-  if (!kind) errors.push(`${at}.kind: must be 'bar' or 'line'`);
+  const kind = typeof raw.kind === 'string' && CHART_KINDS.has(raw.kind) ? raw.kind as DeckChart['kind'] : undefined;
+  if (!kind) errors.push(`${at}.kind: must be 'bar', 'line', 'stacked-bar' or 'pie'`);
 
   const labels: string[] = [];
   if (!Array.isArray(raw.labels) || raw.labels.length === 0) {
@@ -336,6 +449,8 @@ function validateChart(raw: unknown, at: string, errors: string[]): DeckChart | 
         errors.push(`${where}.values: ${entry.values.length} values for ${labels.length} labels`);
         return;
       }
+      if (kind === 'pie' && (entry.values as number[]).some((v) => v < 0)) { errors.push(`${where}.values: a pie's values must be 0 or more`); return; }
+      if (kind === 'pie' && !(entry.values as number[]).some((v) => v > 0)) { errors.push(`${where}.values: a pie needs at least one value above 0`); return; }
       series.push({ name: name.slice(0, 40), values: entry.values as number[] });
     });
   }
@@ -363,6 +478,128 @@ function validateImage(raw: unknown, at: string, errors: string[]): DeckImage | 
   if (!alt) { errors.push(`${at}.alt: required`); return undefined; }
   if (alt.length > MAX_BULLET_CHARS) { errors.push(`${at}.alt: longer than ${MAX_BULLET_CHARS} characters`); return undefined; }
   return { alt };
+}
+
+/** A required short string, collapsed, within `max` characters; pushes the error and returns undefined otherwise. */
+function shortText(raw: unknown, at: string, max: number, errors: string[], required = true): string | undefined {
+  const text = clean(raw);
+  if (raw === undefined && !required) return undefined;
+  if (!text) { errors.push(required ? `${at}: required` : `${at}: must be a non-empty string when present`); return undefined; }
+  if (text.length > max) { errors.push(`${at}: longer than ${max} characters`); return undefined; }
+  return text;
+}
+
+/** An array of short strings between `min` and `max` long. */
+function textList(raw: unknown, at: string, min: number, max: number, maxChars: number, errors: string[]): string[] {
+  if (!Array.isArray(raw)) { errors.push(`${at}: expected an array of strings`); return []; }
+  if (raw.length < min) errors.push(`${at}: ${raw.length} item${raw.length === 1 ? '' : 's'}, at least ${min} needed`);
+  if (raw.length > max) errors.push(`${at}: ${raw.length} items, the cap is ${max}`);
+  const out: string[] = [];
+  raw.slice(0, max).forEach((item, i) => {
+    const text = shortText(item, `${at}[${i}]`, maxChars, errors);
+    if (text) out.push(text);
+  });
+  return out;
+}
+
+function validateFigures(raw: unknown, at: string, errors: string[]): DeckFigure[] | undefined {
+  if (!Array.isArray(raw)) { errors.push(`${at}: expected an array of { value, label, delta? }`); return undefined; }
+  if (raw.length < MIN_FIGURES || raw.length > MAX_FIGURES) errors.push(`${at}: ${raw.length} figures, expected ${MIN_FIGURES} to ${MAX_FIGURES}`);
+  const out: DeckFigure[] = [];
+  raw.slice(0, MAX_FIGURES).forEach((entry, i) => {
+    const where = `${at}[${i}]`;
+    if (!isObject(entry)) { errors.push(`${where}: expected an object`); return; }
+    for (const key of unknownKeys(entry, FIGURE_KEYS)) errors.push(`${where}: unknown field '${key}'`);
+    const value = shortText(entry.value, `${where}.value`, MAX_FIGURE_VALUE_CHARS, errors);
+    const label = shortText(entry.label, `${where}.label`, MAX_FIGURE_LABEL_CHARS, errors);
+    const delta = shortText(entry.delta, `${where}.delta`, MAX_FIGURE_DELTA_CHARS, errors, false);
+    if (value && label) out.push({ value, label, ...(delta ? { delta } : {}) });
+  });
+  return out.length >= MIN_FIGURES && out.length === raw.length ? out : undefined;
+}
+
+function validateTable(raw: unknown, at: string, errors: string[]): DeckTable | undefined {
+  if (!isObject(raw)) { errors.push(`${at}: expected { header, rows }`); return undefined; }
+  for (const key of unknownKeys(raw, TABLE_KEYS)) errors.push(`${at}: unknown field '${key}'`);
+  const before = errors.length;
+  const header = textList(raw.header, `${at}.header`, 1, MAX_TABLE_COLUMNS, MAX_TABLE_CELL_CHARS, errors);
+  const rows: string[][] = [];
+  if (!Array.isArray(raw.rows) || raw.rows.length === 0) errors.push(`${at}.rows: at least one row is required`);
+  else {
+    if (raw.rows.length > MAX_TABLE_ROWS) errors.push(`${at}.rows: ${raw.rows.length} rows, the cap is ${MAX_TABLE_ROWS}`);
+    raw.rows.slice(0, MAX_TABLE_ROWS).forEach((row, i) => {
+      const where = `${at}.rows[${i}]`;
+      if (!Array.isArray(row)) { errors.push(`${where}: expected an array of strings`); return; }
+      if (row.length !== header.length) { errors.push(`${where}: ${row.length} cells for ${header.length} columns`); return; }
+      // An empty cell is allowed (a blank in a table reads as "none"); a long one is not.
+      const cells = row.map((cell, j) => {
+        if (cell === '' ) return '';
+        return shortText(cell, `${where}[${j}]`, MAX_TABLE_CELL_CHARS, errors) ?? '';
+      });
+      rows.push(cells);
+    });
+  }
+  return errors.length === before ? { header, rows } : undefined;
+}
+
+function validateComparison(raw: unknown, at: string, errors: string[]): DeckComparison | undefined {
+  if (!isObject(raw)) { errors.push(`${at}: expected { left, right, verdict? }`); return undefined; }
+  for (const key of unknownKeys(raw, COMPARISON_KEYS)) errors.push(`${at}: unknown field '${key}'`);
+  const before = errors.length;
+  const side = (v: unknown, where: string): DeckComparisonSide | undefined => {
+    if (!isObject(v)) { errors.push(`${where}: expected { title, points }`); return undefined; }
+    for (const key of unknownKeys(v, SIDE_KEYS)) errors.push(`${where}: unknown field '${key}'`);
+    const title = shortText(v.title, `${where}.title`, MAX_COMPARISON_TITLE_CHARS, errors);
+    const points = textList(v.points, `${where}.points`, 1, MAX_COMPARISON_POINTS, MAX_COMPARISON_POINT_CHARS, errors);
+    return title ? { title, points } : undefined;
+  };
+  const left = side(raw.left, `${at}.left`);
+  const right = side(raw.right, `${at}.right`);
+  const verdict = shortText(raw.verdict, `${at}.verdict`, MAX_VERDICT_CHARS, errors, false);
+  if (errors.length !== before || !left || !right) return undefined;
+  return { left, right, ...(verdict ? { verdict } : {}) };
+}
+
+function validateTimeline(raw: unknown, at: string, errors: string[]): DeckTimelineStep[] | undefined {
+  if (!Array.isArray(raw)) { errors.push(`${at}: expected an array of { date, label, detail? }`); return undefined; }
+  const before = errors.length;
+  if (raw.length < MIN_TIMELINE_STEPS || raw.length > MAX_TIMELINE_STEPS) errors.push(`${at}: ${raw.length} steps, expected ${MIN_TIMELINE_STEPS} to ${MAX_TIMELINE_STEPS}`);
+  const out: DeckTimelineStep[] = [];
+  raw.slice(0, MAX_TIMELINE_STEPS).forEach((entry, i) => {
+    const where = `${at}[${i}]`;
+    if (!isObject(entry)) { errors.push(`${where}: expected an object`); return; }
+    for (const key of unknownKeys(entry, STEP_KEYS)) errors.push(`${where}: unknown field '${key}'`);
+    const date = shortText(entry.date, `${where}.date`, MAX_TIMELINE_DATE_CHARS, errors);
+    const label = shortText(entry.label, `${where}.label`, MAX_TIMELINE_LABEL_CHARS, errors);
+    const detail = shortText(entry.detail, `${where}.detail`, MAX_TIMELINE_DETAIL_CHARS, errors, false);
+    if (date && label) out.push({ date, label, ...(detail ? { detail } : {}) });
+  });
+  return errors.length === before ? out : undefined;
+}
+
+function validateAgenda(raw: unknown, at: string, errors: string[]): DeckAgenda | undefined {
+  if (!isObject(raw)) { errors.push(`${at}: expected { items, current? }`); return undefined; }
+  for (const key of unknownKeys(raw, AGENDA_KEYS)) errors.push(`${at}: unknown field '${key}'`);
+  const before = errors.length;
+  const items = textList(raw.items, `${at}.items`, 1, MAX_AGENDA_ITEMS, MAX_AGENDA_ITEM_CHARS, errors);
+  let current: number | undefined;
+  if (raw.current !== undefined) {
+    if (typeof raw.current !== 'number' || !Number.isInteger(raw.current) || raw.current < 0 || raw.current >= items.length) {
+      errors.push(`${at}.current: must be the 0-based position of one of the ${items.length} items`);
+    } else current = raw.current;
+  }
+  return errors.length === before ? { items, ...(current !== undefined ? { current } : {}) } : undefined;
+}
+
+function validateClosing(raw: unknown, at: string, errors: string[]): DeckClosing | undefined {
+  if (!isObject(raw)) { errors.push(`${at}: expected { line, nextSteps?, contact? }`); return undefined; }
+  for (const key of unknownKeys(raw, CLOSING_KEYS)) errors.push(`${at}: unknown field '${key}'`);
+  const before = errors.length;
+  const line = shortText(raw.line, `${at}.line`, MAX_CLOSING_LINE_CHARS, errors);
+  const nextSteps = raw.nextSteps === undefined ? undefined : textList(raw.nextSteps, `${at}.nextSteps`, 1, MAX_NEXT_STEPS, MAX_NEXT_STEP_CHARS, errors);
+  const contact = shortText(raw.contact, `${at}.contact`, MAX_CONTACT_CHARS, errors, false);
+  if (errors.length !== before || !line) return undefined;
+  return { line, ...(nextSteps?.length ? { nextSteps } : {}), ...(contact ? { contact } : {}) };
 }
 
 /**

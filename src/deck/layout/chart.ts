@@ -22,6 +22,7 @@ export function niceAxis(values: number[]): { min: number; max: number; step: nu
 }
 
 export function layoutChart(ctx: FitContext, theme: LayoutTheme, data: DeckChart, frame: Frame): ChartElement {
+  if (data.kind === 'pie') return layoutPie(ctx, theme, data, frame);
   const { m } = ctx;
   const font = theme.font;
   const fs = RULES.chartFontSize;
@@ -30,7 +31,15 @@ export function layoutChart(ctx: FitContext, theme: LayoutTheme, data: DeckChart
   const legend = data.series.length > 1;
   const legendH = legend ? 22 : 0;
   const labelH = 18;
-  const axis = niceAxis(data.series.flatMap((s) => s.values));
+  const stacked = data.kind === 'stacked-bar';
+  // A stacked axis must hold each label's positive and negative totals.
+  const extent = stacked
+    ? data.labels.flatMap((_l, i) => [
+      data.series.reduce((a, s) => a + Math.max(0, s.values[i]!), 0),
+      data.series.reduce((a, s) => a + Math.min(0, s.values[i]!), 0),
+    ])
+    : data.series.flatMap((s) => s.values);
+  const axis = niceAxis(extent);
   const steps = Math.round((axis.max - axis.min) / axis.step);
   const ticks = Array.from({ length: steps + 1 }, (_v, i) => clean(axis.min + i * axis.step));
   const tickW = Math.max(...ticks.map((t) => m.width(font.embedded, 'regular', String(t), fs)));
@@ -60,7 +69,23 @@ export function layoutChart(ctx: FitContext, theme: LayoutTheme, data: DeckChart
     if (i % labelEvery === 0) parts.push(label(m, { ...text, text: l, x: plot.x + slot * (i + 0.5), baselineY: plot.y + plot.h + 15, anchor: 'middle' }));
   });
 
-  if (data.kind === 'bar') {
+  if (stacked) {
+    const bw = slot / 1.6;
+    data.labels.forEach((_l, i) => {
+      let up = 0;
+      let down = 0;
+      const x = plot.x + slot * i + (slot - bw) / 2;
+      data.series.forEach((s, si) => {
+        const v = s.values[i]!;
+        if (v === 0) return;
+        const from = v > 0 ? up : down;
+        const to = from + v;
+        if (v > 0) up = to; else down = to;
+        const top = Math.min(yOf(from), yOf(to));
+        parts.push({ kind: 'rect', x: r2(x), y: r2(top), w: r2(bw), h: r2(Math.abs(yOf(to) - yOf(from))), fill: colors[si]!, stroke: null });
+      });
+    });
+  } else if (data.kind === 'bar') {
     const group = slot / 1.6;
     const bw = group / data.series.length;
     data.series.forEach((s, si) => s.values.forEach((v, i) => {
@@ -131,5 +156,57 @@ export function layoutTable(ctx: FitContext, theme: LayoutTheme, rows: TableCell
   return {
     kind: 'table', x: r2(frame.x), y: r2(frame.y), w: r2(frame.w), h: r2(used),
     columns: columns.map(r2), rows: outRows, font: theme.font, fontSize: fs, padding: pad, ruleColor: theme.grid, parts,
+  };
+}
+
+/** A pie: wedges as filled polygons from the top, clockwise, and a legend to the right with each share. */
+function layoutPie(ctx: FitContext, theme: LayoutTheme, data: DeckChart, frame: Frame): ChartElement {
+  const { m } = ctx;
+  const font = theme.font;
+  const fs = RULES.chartFontSize + 3;
+  const values = data.series[0]!.values;
+  const total = values.reduce((a, v) => a + v, 0);
+  const colors = data.labels.map((_l, i) => theme.series[i % theme.series.length]!);
+  const parts: DrawnElement[] = [];
+  const r = Math.min(frame.h / 2 - 8, frame.w / 4);
+  const cx = frame.x + 8 + r;
+  const cy = frame.y + frame.h / 2;
+  let start = -Math.PI / 2;
+  values.forEach((v, i) => {
+    if (v <= 0) return;
+    const sweep = (v / total) * 2 * Math.PI;
+    const n = Math.max(2, Math.ceil(sweep / (Math.PI / 60)));
+    const pts: Array<[number, number]> = sweep >= 2 * Math.PI - EPSILON ? [] : [[r2(cx), r2(cy)]];
+    for (let k = 0; k <= n; k += 1) {
+      const a = start + (sweep * k) / n;
+      pts.push([r2(cx + r * Math.cos(a)), r2(cy + r * Math.sin(a))]);
+    }
+    parts.push({ kind: 'polygon', points: pts, fill: colors[i]! });
+    start += sweep;
+  });
+
+  const text = { font, size: fs, color: theme.text };
+  const lx = cx + r + 36;
+  const rowH = fs * 1.8;
+  const legendW = frame.x + frame.w - lx;
+  const rows = data.labels.map((l, i) => `${l} · ${Math.round((values[i]! / total) * 100)}%`);
+  const top = cy - (rows.length * rowH) / 2;
+  const widest = Math.max(...rows.map((t) => m.width(font.embedded, 'regular', t, fs)));
+  if (widest + 18 > legendW + EPSILON) {
+    ctx.findings.push({ slideId: ctx.slideId, kind: 'overflow', region: 'chart legend', detail: `pie legend: the widest entry needs ${r2(widest + 18)}pt of ${r2(legendW)}pt`, byPoints: r2(widest + 18 - legendW) });
+  }
+  rows.forEach((t, i) => {
+    const y = top + rowH * i + rowH / 2;
+    parts.push({ kind: 'rect', x: r2(lx), y: r2(y - 6), w: 12, h: 12, fill: colors[i]!, stroke: null });
+    parts.push(label(m, { ...text, text: t, x: lx + 18, baselineY: y + fs * 0.35, anchor: 'start' }));
+  });
+
+  return {
+    kind: 'chart', x: r2(frame.x), y: r2(frame.y), w: r2(frame.w), h: r2(frame.h),
+    chartKind: 'pie',
+    labels: [...data.labels],
+    series: [{ name: data.series[0]!.name, values: [...values], color: colors[0]! }],
+    pointColors: colors,
+    axis: { min: 0, max: total, step: total }, labelEvery: 1, legend: true, font, fontSize: fs, textColor: theme.text, lineWidth: 0, parts,
   };
 }

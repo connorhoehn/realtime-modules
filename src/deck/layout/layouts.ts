@@ -107,6 +107,12 @@ const cover = (kind: TitleKind, withSubtitle: boolean): LayoutFn<DeckSlide> => (
 };
 
 export const LAYOUTS: Record<SlideLayout, LayoutFn<DeckSlide>> = {
+  'key-figures': (ctx, slide) => NEW_LAYOUTS['key-figures'](ctx, slide),
+  table: (ctx, slide) => NEW_LAYOUTS.table(ctx, slide),
+  comparison: (ctx, slide) => NEW_LAYOUTS.comparison(ctx, slide),
+  timeline: (ctx, slide) => NEW_LAYOUTS.timeline(ctx, slide),
+  agenda: (ctx, slide) => NEW_LAYOUTS.agenda(ctx, slide),
+  closing: (ctx, slide) => NEW_LAYOUTS.closing(ctx, slide),
   title: cover('title', true),
   section: cover('section', false),
 
@@ -172,6 +178,221 @@ export const LAYOUTS: Record<SlideLayout, LayoutFn<DeckSlide>> = {
       });
       reportOverflow(ctx, 'image caption', alt, 'line');
       elements.push(centreIn(alt, region));
+    }
+    return elements;
+  },
+};
+
+/** Sets text and reports it when it runs past its box. */
+function boxed(ctx: LayoutContext, region: string, spec: Parameters<typeof setText>[1], noun = 'line'): TextElement {
+  const box = setText(ctx.m, spec);
+  reportOverflow(ctx, region, box, noun);
+  return box;
+}
+
+/** Inner geometry of the new layouts, in points, shared with `slideCapacity`. */
+export const NEW_LAYOUT_GEOMETRY = {
+  figureGap: 24,
+  figureTop: 18,
+  figureLabelLines: 3,
+  labelPitch: 1.3,
+  comparisonHeadPitch: 1.3,
+  comparisonHeadGap: 14,
+  verdictLines: 2,
+  verdictGap: 20,
+  timelineDotRadius: 7,
+  timelineGap: 16,
+  timelineLabelLines: 3,
+  agendaRow: 52,
+  agendaMarker: 15,
+  agendaTextX: 48,
+  closingLineLines: 2,
+  closingGap: 24,
+} as const;
+const G = NEW_LAYOUT_GEOMETRY;
+
+/** Column split for a table: each column's share follows its widest cell, at least 80 pt. */
+function tableShares(ctx: LayoutContext, rows: string[][]): number[] {
+  const fs = RULES.tableFontSize;
+  const widths = rows[0]!.map((_h, j) => Math.max(80, ...rows.map((r, i) => ctx.m.width(ctx.theme.font.embedded, i === 0 ? 'bold' : 'regular', r[j] ?? '', fs) + 2 * RULES.tablePadding)));
+  const total = widths.reduce((a, b) => a + b, 0);
+  return widths.map((w) => w / total);
+}
+
+export const NEW_LAYOUTS: Record<'key-figures' | 'table' | 'comparison' | 'timeline' | 'agenda' | 'closing', LayoutFn<DeckSlide>> = {
+  'key-figures'(ctx, slide) {
+    const { elements } = furniture(ctx, slide, 'content');
+    const figures = slide.figures ?? [];
+    const body = GEOMETRY.body;
+    const { display, body: bodyType, caption } = ctx.deckTheme.typeScale;
+    const n = Math.max(1, figures.length);
+    const w = (body.w - G.figureGap * (n - 1)) / n;
+    const valueH = display.size * 1.15;
+    const pitch = bodyType.size * G.labelPitch;
+    // The block (rule, value, label, delta) sits centred in the body region.
+    const blockH = G.figureTop + valueH + 8 + pitch * G.figureLabelLines + 8 + caption.size * 1.4;
+    const top = body.y + Math.max(0, (body.h - blockH) / 2);
+    figures.forEach((f, i) => {
+      const x = body.x + i * (w + G.figureGap);
+      let y = top + G.figureTop;
+      // A hairline over each figure instead of a filled card: every text then sits on the background.
+      const ruleY = r2(top);
+      elements.push({ kind: 'line', x1: r2(x), y1: ruleY, x2: r2(x + w), y2: ruleY, color: ctx.theme.grid, width: 1.5 });
+      elements.push(boxed(ctx, `figure ${i + 1} value`, {
+        frame: { x, y, w, h: valueH }, role: 'title', font: ctx.theme.font, style: display.weight, size: display.size,
+        color: ctx.theme.accent, lineHeight: valueH, paragraphs: [{ text: f.value }],
+      }));
+      y += valueH + 8;
+      elements.push(boxed(ctx, `figure ${i + 1} label`, {
+        frame: { x, y, w, h: pitch * G.figureLabelLines }, role: 'body', font: ctx.theme.font, style: bodyType.weight, size: bodyType.size,
+        color: ctx.theme.text, lineHeight: pitch, paragraphs: [{ text: f.label }],
+      }));
+      y += pitch * G.figureLabelLines + 8;
+      if (f.delta) {
+        elements.push(boxed(ctx, `figure ${i + 1} delta`, {
+          frame: { x, y, w, h: caption.size * 1.4 }, role: 'caption', font: ctx.theme.font, style: 'bold', size: caption.size,
+          color: ctx.theme.muted, lineHeight: caption.size * 1.4, paragraphs: [{ text: f.delta }],
+        }));
+      }
+    });
+    return elements;
+  },
+
+  table(ctx, slide) {
+    const { elements } = furniture(ctx, slide, 'content');
+    if (!slide.table) return elements;
+    const { theme } = ctx;
+    const grid = [slide.table.header, ...slide.table.rows];
+    const rows: TableCell[][] = grid.map((r, i) => r.map((text) => ({ text, style: i === 0 ? 'bold' as const : 'regular' as const, color: theme.text })));
+    elements.push(layoutTable(ctx, theme, rows, tableShares(ctx, grid), frame(GEOMETRY.body), theme.panel));
+    return elements;
+  },
+
+  comparison(ctx, slide) {
+    const { elements } = furniture(ctx, slide, 'content');
+    const c = slide.comparison;
+    if (!c) return elements;
+    const body = GEOMETRY.body;
+    const { body: bodyType } = ctx.deckTheme.typeScale;
+    const verdictH = c.verdict ? bodyType.size * RULES.bulletPitch * G.verdictLines : 0;
+    const bottom = body.y + body.h - (c.verdict ? verdictH + G.verdictGap : 0);
+    const w = (CONTENT_WIDTH - RULES.columnGap) / 2;
+    const headH = bodyType.size * G.comparisonHeadPitch;
+    ([[c.left, 'left'], [c.right, 'right']] as const).forEach(([side, name], i) => {
+      const x = MARGIN + i * (w + RULES.columnGap);
+      elements.push(boxed(ctx, `${name} heading`, {
+        frame: { x, y: body.y, w, h: headH }, role: 'subtitle', font: ctx.theme.font, style: 'bold', size: bodyType.size,
+        color: ctx.theme.text, lineHeight: headH, paragraphs: [{ text: side.title }],
+      }));
+      const ruleY = r2(body.y + headH + 4);
+      elements.push({ kind: 'line', x1: r2(x), y1: ruleY, x2: r2(x + w), y2: ruleY, color: ctx.theme.accent, width: 1.5 });
+      const top = body.y + headH + G.comparisonHeadGap;
+      elements.push(...bullets(ctx, `${name} points`, side.points, { x, y: top, w, h: bottom - top }));
+    });
+    if (c.verdict) {
+      const y = body.y + body.h - verdictH;
+      elements.push({ kind: 'line', x1: r2(MARGIN), y1: r2(y - G.verdictGap / 2), x2: r2(MARGIN + CONTENT_WIDTH), y2: r2(y - G.verdictGap / 2), color: ctx.theme.grid, width: 1 });
+      elements.push(boxed(ctx, 'verdict', {
+        frame: { x: MARGIN, y, w: CONTENT_WIDTH, h: verdictH }, role: 'body', font: ctx.theme.font, style: 'bold', size: bodyType.size,
+        color: ctx.theme.text, lineHeight: bodyType.size * RULES.bulletPitch, paragraphs: [{ text: c.verdict }],
+      }));
+    }
+    return elements;
+  },
+
+  timeline(ctx, slide) {
+    const { elements } = furniture(ctx, slide, 'content');
+    const steps = slide.timeline ?? [];
+    if (!steps.length) return elements;
+    const body = GEOMETRY.body;
+    const { body: bodyType, caption } = ctx.deckTheme.typeScale;
+    const slot = body.w / steps.length;
+    const dateH = caption.size * 1.3;
+    const lineY = body.y + 8 + dateH + G.timelineGap;
+    const xs = steps.map((_s, i) => body.x + slot * (i + 0.5));
+    elements.push({ kind: 'line', x1: r2(xs[0]!), y1: r2(lineY), x2: r2(xs.at(-1)!), y2: r2(lineY), color: ctx.theme.grid, width: 2 });
+    const labelPitch = bodyType.size * 1.25;
+    const labelTop = lineY + G.timelineDotRadius + G.timelineGap;
+    const labels = steps.map((s, i) => boxed(ctx, `step ${i + 1} label`, {
+      frame: { x: body.x + slot * i + 8, y: labelTop, w: slot - 16, h: labelPitch * G.timelineLabelLines }, role: 'body', font: ctx.theme.font, style: 'bold', size: bodyType.size,
+      color: ctx.theme.text, lineHeight: labelPitch, align: 'center', paragraphs: [{ text: s.label }],
+    }));
+    // Details start under the tallest label (within its box), so they line up across steps.
+    const detailTop = labelTop + Math.min(Math.max(...labels.map((l) => l.usedHeight)), labelPitch * G.timelineLabelLines) + 8;
+    steps.forEach((s, i) => {
+      const x = body.x + slot * i + 8;
+      const w = slot - 16;
+      elements.push({ kind: 'circle', cx: r2(xs[i]!), cy: r2(lineY), r: G.timelineDotRadius, fill: ctx.theme.accent });
+      elements.push(boxed(ctx, `step ${i + 1} date`, {
+        frame: { x, y: body.y + 8, w, h: dateH }, role: 'caption', font: ctx.theme.font, style: 'bold', size: caption.size,
+        color: ctx.theme.accent, lineHeight: dateH, align: 'center', paragraphs: [{ text: s.date }],
+      }));
+      elements.push({ ...labels[i]!, h: r2(detailTop - 8 - labelTop) });
+      if (s.detail) {
+        elements.push(boxed(ctx, `step ${i + 1} detail`, {
+          frame: { x, y: detailTop, w, h: body.y + body.h - detailTop }, role: 'caption', font: ctx.theme.font, style: caption.weight, size: caption.size,
+          color: ctx.theme.muted, lineHeight: caption.size * 1.35, align: 'center', paragraphs: [{ text: s.detail }],
+        }));
+      }
+    });
+    return elements;
+  },
+
+  agenda(ctx, slide) {
+    const { elements } = furniture(ctx, slide, 'content');
+    const a = slide.agenda;
+    if (!a) return elements;
+    const body = GEOMETRY.body;
+    const { body: bodyType, caption } = ctx.deckTheme.typeScale;
+    const pitch = bodyType.size * RULES.bulletPitch;
+    const r = G.agendaMarker;
+    a.items.forEach((item, i) => {
+      const rowY = body.y + 8 + i * G.agendaRow;
+      const cy = rowY + G.agendaRow / 2;
+      const current = a.current === i;
+      elements.push({ kind: 'circle', cx: r2(body.x + r), cy: r2(cy), r, fill: current ? ctx.theme.accent : ctx.theme.panel });
+      elements.push(boxed(ctx, `item ${i + 1} number`, {
+        frame: { x: body.x, y: cy - r, w: 2 * r, h: 2 * r }, role: 'caption', font: ctx.theme.font, style: 'bold', size: caption.size,
+        color: current ? ctx.deckTheme.colors.accentInk : ctx.theme.text, lineHeight: 2 * r, align: 'center', paragraphs: [{ text: String(i + 1) }],
+      }));
+      const top = cy - pitch / 2;
+      elements.push(boxed(ctx, `item ${i + 1}`, {
+        frame: { x: body.x + G.agendaTextX, y: top, w: body.w - G.agendaTextX, h: rowY + G.agendaRow - top }, role: 'body', font: ctx.theme.font,
+        style: current ? 'bold' : bodyType.weight, size: bodyType.size, color: ctx.theme.text, lineHeight: pitch, paragraphs: [{ text: item }],
+      }));
+    });
+    return elements;
+  },
+
+  closing(ctx, slide) {
+    const { elements } = furniture(ctx, slide, 'content');
+    const c = slide.closing;
+    if (!c) return elements;
+    const body = GEOMETRY.body;
+    const { title, body: bodyType, caption } = ctx.deckTheme.typeScale;
+    const linePitch = title.size * 1.2;
+    const line = boxed(ctx, 'closing line', {
+      frame: { x: body.x, y: body.y, w: body.w, h: linePitch * G.closingLineLines }, role: 'subtitle', font: ctx.theme.font, style: 'regular',
+      size: title.size, color: ctx.theme.text, lineHeight: linePitch, paragraphs: [{ text: c.line }],
+    });
+    elements.push(line);
+    const contactH = caption.size * 1.4;
+    const contactY = body.y + body.h - contactH;
+    if (c.nextSteps?.length) {
+      const headY = body.y + linePitch * G.closingLineLines + G.closingGap;
+      const headH = caption.size * 1.4;
+      elements.push(boxed(ctx, 'next steps heading', {
+        frame: { x: body.x, y: headY, w: body.w, h: headH }, role: 'caption', font: ctx.theme.font, style: 'bold', size: caption.size,
+        color: ctx.theme.accent, lineHeight: headH, paragraphs: [{ text: 'Next steps' }],
+      }));
+      const top = headY + headH + 6;
+      elements.push(...bullets(ctx, 'next steps', c.nextSteps, { x: body.x, y: top, w: body.w, h: (c.contact ? contactY - 12 : body.y + body.h) - top }));
+    }
+    if (c.contact) {
+      elements.push(boxed(ctx, 'contact', {
+        frame: { x: body.x, y: contactY, w: body.w, h: contactH }, role: 'caption', font: ctx.theme.font, style: caption.weight, size: caption.size,
+        color: ctx.theme.muted, lineHeight: contactH, paragraphs: [{ text: c.contact }],
+      }));
     }
     return elements;
   },
