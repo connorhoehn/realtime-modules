@@ -13,5 +13,6 @@ export {
 } from './themes';
 export { layoutDeck, sceneFaces } from './layoutDeck';
 export { niceAxis } from './chart';
+export { slideCapacity, CAPACITY_SAMPLE, type SlideCapacity, type RegionCapacity } from './capacity';
 export { wrapLine, normalizeText } from './text';
 export type { LayoutOptions } from './layouts';
