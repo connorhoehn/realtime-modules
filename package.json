@@ -115,6 +115,12 @@
       "deck": [
         "dist/deck/index.d.ts"
       ],
+      "deck/layout": [
+        "dist/deck/layout/index.d.ts"
+      ],
+      "deck/fonts": [
+        "dist/deck/fonts.d.ts"
+      ],
       "testing": [
         "dist/testing/index.d.ts"
       ],
@@ -270,6 +276,14 @@
       "types": "./dist/deck/index.d.ts",
       "default": "./dist/deck/index.js"
     },
+    "./deck/layout": {
+      "types": "./dist/deck/layout/index.d.ts",
+      "default": "./dist/deck/layout/index.js"
+    },
+    "./deck/fonts": {
+      "types": "./dist/deck/fonts.d.ts",
+      "default": "./dist/deck/fonts.js"
+    },
     "./testing": {
       "types": "./dist/testing/index.d.ts",
       "default": "./dist/testing/index.js"
@@ -281,6 +295,7 @@
   },
   "files": [
     "dist/**/*",
+    "assets/fonts/**/*",
     "docs",
     "README.md",
     "LICENSE"
@@ -414,6 +429,11 @@
         "./client"
       ]
     }
+  },
+  "optionalDependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "fontkit": "3.0.0",
+    "pdfkit": "0.21.0"
   },
   "devDependencies": {
     "@aws-sdk/client-dynamodb": "^3.1056.0",

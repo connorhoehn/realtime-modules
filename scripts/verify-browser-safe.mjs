@@ -50,6 +50,7 @@ export const CLIENT_ENTRIES = [
     './meeting',
     './hangout-rooms',
     './deck',
+    './deck/layout',
     './typed-documents',
     './work-graph',
 ];
@@ -74,6 +75,7 @@ export const SERVER_ONLY = {
     './fileupload': 'gateway FileUploadService and blob storage',
     './work-graph/server': 'work-graph server half',
     './testing': 'jest/Node test helpers',
+    './deck/fonts': 'reads the bundled font files from disk (node:fs) and measures them with fontkit',
 };
 
 // Bundled peers a browser app provides itself; left external, never flagged.

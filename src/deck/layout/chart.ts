@@ -1,0 +1,135 @@
+// Charts and tables: data for the native PowerPoint objects plus drawn parts
+// for SVG and PDF, from the same decisions.
+
+import type { DeckChart } from '../DeckSpec';
+import type { Measurer } from './metrics';
+import type { ChartElement, DrawnElement, Frame, TableCell, TableElement } from './scene';
+import { RULES, type LayoutTheme } from './rules';
+import { EPSILON, label, r2, setText, type FitContext } from './text';
+
+const clean = (v: number): number => Number(v.toPrecision(12));
+
+/** A value axis with at most five steps of 1, 2, 2.5 or 5 times a power of ten, always including zero. */
+export function niceAxis(values: number[]): { min: number; max: number; step: number } {
+  let lo = Math.min(0, ...values);
+  let hi = Math.max(0, ...values);
+  if (hi === lo) hi = lo + 1;
+  const p = 10 ** Math.floor(Math.log10((hi - lo) / 5));
+  const step = [1, 2, 2.5, 5, 10].map((k) => clean(k * p)).find((s) => Math.ceil(hi / s - EPSILON) - Math.floor(lo / s + EPSILON) <= 5) ?? clean(10 * p);
+  lo = clean(step * Math.floor(lo / step + EPSILON));
+  hi = clean(step * Math.ceil(hi / step - EPSILON));
+  return { min: lo, max: hi, step };
+}
+
+export function layoutChart(ctx: FitContext, theme: LayoutTheme, data: DeckChart, frame: Frame): ChartElement {
+  const { m } = ctx;
+  const font = theme.font;
+  const fs = RULES.chartFontSize;
+  const parts: DrawnElement[] = [];
+  const colors = data.series.map((_s, i) => theme.series[i % theme.series.length]!);
+  const legend = data.series.length > 1;
+  const legendH = legend ? 22 : 0;
+  const labelH = 18;
+  const axis = niceAxis(data.series.flatMap((s) => s.values));
+  const steps = Math.round((axis.max - axis.min) / axis.step);
+  const ticks = Array.from({ length: steps + 1 }, (_v, i) => clean(axis.min + i * axis.step));
+  const tickW = Math.max(...ticks.map((t) => m.width(font.embedded, 'regular', String(t), fs)));
+  const plot = { x: frame.x + tickW + 8, y: frame.y + 8, w: 0, h: 0 };
+  plot.w = frame.x + frame.w - plot.x;
+  plot.h = frame.y + frame.h - legendH - labelH - 6 - plot.y;
+  const yOf = (v: number): number => plot.y + plot.h - ((v - axis.min) / (axis.max - axis.min)) * plot.h;
+  const zeroY = yOf(0);
+  const text = { font, size: fs, color: theme.muted };
+
+  for (const t of ticks) {
+    parts.push({ kind: 'line', x1: r2(plot.x), y1: r2(yOf(t)), x2: r2(plot.x + plot.w), y2: r2(yOf(t)), color: t === 0 ? theme.muted : theme.grid, width: t === 0 ? 1 : 0.75 });
+    parts.push(label(m, { ...text, text: String(t), x: plot.x - 6, baselineY: yOf(t) + 4, anchor: 'end' }));
+  }
+
+  const n = data.labels.length;
+  const slot = plot.w / n;
+  const widest = Math.max(...data.labels.map((l) => m.width(font.embedded, 'regular', l, fs)));
+  const labelEvery = widest > slot - 4 ? Math.ceil((widest + 4) / slot) : 1;
+  if (labelEvery > 1) {
+    ctx.findings.push({
+      slideId: ctx.slideId, kind: 'crowded', region: 'chart',
+      detail: `chart labels: the widest is ${r2(widest)}pt in a ${r2(slot)}pt slot, so every ${labelEvery}${labelEvery === 2 ? 'nd' : labelEvery === 3 ? 'rd' : 'th'} label is shown`,
+    });
+  }
+  data.labels.forEach((l, i) => {
+    if (i % labelEvery === 0) parts.push(label(m, { ...text, text: l, x: plot.x + slot * (i + 0.5), baselineY: plot.y + plot.h + 15, anchor: 'middle' }));
+  });
+
+  if (data.kind === 'bar') {
+    const group = slot / 1.6;
+    const bw = group / data.series.length;
+    data.series.forEach((s, si) => s.values.forEach((v, i) => {
+      const x = plot.x + slot * i + (slot - group) / 2 + bw * si;
+      const top = Math.min(yOf(v), zeroY);
+      parts.push({ kind: 'rect', x: r2(x), y: r2(top), w: r2(bw), h: r2(Math.abs(zeroY - yOf(v))), fill: colors[si]!, stroke: null });
+    }));
+  } else {
+    data.series.forEach((s, si) => {
+      const pts = s.values.map((v, i): [number, number] => [r2(plot.x + slot * (i + 0.5)), r2(yOf(v))]);
+      parts.push({ kind: 'polyline', points: pts, color: colors[si]!, width: RULES.chartLineWidth });
+      for (const [cx, cy] of pts) parts.push({ kind: 'circle', cx, cy, r: 4, fill: colors[si]! });
+    });
+  }
+
+  if (legend) {
+    const items = data.series.map((s) => ({ name: s.name, w: 12 + m.width(font.embedded, 'regular', s.name, fs) }));
+    const total = items.reduce((a, b) => a + b.w, 0) + 16 * (items.length - 1);
+    let lx = frame.x + (frame.w - total) / 2;
+    const ly = frame.y + frame.h - 6;
+    items.forEach((it, si) => {
+      parts.push({ kind: 'rect', x: r2(lx), y: r2(ly - 8), w: 8, h: 8, fill: colors[si]!, stroke: null });
+      parts.push(label(m, { ...text, text: it.name, x: lx + 12, baselineY: ly, anchor: 'start' }));
+      lx += it.w + 16;
+    });
+  }
+
+  return {
+    kind: 'chart', x: r2(frame.x), y: r2(frame.y), w: r2(frame.w), h: r2(frame.h),
+    chartKind: data.kind,
+    labels: [...data.labels],
+    series: data.series.map((s, i) => ({ name: s.name, values: [...s.values], color: colors[i]! })),
+    axis, labelEvery, legend, font, fontSize: fs, textColor: theme.muted, lineWidth: RULES.chartLineWidth, parts,
+  };
+}
+
+/** A table whose columns split `frame.w` by `shares`; row heights come from the wrapped cells. */
+export function layoutTable(ctx: FitContext, theme: LayoutTheme, rows: TableCell[][], shares: number[], frame: Frame, headerFill: string): TableElement {
+  const fs = RULES.tableFontSize;
+  const pad = RULES.tablePadding;
+  const columns = shares.map((s) => frame.w * s);
+  const parts: DrawnElement[] = [];
+  const outRows: TableElement['rows'] = [];
+  let y = frame.y;
+  rows.forEach((cells, ri) => {
+    let x = frame.x;
+    const boxes = cells.map((c, ci) => {
+      const box = setText(ctx.m, {
+        frame: { x: x + pad, y: y + pad, w: columns[ci]! - 2 * pad, h: 0 },
+        role: 'table-cell', font: theme.font, style: c.style, size: fs, color: c.color,
+        lineHeight: fs * RULES.tablePitch, paragraphs: [{ text: c.text, ...(c.link ? { link: c.link } : {}) }],
+      });
+      x += columns[ci]!;
+      return box;
+    });
+    const height = Math.max(...boxes.map((b) => b.usedHeight)) + 2 * pad;
+    const fill = ri === 0 ? headerFill : null;
+    if (fill) parts.push({ kind: 'rect', x: r2(frame.x), y: r2(y), w: r2(frame.w), h: r2(height), fill, stroke: null });
+    for (const b of boxes) parts.push({ ...b, h: r2(height - 2 * pad) });
+    parts.push({ kind: 'line', x1: r2(frame.x), y1: r2(y + height), x2: r2(frame.x + frame.w), y2: r2(y + height), color: theme.grid, width: 0.75 });
+    outRows.push({ height: r2(height), fill, cells: cells.map((c) => ({ ...c })) });
+    y += height;
+  });
+  const used = y - frame.y;
+  if (used - frame.h > EPSILON) {
+    ctx.findings.push({ slideId: ctx.slideId, kind: 'overflow', region: 'table', detail: `table: ${rows.length} rows need ${r2(used)}pt of a ${r2(frame.h)}pt region`, byPoints: r2(used - frame.h) });
+  }
+  return {
+    kind: 'table', x: r2(frame.x), y: r2(frame.y), w: r2(frame.w), h: r2(used),
+    columns: columns.map(r2), rows: outRows, font: theme.font, fontSize: fs, padding: pad, ruleColor: theme.grid, parts,
+  };
+}

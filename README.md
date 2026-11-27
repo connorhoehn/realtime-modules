@@ -126,6 +126,8 @@ Every key in the package `exports` map is one entry point. Import from the narro
 | `./work-graph` | Work-graph event, sharing and cursor contracts |
 | `./work-graph/server` | Work-graph snapshot and replay cursor issuing and verification |
 | `./deck` | Slide-deck model, validation, SVG preview and `.pptx` rendering |
+| `./deck/layout` | Deck scene model and `layoutDeck` (positioned text with both paragraph forms, shapes, charts, tables, fitting findings); browser-safe, font metrics supplied by the caller |
+| `./deck/fonts` | Node only: the bundled Carlito and Liberation Sans files and their fontkit metrics (`loadBundledFonts`) |
 | `./testing` | Test doubles for hosts built on `attachRealtime`; never for production |
 
 ## Hook reference
