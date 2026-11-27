@@ -6,6 +6,7 @@ import {
   relativeLuminance, requiredContrast, titleSteps, validateDeckTheme, type DeckThemeSpec, type TextElement,
 } from '../../src/deck/layout';
 import { paletteFor } from '../../src/deck/theme';
+import { DECK_THEME_RULE, validateDeckSpec } from '../../src/deck/DeckSpec';
 import { DECKS, shortDeck } from './fixtures/decks';
 
 const { metrics } = loadBundledFonts();
@@ -144,5 +145,38 @@ describe('validateDeckTheme', () => {
     t.colors = { ...t.colors, background: '#ffffff' };
     expect(validateDeckTheme(t)).toEqual(['theme.typeScale.display: must be at least the title size']);
     expect(FONT_PAIRS.arial).toEqual({ office: 'Arial', embedded: 'Liberation Sans' });
+  });
+});
+
+describe('a deck names its theme by reference', () => {
+  const deck = (theme: unknown) => ({ ...shortDeck, theme });
+  const errors = (theme: unknown) => { const r = validateDeckSpec(deck(theme)); return r.ok ? [] : r.errors; };
+
+  it('accepts the three names and { ref }', () => {
+    for (const name of ['product', 'engineering', 'plain']) expect(errors(name)).toEqual([]);
+    const r = validateDeckSpec(deck({ ref: ' acme-2026 ' }));
+    expect(r.ok && r.spec.theme).toEqual({ ref: 'acme-2026' });
+  });
+
+  it('rejects colours, unknown names and bad ids', () => {
+    expect(errors({ ref: 'acme', accent: '#FF0000' })).toEqual(["deck.theme: a deck names its theme and never describes it; only { ref } is accepted, not 'accent'"]);
+    expect(errors({ colors: { background: '#000000' } })).toEqual(["deck.theme: a deck names its theme and never describes it; only { ref } is accepted, not 'colors'"]);
+    expect(errors({ ...builtinTheme('product') })).toHaveLength(1);
+    expect(errors('#FF0000')).toEqual(["deck.theme: must be 'product', 'engineering', 'plain' or { ref: '<theme id>' } naming a theme you were given"]);
+    expect(errors(['product'])).toHaveLength(1);
+    expect(errors({ ref: 'has space' })).toEqual(['deck.theme.ref: must match /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/ (a theme id you were given)']);
+    expect(errors({})).toHaveLength(1);
+  });
+
+  it('the old helpers draw a reference as product; layoutDeck takes the resolved theme from its caller', () => {
+    expect(paletteFor({ ref: 'acme' })).toBe(paletteFor('product'));
+    expect(layoutTheme({ ref: 'acme' })).toEqual(layoutTheme('product'));
+    const resolved = { ...builtinTheme('engineering'), id: 'acme', name: 'Acme' };
+    const { scenes } = layoutDeck({ ...shortDeck, theme: { ref: 'acme' } }, resolved, metrics);
+    expect(scenes[0]!.background).toBe('#0F1117');
+  });
+
+  it('tells a model it may only pick among the ids it is given', () => {
+    expect(DECK_THEME_RULE).toContain('Pick only among the ids you were given');
   });
 });

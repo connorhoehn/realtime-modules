@@ -17,6 +17,24 @@
 
 export type DeckTheme = 'product' | 'engineering' | 'plain';
 
+/**
+ * A theme named by id, which the HOST resolves to a theme object and hands to
+ * layout. A deck names its theme; it never carries colours, fonts or sizes.
+ */
+export interface DeckThemeRef {
+  ref: string;
+}
+
+/** Theme ids a `{ ref }` may carry: the same shape as slide ids. */
+export const THEME_REF_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+
+/**
+ * What a model is told about `theme`: it picks, it does not design. A host
+ * that offers published themes lists their ids after this sentence.
+ */
+export const DECK_THEME_RULE =
+  "theme: optional. Either one of the built-in names 'product', 'engineering' or 'plain', or { \"ref\": \"<theme id>\" } naming one of the theme ids you were given. Pick only among the ids you were given; never write colours, fonts or sizes into the deck.";
+
 export type SlideLayout = 'title' | 'section' | 'bullets' | 'two-column' | 'chart' | 'quote' | 'image';
 
 /** A citation: the document the claim came from, and (optionally) where in it. */
@@ -63,7 +81,8 @@ export interface DeckSlide {
 export interface DeckSpec {
   title: string;
   subtitle?: string;
-  theme?: DeckTheme;
+  /** A built-in theme name, or a `{ ref }` the host resolves. */
+  theme?: DeckTheme | DeckThemeRef;
   slides: DeckSlide[];
 }
 
@@ -93,6 +112,7 @@ const SPEC_KEYS: ReadonlySet<string> = new Set(['title', 'subtitle', 'theme', 's
 const SLIDE_KEYS: ReadonlySet<string> = new Set([
   'id', 'layout', 'title', 'eyebrow', 'bullets', 'columns', 'chart', 'quote', 'image', 'notes', 'sources',
 ]);
+const THEME_REF_KEYS: ReadonlySet<string> = new Set(['ref']);
 const SOURCE_KEYS: ReadonlySet<string> = new Set(['documentId', 'anchor', 'title']);
 const CHART_KEYS: ReadonlySet<string> = new Set(['kind', 'labels', 'series']);
 const SERIES_KEYS: ReadonlySet<string> = new Set(['name', 'values']);
@@ -143,11 +163,8 @@ export function validateDeckSpec(input: unknown): DeckSpecValidation {
   if (input.subtitle !== undefined && !subtitle) errors.push('deck.subtitle: must be a non-empty string when present');
   if (subtitle && subtitle.length > MAX_SUBTITLE_CHARS) errors.push(`deck.subtitle: longer than ${MAX_SUBTITLE_CHARS} characters`);
 
-  let theme: DeckTheme | undefined;
-  if (input.theme !== undefined) {
-    if (typeof input.theme !== 'string' || !THEMES.has(input.theme)) errors.push("deck.theme: must be 'product', 'engineering' or 'plain'");
-    else theme = input.theme as DeckTheme;
-  }
+  let theme: DeckTheme | DeckThemeRef | undefined;
+  if (input.theme !== undefined) theme = validateThemeChoice(input.theme, errors);
 
   if (!Array.isArray(input.slides) || input.slides.length === 0) {
     errors.push('deck.slides: at least one slide is required');
@@ -172,6 +189,29 @@ export function validateDeckSpec(input: unknown): DeckSpecValidation {
       slides,
     },
   };
+}
+
+/**
+ * A built-in name or `{ ref }`. Anything else, and above all anything carrying
+ * colours, is refused: a deck chooses among published themes, it cannot
+ * inject a palette.
+ */
+function validateThemeChoice(raw: unknown, errors: string[]): DeckTheme | DeckThemeRef | undefined {
+  const rule = "deck.theme: must be 'product', 'engineering', 'plain' or { ref: '<theme id>' } naming a theme you were given";
+  if (typeof raw === 'string') {
+    if (THEMES.has(raw)) return raw as DeckTheme;
+    errors.push(rule);
+    return undefined;
+  }
+  if (!isObject(raw)) { errors.push(rule); return undefined; }
+  const extra = unknownKeys(raw, THEME_REF_KEYS);
+  if (extra.length) {
+    errors.push(`deck.theme: a deck names its theme and never describes it; only { ref } is accepted, not ${extra.map((k) => `'${k}'`).join(', ')}`);
+    return undefined;
+  }
+  const ref = typeof raw.ref === 'string' ? raw.ref.trim() : '';
+  if (!THEME_REF_PATTERN.test(ref)) { errors.push(`deck.theme.ref: must match ${THEME_REF_PATTERN} (a theme id you were given)`); return undefined; }
+  return { ref };
 }
 
 function validateSlide(raw: unknown, index: number, seenIds: Set<string>, errors: string[]): DeckSlide | null {

@@ -1,7 +1,7 @@
 // Geometry, fitting rules and layout themes, in points. The geometry is
 // theme.ts's (inches) times 72, so a box sits where the existing painters put it.
 
-import type { DeckTheme } from '../DeckSpec';
+import type { DeckTheme, DeckThemeRef } from '../DeckSpec';
 import {
   ACCENT_HEIGHT_IN, ACCENT_WIDTH_IN, ACCENT_Y_IN, BODY_HEIGHT_IN, BODY_Y_IN,
   EYEBROW_Y_IN, FOOTER_HEIGHT_IN, FOOTER_Y_IN, MARGIN_IN, TITLE_HEIGHT_IN, TITLE_Y_IN,
@@ -101,8 +101,12 @@ export function themeSpecOf(theme: LayoutTheme): DeckThemeSpec {
   };
 }
 
-/** The layout theme for a built-in theme name (default `product`). */
-export function layoutTheme(name?: DeckTheme): LayoutTheme {
-  const theme = name ?? 'product';
+/**
+ * The layout theme for a built-in theme name (default `product`). A `{ ref }`
+ * cannot be resolved here (the host resolves it and passes the theme object to
+ * `layoutDeck`), so it gets `product`, as the old renderers do.
+ */
+export function layoutTheme(name?: DeckTheme | DeckThemeRef): LayoutTheme {
+  const theme = typeof name === 'string' ? name : 'product';
   return layoutThemeOf(BUILTIN_THEMES[theme], theme);
 }

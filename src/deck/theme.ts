@@ -9,7 +9,7 @@
 // PowerPoint. Everything is in inches on a 16:9 stage; the SVG multiplies by
 // `SVG_SCALE` to get pixels.
 
-import type { DeckTheme } from './DeckSpec';
+import type { DeckTheme, DeckThemeRef } from './DeckSpec';
 
 /** 16:9 at PowerPoint's widescreen size. */
 export const SLIDE_WIDTH_IN = 13.333;
@@ -91,8 +91,12 @@ const PALETTES: Record<DeckTheme, DeckPalette> = {
   },
 };
 
-export function paletteFor(theme: DeckTheme | undefined): DeckPalette {
-  return PALETTES[theme ?? 'product'];
+/**
+ * The old renderers' palette. A `{ ref }` theme is resolved by the host for
+ * `layoutDeck`; the old renderers cannot resolve it and draw it as `product`.
+ */
+export function paletteFor(theme: DeckTheme | DeckThemeRef | undefined): DeckPalette {
+  return PALETTES[typeof theme === 'string' ? theme : 'product'];
 }
 
 /** The footer every slide carries: `<deck title> · n / total`. */
