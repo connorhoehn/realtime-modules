@@ -76,6 +76,10 @@ export const SERVER_ONLY = {
     './work-graph/server': 'work-graph server half',
     './testing': 'jest/Node test helpers',
     './deck/fonts': 'reads the bundled font files from disk (node:fs) and measures them with fontkit',
+    './deck/paint-pptx': 'deck painter (pptxgenjs, jszip); painters stay out of browser bundles by design',
+    './deck/paint-svg': 'deck painter; painters stay out of browser bundles by design (the preview reaches the browser as markup)',
+    './deck/paint-pdf': 'deck painter (pdfkit, font files from disk)',
+    './deck/paint-png': 'deck painter (@resvg/resvg-js native binding, font files from disk)',
 };
 
 // Bundled peers a browser app provides itself; left external, never flagged.

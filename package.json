@@ -121,6 +121,18 @@
       "deck/fonts": [
         "dist/deck/fonts.d.ts"
       ],
+      "deck/paint-pptx": [
+        "dist/deck/paint-pptx.d.ts"
+      ],
+      "deck/paint-svg": [
+        "dist/deck/paint-svg.d.ts"
+      ],
+      "deck/paint-pdf": [
+        "dist/deck/paint-pdf.d.ts"
+      ],
+      "deck/paint-png": [
+        "dist/deck/paint-png.d.ts"
+      ],
       "testing": [
         "dist/testing/index.d.ts"
       ],
@@ -284,6 +296,22 @@
       "types": "./dist/deck/fonts.d.ts",
       "default": "./dist/deck/fonts.js"
     },
+    "./deck/paint-pptx": {
+      "types": "./dist/deck/paint-pptx.d.ts",
+      "default": "./dist/deck/paint-pptx.js"
+    },
+    "./deck/paint-svg": {
+      "types": "./dist/deck/paint-svg.d.ts",
+      "default": "./dist/deck/paint-svg.js"
+    },
+    "./deck/paint-pdf": {
+      "types": "./dist/deck/paint-pdf.d.ts",
+      "default": "./dist/deck/paint-pdf.js"
+    },
+    "./deck/paint-png": {
+      "types": "./dist/deck/paint-png.d.ts",
+      "default": "./dist/deck/paint-png.js"
+    },
     "./testing": {
       "types": "./dist/testing/index.d.ts",
       "default": "./dist/testing/index.js"
@@ -400,9 +428,10 @@
     "pptxgenjs": {
       "optional": true,
       "_subpaths": [
-        "./deck"
+        "./deck",
+        "./deck/paint-pptx"
       ],
-      "_note": "Required only by ./deck renderPptx (.pptx generation); the model, validator, constraints and SVG preview work without it."
+      "_note": "Required only by ./deck renderPptx and ./deck/paint-pptx (.pptx generation); the model, validator, constraints, layout and SVG preview work without it."
     },
     "react": {
       "optional": true,
@@ -433,6 +462,7 @@
   "optionalDependencies": {
     "@resvg/resvg-js": "2.6.2",
     "fontkit": "3.0.0",
+    "jszip": "3.10.2",
     "pdfkit": "0.21.0"
   },
   "devDependencies": {
@@ -461,7 +491,6 @@
     "express": "^4.22.2",
     "jest": "^30.0.0",
     "jest-environment-jsdom": "^30.4.1",
-    "jszip": "^3.10.2",
     "pptxgenjs": "^4.0.1",
     "react": "^19.0.0",
     "react-dom": "^19.2.6",

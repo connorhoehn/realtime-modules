@@ -128,6 +128,10 @@ Every key in the package `exports` map is one entry point. Import from the narro
 | `./deck` | Slide-deck model, validation, SVG preview and `.pptx` rendering |
 | `./deck/layout` | Deck scene model and `layoutDeck` (positioned text with both paragraph forms, shapes, charts, tables, fitting findings); browser-safe, font metrics supplied by the caller |
 | `./deck/fonts` | Node only: the bundled Carlito and Liberation Sans files and their fontkit metrics (`loadBundledFonts`) |
+| `./deck/paint-pptx` | Node only: deck scenes as an editable `.pptx` (`paintPptx`; native charts and tables, explicit sizes, zero insets) |
+| `./deck/paint-svg` | Node only: deck scenes as inert SVG in points (`paintSvg`, `paintSceneSvg`) |
+| `./deck/paint-pdf` | Node only: deck scenes as a vector PDF with embedded subset fonts and a bookmark per slide (`paintPdf`, pdfkit) |
+| `./deck/paint-png` | Node only: one deck scene rasterised with resvg from its SVG (`paintPng`); refuses a font family it was not given |
 | `./testing` | Test doubles for hosts built on `attachRealtime`; never for production |
 
 ## Hook reference
