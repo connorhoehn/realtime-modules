@@ -129,6 +129,49 @@ export function put(ctx: LayoutContext, region: string, f: Frame, text: string |
   return box;
 }
 
+/**
+ * Sets text at the largest size from `o.size` up to `max` that fits the frame,
+ * then, for lists, opens the gap between items toward `maxGap` while it still
+ * fits. Short content grows to fill its region instead of ending high; long
+ * content keeps the base size (and reports overflow as `put` does).
+ */
+export function fill(ctx: LayoutContext, region: string, f: Frame, text: string | string[], o: TextOpts & { max: number; maxGap?: number }, noun = 'line'): TextElement {
+  const L = lookOf(ctx);
+  const items = Array.isArray(text) ? text : [text];
+  const measure = (size: number, gap: number) => setText(ctx.m, {
+    frame: f2(f), role: o.role ?? 'body', font: o.font ?? L.font, style: o.style ?? 'regular', size, color: o.color,
+    lineHeight: size * (o.pitch ?? 1.25), align: o.align ?? 'left', letterSpacing: o.letterSpacing ?? 0, gap,
+    paragraphs: items.map((t) => ({ text: t, ...(o.bullets ? { bullet: true } : {}) })),
+  }).usedHeight;
+  let size = o.size;
+  for (let s = Math.floor(o.max); s > o.size; s -= 1) if (measure(s, o.gap ?? 0) <= f.h + EPSILON) { size = s; break; }
+  let gap = o.gap ?? 0;
+  if (o.maxGap && items.length > 1) {
+    const spare = f.h - measure(size, gap);
+    if (spare > 0) gap = Math.min(o.maxGap, gap + (spare * 0.7) / (items.length - 1));
+  }
+  return put(ctx, region, f, text, { ...o, size, gap }, noun);
+}
+
+/** The height a paragraph of `text` needs at `size` in a column `w` wide. */
+function textHeight(ctx: LayoutContext, w: number, text: string, size: number, font: FontPair, style: FontStyle, pitch: number): number {
+  return setText(ctx.m, { frame: { x: 0, y: 0, w: r2(w), h: 1e4 }, role: 'body', font, style, size, color: '#000000', lineHeight: size * pitch, align: 'left', letterSpacing: 0, gap: 0, paragraphs: [{ text }] }).usedHeight;
+}
+
+/** The largest scale from `min` to `max` (in 0.05 steps) that `fits` accepts; `min` when none does. */
+function growFactor(fits: (k: number) => boolean, max: number, min = 1): number {
+  for (let k = max; k > min; k = Math.round((k - 0.05) * 100) / 100) if (fits(k)) return k;
+  return min;
+}
+
+/** True when every word of `text` fits `w` on its own, so the text wraps between words, never inside one. */
+function wordsFit(ctx: LayoutContext, w: number, text: string, size: number, font: FontPair, style: FontStyle): boolean {
+  return normalizeText(text).split(/\s+/).every((word) => ctx.m.width(font.embedded, style, word, size) <= w + EPSILON);
+}
+
+/** The height `text` needs at its fitted size: for sizing a card to its content. */
+function needed(box: TextElement): number { return Math.min(box.usedHeight, box.h); }
+
 /** Moves a set box to the vertical middle of `region` when it fits. */
 function vcenter(box: TextElement, region: Frame): TextElement {
   if (box.usedHeight >= region.h) return box;
@@ -157,6 +200,35 @@ function shape(points: Array<[number, number]>, fill: string): PathElement {
   const y = Math.min(...ys);
   return { kind: 'path', x: r2(x), y: r2(y), w: r2(Math.max(...xs) - x), h: r2(Math.max(...ys) - y), commands, fill, stroke: null };
 }
+/**
+ * A big typographic opening quote mark (“), `size` points tall, drawn as two
+ * filled paths (a disc with a rising tail each) so every painter draws it the
+ * same and pptx keeps it as native geometry.
+ */
+export function quoteMark(_ctx: LayoutContext, x: number, y: number, size: number, color: string): SceneElement[] {
+  const r = size * 0.2;
+  const glyph = (ox: number): PathElement => {
+    const cx = ox + r;
+    const cy = y + size - r;
+    const k = 0.5523 * r;
+    const commands: PathCommand[] = [
+      // The disc, clockwise from its left point.
+      { op: 'M', x: cx - r, y: cy },
+      { op: 'C', x1: cx - r, y1: cy - k, x2: cx - k, y2: cy - r, x: cx, y: cy - r },
+      { op: 'C', x1: cx + k, y1: cy - r, x2: cx + r, y2: cy - k, x: cx + r, y: cy },
+      { op: 'C', x1: cx + r, y1: cy + k, x2: cx + k, y2: cy + r, x: cx, y: cy + r },
+      { op: 'C', x1: cx - k, y1: cy + r, x2: cx - r, y2: cy + k, x: cx - r, y: cy },
+      // The tail: up from the disc's left side to a point at the top right, and back down its inside.
+      { op: 'C', x1: cx - r, y1: cy - 2.6 * r, x2: cx - 0.2 * r, y2: y + 0.25 * r, x: cx + 1.05 * r, y },
+      { op: 'L', x: cx + 1.05 * r, y: y + 0.5 * r },
+      { op: 'C', x1: cx + 0.2 * r, y1: y + 0.9 * r, x2: cx - 0.15 * r, y2: cy - 1.8 * r, x: cx - 0.1 * r, y: cy - 0.95 * r },
+      { op: 'Z' },
+    ].map((c) => Object.fromEntries(Object.entries(c).map(([k2, v]) => [k2, typeof v === 'number' ? r2(v) : v])) as PathCommand);
+    return { kind: 'path', x: r2(ox), y: r2(y), w: r2(2.1 * r), h: r2(size), commands, fill: color, stroke: null };
+  };
+  return [glyph(x), glyph(x + 2.6 * r)];
+}
+
 const hline = (x1: number, x2: number, y: number, color: string, width = 1, dash?: boolean): SceneElement => ({ kind: 'line', x1: r2(x1), y1: r2(y), x2: r2(x2), y2: r2(y), color, width, ...(dash ? { dash } : {}) });
 const vline = (x: number, y1: number, y2: number, color: string, width = 1): SceneElement => ({ kind: 'line', x1: r2(x), y1: r2(y1), x2: r2(x), y2: r2(y2), color, width });
 
@@ -402,16 +474,16 @@ const bigQuote: LayoutFn<DeckSlide> = (ctx, slide) => {
   const M = L.margin;
   const out = [...F.elements];
   const markColor = L.style === 'bold' ? ink : inkOn(F.on, [L.c.accent], true);
-  out.push(iconElement('quote', M, 92, 64, markColor));
+  out.push(...quoteMark(ctx, M, 80, 84, markColor));
   if (!q) return out;
   const region = { x: M, y: 176, w: STAGE_WIDTH - 2 * M - (L.style === 'bold' ? 120 : 60), h: 250 };
   const quoteFont = L.style === 'editorial' ? L.head : L.font;
-  const qb = vcenter(put(ctx, 'quote', region, `${normalizeText(q.text)}`, { size: 34, font: quoteFont, style: L.style === 'editorial' ? 'italic' : 'regular', color: ink, pitch: 1.25, role: 'quote' }), { ...region, h: region.h - 30 });
+  const qb = vcenter(fill(ctx, 'quote', region, `${normalizeText(q.text)}`, { size: 34, max: 48, font: quoteFont, style: L.style === 'editorial' ? 'italic' : 'regular', color: ink, pitch: 1.25, role: 'quote' }), { ...region, h: region.h - 30 });
   out.push(qb);
   const by = Math.min(region.y + region.h, qb.y + qb.usedHeight) + 26;
   out.push(hline(M, M + 40, by, markColor, 2));
   out.push(put(ctx, 'attribution', { x: M + 54, y: by - 11, w: region.w - 54, h: 22 }, q.by, { size: 15, style: 'bold', color: soft, role: 'attribution', pitch: 22 / 15 }));
-  if (slide.title && L.style !== 'bold') out.push(put(ctx, 'eyebrow', { x: M + 80, y: 112, w: region.w - 80, h: 20 }, (slide.eyebrow ?? slide.title).toUpperCase(), { size: 11, style: 'bold', color: inkOn(F.on, [L.c.accent, L.c.text]), letterSpacing: 1.6, role: 'eyebrow', pitch: 20 / 11 }));
+  if (slide.title && L.style !== 'bold') out.push(put(ctx, 'eyebrow', { x: M + 100, y: 112, w: region.w - 100, h: 20 }, (slide.eyebrow ?? slide.title).toUpperCase(), { size: 11, style: 'bold', color: inkOn(F.on, [L.c.accent, L.c.text]), letterSpacing: 1.6, role: 'eyebrow', pitch: 20 / 11 }));
   return out;
 };
 
@@ -419,10 +491,12 @@ const bigQuote: LayoutFn<DeckSlide> = (ctx, slide) => {
 // Content layouts
 // ---------------------------------------------------------------------------
 
+/** Bullets that grow (to the subtitle size plus two) and spread to fill their frame when they are few or short. */
 function bulletRows(ctx: LayoutContext, region: string, items: string[], f: Frame, on: string, bump = 0): SceneElement[] {
   const L = lookOf(ctx);
-  const b = ctx.deckTheme.typeScale.body;
-  return [put(ctx, region, f, items, { size: b.size + bump, color: inkOn(on, [L.c.text]), bullets: true, gap: RG.bulletGap, pitch: RG.bulletPitch }, 'bullet')];
+  const ts = ctx.deckTheme.typeScale;
+  const base = ts.body.size + bump;
+  return [fill(ctx, region, f, items, { size: base, max: Math.max(base, ts.subtitle.size + 6), maxGap: 48, color: inkOn(on, [L.c.text]), bullets: true, gap: RG.bulletGap, pitch: RG.bulletPitch }, 'bullet')];
 }
 
 const bulletsLayout: LayoutFn<DeckSlide> = (ctx, slide) => {
@@ -438,7 +512,7 @@ const bulletsLayout: LayoutFn<DeckSlide> = (ctx, slide) => {
     const y = B.y + i * rowH;
     if (i > 0) out.push(hline(B.x + 56, B.x + B.w, y, L.c.rule, 0.75));
     out.push(put(ctx, `bullet ${i + 1} marker`, { x: B.x, y: y + 8, w: 48, h: 36 }, String(i + 1).padStart(2, '0'), { size: items.length <= 4 ? 26 : 22, font: L.head, style: 'bold', color: inkOn(L.c.background, [L.c.accent, L.c.text], true), pitch: 1.3, role: 'caption' }));
-    const box = put(ctx, `bullet ${i + 1}`, { x: B.x + 56, y: y + 10, w: B.w - 56, h: rowH - 14 }, item, { size: b.size + (items.length <= 4 ? 5 : 1), color: L.c.text, pitch: 1.35 }, 'bullet');
+    const box = fill(ctx, `bullet ${i + 1}`, { x: B.x + 56, y: y + 10, w: B.w - 56, h: rowH - 14 }, item, { size: b.size + (items.length <= 4 ? 5 : 1), max: b.size + (items.length <= 4 ? 11 : 5), color: L.c.text, pitch: 1.3 }, 'bullet');
     out.push(box);
   });
   return out;
@@ -489,15 +563,19 @@ const quoteLayout: LayoutFn<DeckSlide> = (ctx, slide) => {
   const out = heading(ctx, slide);
   const B = bodyRegion(ctx);
   const q = slide.quote;
-  const c = card(ctx, B);
+  // The quote grows to fill the body (26 to 40 pt); the card is sized to it and centred, so a short quote never sits in an oversized empty card.
+  const region = { x: B.x + 96, y: B.y + 32, w: B.w - 128, h: B.h - 32 - 70 };
+  const qb = q ? fill(ctx, 'quote', region, `“${normalizeText(q.text)}”`, { size: 26, max: 40, font: L.style === 'editorial' ? L.head : L.font, style: 'italic', color: L.c.text, pitch: 1.3, role: 'quote' }) : null;
+  const cardH = Math.min(B.h, Math.max(B.h * 0.55, (qb ? needed(qb) : 0) + 32 + 70));
+  const f = { ...B, y: B.y + (B.h - cardH) / 2, h: cardH };
+  const c = card(ctx, f);
   out.push(...c.elements);
-  if (L.style !== 'minimal') out.push(rect({ x: B.x, y: B.y + (L.style === 'editorial' ? 4 : 0), w: 6, h: B.h - (L.style === 'editorial' ? 4 : 0) }, L.c.accent, L.style === 'bold' && L.radius ? { radius: 3 } : {}));
-  out.push(iconElement('quote', r2(B.x + 32), r2(B.y + 28), 40, inkOn(c.fill, [L.c.accent], true)));
-  if (!q) return out;
-  const region = { x: B.x + 96, y: B.y + 28, w: B.w - 128, h: B.h - 28 - 64 };
-  const qb = put(ctx, 'quote', region, `“${normalizeText(q.text)}”`, { size: 26, font: L.style === 'editorial' ? L.head : L.font, style: 'italic', color: inkOn(c.fill, [L.c.text]), pitch: 1.3, role: 'quote' });
-  out.push(vcenter(qb, region));
-  out.push(put(ctx, 'attribution', { x: region.x, y: B.y + B.h - 52, w: region.w, h: 24 }, `— ${q.by}`, { size: 15, style: 'bold', color: inkOn(c.fill, [L.c.muted, L.c.text]), role: 'attribution', pitch: 24 / 15 }));
+  if (L.style !== 'minimal') out.push(rect({ x: f.x, y: f.y + (L.style === 'editorial' ? 4 : 0), w: 6, h: f.h - (L.style === 'editorial' ? 4 : 0) }, L.c.accent, L.style === 'bold' && L.radius ? { radius: 3 } : {}));
+  out.push(...quoteMark(ctx, f.x + 28, f.y + 24, 52, inkOn(c.fill, [L.c.accent], true)));
+  if (!q || !qb) return out;
+  const qr = { ...region, y: f.y + 32, h: f.h - 32 - 70 };
+  out.push(vcenter({ ...qb, y: qr.y, color: inkOn(c.fill, [L.c.text]) }, qr));
+  out.push(put(ctx, 'attribution', { x: region.x, y: f.y + f.h - 54, w: region.w, h: 24 }, `— ${q.by}`, { size: 15, style: 'bold', color: inkOn(c.fill, [L.c.muted, L.c.text]), role: 'attribution', pitch: 24 / 15 }));
   return out;
 };
 
@@ -630,8 +708,23 @@ const timeline: LayoutFn<DeckSlide> = (ctx, slide) => {
   const B = bodyRegion(ctx);
   const ts = ctx.deckTheme.typeScale;
   const slot = B.w / steps.length;
-  const cardH = Math.min(B.h - 82, 170);
-  const top = B.y + Math.max(0, (B.h - 82 - cardH) / 2);
+  const w = slot - L.gutter;
+  const pad = L.style === 'minimal' ? 0 : 16;
+  const head = 82;
+  // One type scale for every card, as large as the tallest card allows; the cards are sized to it and the block centred.
+  const avail = B.h - head - 2 * 16;
+  const cardText = (k: number) => ({ label: Math.round(ts.body.size * k), detail: Math.round(ts.caption.size * k) });
+  const contentH = (k: number) => Math.max(...steps.map((s) => {
+    const z = cardText(k);
+    const lh = textHeight(ctx, w - 2 * pad, s.label, z.label, L.head, 'bold', 1.25);
+    return lh + (s.detail ? 8 + textHeight(ctx, w - 2 * pad, s.detail, z.detail, L.font, 'regular', 1.35) : 0);
+  }));
+  // Step labels may also step down (to 80%) so a long word never breaks inside a narrow card.
+  const k = growFactor((x) => contentH(x) <= avail && steps.every((s) => wordsFit(ctx, w - 2 * pad, s.label, cardText(x).label, L.head, 'bold')
+    && (!s.detail || wordsFit(ctx, w - 2 * pad, s.detail, cardText(x).detail, L.font, 'regular'))), 1.45, 0.8);
+  const z = cardText(k);
+  const cardH = Math.min(B.h - head, Math.max(contentH(k) + 2 * 16 + 8, (B.h - head) * 0.62));
+  const top = B.y + Math.max(0, (B.h - head - cardH) / 2);
   const dateY = top + 4;
   const trackY = top + 52;
   const xs = steps.map((_s, i) => B.x + slot * i + 14);
@@ -639,20 +732,18 @@ const timeline: LayoutFn<DeckSlide> = (ctx, slide) => {
   out.push(rect({ x: B.x, y: trackY - 2, w: xs[Math.min(steps.length - 1, Math.floor(steps.length / 2))]! - B.x, h: 4 }, L.c.accent, { radius: 2 }));
   steps.forEach((s, i) => {
     const x = xs[i]!;
-    const w = slot - L.gutter;
     out.push(put(ctx, `step ${i + 1} date`, { x: x - 14, y: dateY, w: slot - 8, h: 24 }, s.date.toUpperCase(), { size: 14, style: 'bold', color: inkOn(L.c.background, [L.c.accent, L.c.text]), letterSpacing: 0.6, role: 'caption', pitch: 24 / 14 }));
     out.push(ellipse(x, trackY, 11, L.c.background, { color: L.c.accent, width: 3 }));
     out.push(ellipse(x, trackY, 5, L.c.accent));
     const f = { x: x - 14, y: trackY + 30, w, h: cardH };
     out.push(vline(x, trackY + 12, f.y, L.c.accent, 1.25));
-    const k = card(ctx, f);
-    out.push(...k.elements);
-    const pad = L.style === 'minimal' ? 0 : 16;
-    const label = put(ctx, `step ${i + 1} label`, { x: f.x + pad, y: f.y + 16, w: f.w - 2 * pad, h: ts.body.size * 1.25 * 3 }, s.label, { size: ts.body.size, font: L.head, style: 'bold', color: inkOn(k.fill, [L.c.text]), pitch: 1.25 });
-    out.push(label);
+    const c = card(ctx, f);
+    out.push(...c.elements);
+    const label = put(ctx, `step ${i + 1} label`, { x: f.x + pad, y: f.y + 16, w: f.w - 2 * pad, h: f.h - 32 }, s.label, { size: z.label, font: L.head, style: 'bold', color: inkOn(c.fill, [L.c.text]), pitch: 1.25 });
+    out.push({ ...label, h: r2(Math.min(label.h, label.usedHeight)) });
     if (s.detail) {
-      const y = label.y + Math.min(label.usedHeight, label.h) + 8;
-      out.push(put(ctx, `step ${i + 1} detail`, { x: f.x + pad, y, w: f.w - 2 * pad, h: f.y + f.h - 12 - y }, s.detail, { size: ts.caption.size, color: inkOn(k.fill, [L.c.muted, L.c.text]), role: 'caption', pitch: 1.35 }));
+      const y = label.y + needed(label) + 8;
+      out.push(put(ctx, `step ${i + 1} detail`, { x: f.x + pad, y, w: f.w - 2 * pad, h: Math.max(z.detail * 1.35, f.y + f.h - 12 - y) }, s.detail, { size: z.detail, color: inkOn(c.fill, [L.c.muted, L.c.text]), role: 'caption', pitch: 1.35 }));
     }
   });
   return out;
@@ -678,7 +769,8 @@ const agenda: LayoutFn<DeckSlide> = (ctx, slide) => {
     const current = a.current === i;
     const k = card(ctx, f, current);
     out.push(...k.elements);
-    const pad = L.style === 'minimal' ? 0 : RG.cardPad;
+    // Minimal rows keep a small inset so the filled current row's text never touches its edge.
+    const pad = L.style === 'minimal' ? 12 : RG.cardPad;
     const numColor = inkOn(k.fill, current ? [L.c.accentInk] : [L.c.accent, L.c.text], true);
     out.push(vcenter(put(ctx, `item ${i + 1} number`, { x: f.x + pad, y: f.y, w: 56, h: f.h }, String(i + 1).padStart(2, '0'), { size: 34, font: L.head, style: 'bold', color: numColor, role: 'caption', pitch: 1.1 }), f));
     const tx = f.x + pad + 68;
@@ -688,20 +780,38 @@ const agenda: LayoutFn<DeckSlide> = (ctx, slide) => {
   return out;
 };
 
-/** Cards of items with icons: `cards` (a grid) and the body of each step in `process`. */
-function itemCard(ctx: LayoutContext, f: Frame, item: DeckItem, region: string, emphasis = false): SceneElement[] {
+/** The type sizes of item cards: one scale for a whole row, grown while the tallest card still fits `avail`. */
+function itemSizes(ctx: LayoutContext, items: DeckItem[], w: number, avail: number, max = 1.4): { title: number; text: number } {
   const L = lookOf(ctx);
   const ts = ctx.deckTheme.typeScale;
+  const at = (k: number) => ({ title: Math.round((ts.subtitle.size + 3) * Math.min(k, 1.25)), text: Math.round(ts.body.size * k) });
+  const h = (k: number) => Math.max(...items.map((it) => {
+    const z = at(k);
+    return textHeight(ctx, w, it.title, z.title, L.head, 'bold', 1.2) + (it.text ? 10 + textHeight(ctx, w, it.text, z.text, L.font, 'regular', 1.45) : 0);
+  }));
+  return at(growFactor((k) => h(k) <= avail && items.every((it) => wordsFit(ctx, w, it.title, at(k).title, L.head, 'bold') && (!it.text || wordsFit(ctx, w, it.text, at(k).text, L.font, 'regular'))), max, 0.8));
+}
+
+/** Cards of items with icons: the badge at the top, the title and text anchored to the card's foot. */
+function itemCard(ctx: LayoutContext, f: Frame, item: DeckItem, region: string, z: { title: number; text: number }, emphasis = false): SceneElement[] {
+  const L = lookOf(ctx);
   const k = card(ctx, f, emphasis);
   const out = [...k.elements];
   const pad = L.style === 'minimal' ? 0 : RG.cardPad;
-  let y = f.y + (L.style === 'minimal' ? 18 : RG.cardPad);
-  if (item.icon && isIconName(item.icon)) { out.push(...badge(ctx, item.icon, f.x + pad, y, RG.badge, k.fill)); y += RG.badge + 18; }
-  const title = put(ctx, `${region} title`, { x: f.x + pad, y, w: f.w - 2 * pad, h: (ts.subtitle.size + 3) * 1.2 * 2 }, item.title, { size: ts.subtitle.size + 3, font: L.head, style: 'bold', color: inkOn(k.fill, emphasis ? [L.c.accentInk] : [L.c.text]), pitch: 1.2, role: 'subtitle' });
+  const top = f.y + (L.style === 'minimal' ? 18 : RG.cardPad);
+  const bottom = f.y + f.h - (L.style === 'minimal' ? 0 : RG.cardPad);
+  const hasIcon = !!item.icon && isIconName(item.icon);
+  if (hasIcon) out.push(...badge(ctx, item.icon, f.x + pad, top, RG.badge + 8, k.fill));
+  const tw = f.w - 2 * pad;
+  const textH = item.text ? textHeight(ctx, tw, item.text, z.text, L.font, 'regular', 1.45) : 0;
+  const titleH = textHeight(ctx, tw, item.title, z.title, L.head, 'bold', 1.2);
+  const floor = top + (hasIcon ? RG.badge + 8 + 18 : 0);
+  const y = Math.max(floor, bottom - textH - (item.text ? 10 : 0) - titleH);
+  const title = put(ctx, `${region} title`, { x: f.x + pad, y, w: tw, h: Math.max(titleH, z.title * 1.2) }, item.title, { size: z.title, font: L.head, style: 'bold', color: inkOn(k.fill, emphasis ? [L.c.accentInk] : [L.c.text]), pitch: 1.2, role: 'subtitle' });
   out.push(title);
   if (item.text) {
-    const ty = title.y + Math.min(title.usedHeight, title.h) + 10;
-    out.push(put(ctx, `${region} text`, { x: f.x + pad, y: ty, w: f.w - 2 * pad, h: f.y + f.h - (L.style === 'minimal' ? 0 : RG.cardPad) - ty }, item.text, { size: ts.body.size, color: inkOn(k.fill, emphasis ? [L.c.accentInk] : [L.c.muted, L.c.text]), pitch: 1.45 }));
+    const ty = title.y + needed(title) + 10;
+    out.push(put(ctx, `${region} text`, { x: f.x + pad, y: ty, w: tw, h: Math.max(z.text * 1.45, bottom - ty) }, item.text, { size: z.text, color: inkOn(k.fill, emphasis ? [L.c.accentInk] : [L.c.muted, L.c.text]), pitch: 1.45 }));
   }
   return out;
 }
@@ -710,7 +820,11 @@ const cards: LayoutFn<DeckSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const out = heading(ctx, slide);
   const items = slide.items ?? [];
-  columns(bodyRegion(ctx), Math.max(1, items.length), L.gutter).forEach((f, i) => { if (items[i]) out.push(...itemCard(ctx, f, items[i]!, `card ${i + 1}`)); });
+  const cols = columns(bodyRegion(ctx), Math.max(1, items.length), L.gutter);
+  if (!items.length) return out;
+  const pad = L.style === 'minimal' ? 0 : RG.cardPad;
+  const z = itemSizes(ctx, items, cols[0]!.w - 2 * pad, cols[0]!.h - 2 * RG.cardPad - RG.badge - 26);
+  cols.forEach((f, i) => { if (items[i]) out.push(...itemCard(ctx, f, items[i]!, `card ${i + 1}`, z)); });
   return out;
 };
 
@@ -725,7 +839,11 @@ const processLayout: LayoutFn<DeckSlide> = (ctx, slide) => {
   const chevH = 64;
   const tip = 22;
   const w = B.w / n;
-  const blockH = Math.min(B.h, chevH + 22 + 200);
+  const pad0 = L.style === 'minimal' ? 0 : 16;
+  const cardAvail = B.h - chevH - 16 - 18 - 12;
+  const z = itemSizes(ctx, items, w - 12 - 2 * pad0, cardAvail, 1.45);
+  const contentH = Math.max(...items.map((it) => textHeight(ctx, w - 12 - 2 * pad0, it.title, z.title, L.head, 'bold', 1.2) + (it.text ? 10 + textHeight(ctx, w - 12 - 2 * pad0, it.text, z.text, L.font, 'regular', 1.4) : 0)));
+  const blockH = Math.min(B.h, chevH + 16 + Math.max(contentH + 18 + 18, cardAvail * 0.62));
   const by = B.y + (B.h - blockH) / 2;
   const Bp = { ...B, y: by, h: blockH };
   items.forEach((item, i) => {
@@ -746,11 +864,11 @@ const processLayout: LayoutFn<DeckSlide> = (ctx, slide) => {
     const tx = cf.x + pad;
     const tw = cf.w - 2 * pad;
     const top = cf.y + 18;
-    const title = put(ctx, `step ${i + 1} title`, { x: tx, y: top, w: tw, h: (ts.subtitle.size + 2) * 1.2 * 2 }, item.title, { size: ts.subtitle.size + 2, font: L.head, style: 'bold', color: inkOn(k.fill, [L.c.text]), pitch: 1.2, role: 'subtitle' });
-    out.push(title);
+    const title = put(ctx, `step ${i + 1} title`, { x: tx, y: top, w: tw, h: Math.max(z.title * 1.2, cf.y + cf.h - 12 - top) }, item.title, { size: z.title, font: L.head, style: 'bold', color: inkOn(k.fill, [L.c.text]), pitch: 1.2, role: 'subtitle' });
+    out.push({ ...title, h: r2(needed(title)) });
     if (item.text) {
-      const ty = title.y + Math.min(title.usedHeight, title.h) + 10;
-      out.push(put(ctx, `step ${i + 1} text`, { x: tx, y: ty, w: tw, h: cf.y + cf.h - 12 - ty }, item.text, { size: ts.body.size, color: inkOn(k.fill, [L.c.muted, L.c.text]), pitch: 1.4 }));
+      const ty = title.y + needed(title) + 10;
+      out.push(put(ctx, `step ${i + 1} text`, { x: tx, y: ty, w: tw, h: Math.max(z.text * 1.4, cf.y + cf.h - 12 - ty) }, item.text, { size: z.text, color: inkOn(k.fill, [L.c.muted, L.c.text]), pitch: 1.4 }));
     }
   });
   return out;
@@ -774,7 +892,7 @@ const matrix: LayoutFn<DeckSlide> = (ctx, slide) => {
     const emphasis = i === 1;
     const k = card(ctx, f, emphasis);
     out.push(...k.elements);
-    const pad = L.style === 'minimal' ? 0 : 18;
+    const pad = L.style === 'minimal' ? 12 : 18;
     let x = f.x + pad;
     const y = f.y + (L.style === 'minimal' ? 14 : 16);
     if (q.icon && isIconName(q.icon)) { out.push(...badge(ctx, q.icon, x, y, 34, k.fill)); x += 46; }
@@ -881,7 +999,9 @@ const people: LayoutFn<DeckSlide> = (ctx, slide) => {
   const gap = 16;
   const w = (B.w - L.gutter * (perRow - 1)) / perRow;
   const h = (B.h - gap * (rows - 1)) / rows;
-  const avatar = Math.min(rows === 1 ? 96 : 56, w * 0.5);
+  const avatar = Math.min(rows === 1 ? 120 : 56, w * 0.55);
+  const nameSize = ts.body.size + (rows === 1 ? 5 : 3);
+  const detailSize = ts.caption.size + (rows === 1 ? 1 : 0);
   list.forEach((p, i) => {
     const f = { x: B.x + (i % perRow) * (w + L.gutter), y: B.y + Math.floor(i / perRow) * (h + gap), w, h };
     const k = card(ctx, f);
@@ -889,7 +1009,10 @@ const people: LayoutFn<DeckSlide> = (ctx, slide) => {
     const horizontal = rows > 1;
     const pad = L.style === 'minimal' ? 0 : 16;
     const ax = horizontal ? f.x + pad : f.x + (f.w - avatar) / 2;
-    const ay = horizontal ? f.y + (f.h - avatar) / 2 : f.y + 22;
+    // A single row centres its stack (photo, name, role, detail) in the card instead of hanging it from the top.
+    const stackH = avatar + 16 + textHeight(ctx, f.w - 2 * pad, p.name, nameSize, L.head, 'bold', 1.25) + 2 + textHeight(ctx, f.w - 2 * pad, p.role, ts.caption.size, L.font, 'bold', 1.3)
+      + (p.detail ? 6 + textHeight(ctx, f.w - 2 * pad, p.detail, detailSize, L.font, 'regular', 1.35) : 0);
+    const ay = horizontal ? f.y + (f.h - avatar) / 2 : f.y + Math.max(22, (f.h - stackH) / 2);
     const r = avatar / 2;
     if (p.assetId) out.push(...imageSlot(ctx, { x: ax, y: ay, w: avatar, h: avatar }, { alt: p.name, assetId: p.assetId }, `person ${i + 1} photo`, r));
     else {
@@ -902,14 +1025,14 @@ const people: LayoutFn<DeckSlide> = (ctx, slide) => {
     const tw = horizontal ? f.x + f.w - pad - tx : f.w - 2 * pad;
     const align = horizontal ? 'left' as const : 'center' as const;
     const ty = horizontal ? f.y + 14 : ay + avatar + 16;
-    const name = put(ctx, `person ${i + 1} name`, { x: tx, y: ty, w: tw, h: (ts.body.size + 3) * 1.25 * 2 }, p.name, { size: ts.body.size + 3, font: L.head, style: 'bold', color: inkOn(k.fill, [L.c.text]), align, pitch: 1.25 });
+    const name = put(ctx, `person ${i + 1} name`, { x: tx, y: ty, w: tw, h: nameSize * 1.25 * 2 }, p.name, { size: nameSize, font: L.head, style: 'bold', color: inkOn(k.fill, [L.c.text]), align, pitch: 1.25 });
     out.push(name);
     const ry = name.y + Math.min(name.usedHeight, name.h) + 2;
     const role = put(ctx, `person ${i + 1} role`, { x: tx, y: ry, w: tw, h: ts.caption.size * 1.3 * 2 }, p.role, { size: ts.caption.size, style: 'bold', color: inkOn(k.fill, [L.c.accent, L.c.text]), align, pitch: 1.3, role: 'caption' });
     out.push(role);
     if (p.detail) {
       const dy = role.y + Math.min(role.usedHeight, role.h) + 6;
-      out.push(put(ctx, `person ${i + 1} detail`, { x: tx, y: dy, w: tw, h: f.y + f.h - 10 - dy }, p.detail, { size: ts.caption.size, color: inkOn(k.fill, [L.c.muted, L.c.text]), align, pitch: 1.35, role: 'caption' }));
+      out.push(put(ctx, `person ${i + 1} detail`, { x: tx, y: dy, w: tw, h: f.y + f.h - 10 - dy }, p.detail, { size: detailSize, color: inkOn(k.fill, [L.c.muted, L.c.text]), align, pitch: 1.35, role: 'caption' }));
     }
   });
   return out;
