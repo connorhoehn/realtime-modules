@@ -32,9 +32,10 @@ export const BUNDLED_FONT_DIR = join(__dirname, '..', '..', 'assets', 'fonts');
 const FILES: Record<string, Record<FontStyle, string>> = {
   Carlito: { regular: 'Carlito-Regular.ttf', bold: 'Carlito-Bold.ttf', italic: 'Carlito-Italic.ttf' },
   'Liberation Sans': { regular: 'LiberationSans-Regular.ttf', bold: 'LiberationSans-Bold.ttf', italic: 'LiberationSans-Italic.ttf' },
+  Gelasio: { regular: 'Gelasio-Regular.ttf', bold: 'Gelasio-Bold.ttf', italic: 'Gelasio-Italic.ttf' },
 };
 
-/** The bundled families (Carlito, Liberation Sans) in regular, bold and italic. */
+/** The bundled families (Carlito, Liberation Sans, Gelasio) in regular, bold and italic. */
 export function bundledFontFiles(dir: string = BUNDLED_FONT_DIR): FontFileSet {
   const out: FontFileSet = {};
   for (const [family, styles] of Object.entries(FILES)) {

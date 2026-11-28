@@ -324,6 +324,7 @@
   "files": [
     "dist/**/*",
     "assets/fonts/**/*",
+    "assets/icons/**/*",
     "docs",
     "README.md",
     "LICENSE"

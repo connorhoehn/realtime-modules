@@ -1,0 +1,1020 @@
+// The designed layouts: every layout composed on one grid, in one of three
+// styles (bold, editorial, minimal), from the theme's colours and type scale.
+//
+// Rules every layout follows:
+// - one grid: the theme's margin and gutter, a title zone whose title sits on
+//   its bottom edge (so one-line and two-line titles share a baseline region),
+//   and a body region that runs to the footer;
+// - text on a fill takes its colour from `inkOn`, which picks the first
+//   preferred colour with WCAG AA contrast on that fill (4.5:1, or 3:1 for text
+//   of 24 pt and up) and falls back to black or white;
+// - body text never shrinks; hero numbers and titles step down to fit, and
+//   anything still too big is an overflow finding.
+
+import type { DeckFigure, DeckItem, DeckSlide } from '../DeckSpec';
+import { layoutChart, layoutTable } from './chart';
+import { iconElement, isIconName } from './icons';
+import type { PathCommand } from './path';
+import type { EllipseElement, FontPair, FontStyle, Frame, PathElement, RectElement, SceneElement, TableCell, TextElement } from './scene';
+import { STAGE_HEIGHT, STAGE_WIDTH } from './scene';
+import { GEOMETRY, RULES, mixHex } from './rules';
+import { DEFAULT_GRID, DEFAULT_NUMBER_STYLE, contrastRatio, titleSteps, type DeckStyle, type DeckThemeColors } from './themes';
+import { EPSILON, fitTitle, normalizeText, r2, reportOverflow, setText } from './text';
+import type { LayoutContext, LayoutFn, SourcesSlide } from './layouts';
+
+/** Grid constants shared with `slideCapacity`, in points. */
+export const RICH_LAYOUT_GEOMETRY = {
+  titleTop: 44,
+  /** Space between the title zone and the body region. */
+  titleGap: 30,
+  /** Body region bottom: above the footer row. */
+  bodyBottom: GEOMETRY.footer.y - 14,
+  cardPad: 20,
+  badge: 44,
+  bulletPitch: 1.4,
+  bulletGap: 10,
+  labelPitch: 1.3,
+  agendaColumns: 2,
+} as const;
+const RG = RICH_LAYOUT_GEOMETRY;
+
+// ---------------------------------------------------------------------------
+// Look: what a style and a theme decide together
+// ---------------------------------------------------------------------------
+
+export interface Look {
+  style: DeckStyle;
+  margin: number;
+  gutter: number;
+  radius: number;
+  font: FontPair;
+  head: FontPair;
+  c: DeckThemeColors;
+  /** The accent washed toward the background: card fills in the bold style. */
+  tint: string;
+  /** The accent toward the text colour: the far end of gradients. */
+  deep: string;
+  dark: boolean;
+}
+
+export function lookOf(ctx: LayoutContext): Look {
+  const t = ctx.deckTheme;
+  const c = t.colors;
+  const dark = contrastRatio(c.background, '#000000') < contrastRatio(c.background, '#FFFFFF');
+  return {
+    style: t.style ?? 'bold',
+    margin: t.grid?.margin ?? DEFAULT_GRID.margin,
+    gutter: t.grid?.gutter ?? DEFAULT_GRID.gutter,
+    radius: t.cornerRadius,
+    font: t.font,
+    head: t.headingFont ?? t.font,
+    c,
+    tint: mixHex(c.accent, c.background, dark ? 0.82 : 0.9),
+    // The far end moves away from the ink, so the ink holds its contrast across the whole gradient.
+    deep: mixHex(c.accent, contrastRatio(c.accentInk, '#FFFFFF') > contrastRatio(c.accentInk, '#000000') ? '#FFFFFF' : '#000000', 0.32),
+    dark,
+  };
+}
+
+/** The first colour in `prefs` that reads on `fill` (4.5:1, or 3:1 when `large`), else black or white. */
+export function inkOn(fill: string, prefs: string[], large = false): string {
+  const need = large ? 3 : 4.5;
+  for (const p of prefs) if (contrastRatio(p, fill) >= need) return p;
+  return contrastRatio('#FFFFFF', fill) >= contrastRatio('#111111', fill) ? '#FFFFFF' : '#111111';
+}
+
+const f2 = (f: Frame): Frame => ({ x: r2(f.x), y: r2(f.y), w: r2(f.w), h: r2(f.h) });
+const content = (L: Look) => STAGE_WIDTH - 2 * L.margin;
+
+function titleZone(ctx: LayoutContext): Frame {
+  const L = lookOf(ctx);
+  const t = ctx.deckTheme.typeScale.title.size;
+  return { x: L.margin, y: RG.titleTop, w: content(L), h: 2 * t * RULES.titlePitch };
+}
+
+/** The body region of a content slide. */
+export function bodyRegion(ctx: LayoutContext): Frame {
+  const z = titleZone(ctx);
+  const y = z.y + z.h + RG.titleGap;
+  return { x: z.x, y, w: z.w, h: RG.bodyBottom - y };
+}
+
+// ---------------------------------------------------------------------------
+// Drawing helpers
+// ---------------------------------------------------------------------------
+
+export interface TextOpts {
+  size: number;
+  color: string;
+  style?: FontStyle;
+  font?: FontPair;
+  pitch?: number;
+  align?: 'left' | 'center';
+  role?: TextElement['role'];
+  bullets?: boolean;
+  gap?: number;
+  letterSpacing?: number;
+}
+
+/** Sets text in a frame and reports it when it runs past the frame. */
+export function put(ctx: LayoutContext, region: string, f: Frame, text: string | string[], o: TextOpts, noun = 'line'): TextElement {
+  const L = lookOf(ctx);
+  const items = Array.isArray(text) ? text : [text];
+  const box = setText(ctx.m, {
+    frame: f2(f), role: o.role ?? 'body', font: o.font ?? L.font, style: o.style ?? 'regular', size: o.size, color: o.color,
+    lineHeight: o.size * (o.pitch ?? 1.25), align: o.align ?? 'left', letterSpacing: o.letterSpacing ?? 0, gap: o.gap ?? 0,
+    paragraphs: items.map((t) => ({ text: t, ...(o.bullets ? { bullet: true } : {}) })),
+  });
+  reportOverflow(ctx, region, box, noun);
+  return box;
+}
+
+/** Moves a set box to the vertical middle of `region` when it fits. */
+function vcenter(box: TextElement, region: Frame): TextElement {
+  if (box.usedHeight >= region.h) return box;
+  return { ...box, y: r2(region.y + (region.h - box.usedHeight) / 2), h: r2(box.usedHeight) };
+}
+/** Moves a set box to the bottom of `region` when it fits. */
+function vbottom(box: TextElement, region: Frame): TextElement {
+  if (box.usedHeight >= region.h) return box;
+  return { ...box, y: r2(region.y + region.h - box.usedHeight), h: r2(box.usedHeight) };
+}
+
+function rect(f: Frame, fill: string | null, extra: Partial<RectElement> = {}): RectElement {
+  return { kind: 'rect', ...f2(f), fill, stroke: null, ...extra };
+}
+function ellipse(cx: number, cy: number, r: number, fill: string | null, stroke: EllipseElement['stroke'] = null, opacity?: number): EllipseElement {
+  return { kind: 'ellipse', x: r2(cx - r), y: r2(cy - r), w: r2(2 * r), h: r2(2 * r), fill, stroke, ...(opacity !== undefined ? { opacity } : {}) };
+}
+function shape(points: Array<[number, number]>, fill: string): PathElement {
+  const xs = points.map((p) => p[0]);
+  const ys = points.map((p) => p[1]);
+  const commands: PathCommand[] = [
+    ...points.map(([x, y], i): PathCommand => ({ op: i === 0 ? 'M' : 'L', x: r2(x), y: r2(y) })),
+    { op: 'Z' },
+  ];
+  const x = Math.min(...xs);
+  const y = Math.min(...ys);
+  return { kind: 'path', x: r2(x), y: r2(y), w: r2(Math.max(...xs) - x), h: r2(Math.max(...ys) - y), commands, fill, stroke: null };
+}
+const hline = (x1: number, x2: number, y: number, color: string, width = 1, dash?: boolean): SceneElement => ({ kind: 'line', x1: r2(x1), y1: r2(y), x2: r2(x2), y2: r2(y), color, width, ...(dash ? { dash } : {}) });
+const vline = (x: number, y1: number, y2: number, color: string, width = 1): SceneElement => ({ kind: 'line', x1: r2(x), y1: r2(y1), x2: r2(x), y2: r2(y2), color, width });
+
+/** A card in the look's manner; returns its elements and the colour its text sits on. */
+export function card(ctx: LayoutContext, f: Frame, emphasis = false): { elements: SceneElement[]; fill: string } {
+  const L = lookOf(ctx);
+  const radius = L.radius > 0 ? { radius: L.radius } : {};
+  if (emphasis) {
+    // Text is inked against the accent end, the gradient's lowest-contrast stop.
+    return { elements: [rect(f, L.c.accent, { ...radius, ...(L.style === 'bold' ? { gradient: { to: L.deep, angle: 45 as const } } : {}) })], fill: L.c.accent };
+  }
+  switch (L.style) {
+    case 'bold': return { elements: [rect(f, L.tint, radius)], fill: L.tint };
+    case 'editorial': return {
+      elements: [rect(f, L.c.background, { ...radius, stroke: { color: L.c.rule, width: 1, dash: false } }), rect({ x: f.x, y: f.y, w: f.w, h: 4 }, L.c.accent)],
+      fill: L.c.background,
+    };
+    case 'minimal': return { elements: [hline(f.x, f.x + f.w, f.y, L.c.text, 1.5)], fill: L.c.background };
+  }
+}
+
+/** An icon in the look's badge: a filled disc (bold), a ring (editorial) or the bare glyph (minimal). */
+export function badge(ctx: LayoutContext, name: string | undefined, x: number, y: number, size: number, on: string): SceneElement[] {
+  if (!name || !isIconName(name)) return [];
+  const L = lookOf(ctx);
+  if (L.style === 'minimal') return [iconElement(name, r2(x), r2(y), r2(size * 0.8), inkOn(on, [L.c.accent, L.c.text], true))];
+  const r = size / 2;
+  const cx = x + r;
+  const cy = y + r;
+  const g = size * 0.52;
+  if (L.style === 'bold') {
+    const disc = on === L.tint || on === L.c.background || on === L.c.surface ? L.c.accent : L.c.accentInk;
+    return [ellipse(cx, cy, r, disc), iconElement(name, r2(cx - g / 2), r2(cy - g / 2), r2(g), inkOn(disc, [disc === L.c.accent ? L.c.accentInk : L.c.accent]))];
+  }
+  const ring = inkOn(on, [L.c.accent, L.c.text], true);
+  return [ellipse(cx, cy, r, null, { color: ring, width: 1.25 }), iconElement(name, r2(cx - g / 2), r2(cy - g / 2), r2(g), ring)];
+}
+
+/** A tasteful empty image slot: a tint, a diagonal hatch and a centred picture glyph. */
+export function placeholder(ctx: LayoutContext, f: Frame, radius = 0): SceneElement[] {
+  const L = lookOf(ctx);
+  const base = mixHex(L.c.surface, L.c.accent, 0.08);
+  const hatch = mixHex(base, L.c.accent, 0.14);
+  const out: SceneElement[] = [rect(f, base, radius ? { radius } : {})];
+  const step = 18;
+  const [x0, y0, x1, y1] = [f.x + radius / 2, f.y + radius / 2, f.x + f.w - radius / 2, f.y + f.h - radius / 2];
+  for (let c = x0 - y1 + step; c < x1 - y0; c += step) {
+    const sx = Math.max(x0, y0 + c);
+    const ex = Math.min(x1, y1 + c);
+    if (ex - sx > 1) out.push({ kind: 'line', x1: r2(sx), y1: r2(sx - c), x2: r2(ex), y2: r2(ex - c), color: hatch, width: 1 });
+  }
+  const g = Math.min(48, f.w / 3, f.h / 3);
+  out.push(ellipse(f.x + f.w / 2, f.y + f.h / 2, g * 0.9, base));
+  out.push(iconElement('image', r2(f.x + f.w / 2 - g / 2), r2(f.y + f.h / 2 - g / 2), r2(g), inkOn(base, [L.c.muted, L.c.text], true)));
+  return out;
+}
+
+/** An image slot: the placeholder, then the image frame a painter fills when it has the bytes. */
+function imageSlot(ctx: LayoutContext, f: Frame, img: { alt: string; assetId?: string; url?: string } | undefined, region = 'image', radius = 0): SceneElement[] {
+  const out = placeholder(ctx, f, radius);
+  const assetId = img?.assetId ?? null;
+  if (!assetId && !img?.url) {
+    ctx.findings.push({ slideId: ctx.slideId, kind: 'image-missing', region, detail: `${region}: no asset or URL; a placeholder is drawn in its place (${img ? `alt: ${normalizeText(img.alt).slice(0, 60)}` : 'no image'})` });
+  }
+  out.push({ kind: 'image', ...f2(f), assetId, ...(img?.url ? { url: img.url } : {}), alt: normalizeText(img?.alt ?? ''), fit: 'cover', ...(radius ? { radius } : {}) });
+  return out;
+}
+
+/** The title zone: eyebrow, title on the zone's bottom edge, and the style's rule. */
+export function heading(ctx: LayoutContext, slide: { eyebrow?: string; title: string }, zone: Frame = titleZone(ctx), on?: string): SceneElement[] {
+  const L = lookOf(ctx);
+  const bg = on ?? L.c.background;
+  const ts = ctx.deckTheme.typeScale.title;
+  const out: SceneElement[] = [];
+  const title = vbottom(fitTitle(ctx, { frame: f2(zone), role: 'title', font: L.head, style: ts.weight, color: inkOn(bg, [L.c.text]) }, slide.title, titleSteps(ctx.deckTheme.typeScale).content), zone);
+  if (slide.eyebrow) {
+    const eb = put(ctx, 'eyebrow', { x: zone.x, y: title.y - 22, w: zone.w, h: 16 }, slide.eyebrow.toUpperCase(), {
+      size: RULES.eyebrowSize, style: 'bold', color: inkOn(bg, [L.c.accent, L.c.text]), letterSpacing: RULES.eyebrowLetterSpacing, role: 'eyebrow', pitch: 16 / RULES.eyebrowSize,
+    });
+    out.push(eb);
+  }
+  out.push(title);
+  const ruleY = zone.y + zone.h + 12;
+  if (L.style === 'bold') out.push(rect({ x: zone.x, y: ruleY, w: 56, h: Math.max(3, ctx.deckTheme.ruleWeight) }, L.c.accent, { radius: 1.5 }));
+  else if (L.style === 'editorial') { out.push(hline(zone.x, zone.x + zone.w, ruleY + 1, L.c.text, 0.75)); }
+  else out.push(hline(zone.x, zone.x + zone.w, ruleY + 1, L.c.rule, 1));
+  return out;
+}
+
+/** A value set in the largest of its steps that fits the width on one line. */
+function hero(ctx: LayoutContext, region: string, f: Frame, text: string, base: number, color: string, style: FontStyle, font: FontPair, align: 'left' | 'center' = 'left'): TextElement {
+  const steps = [1, 0.86, 0.74, 0.62, 0.52].map((k) => Math.round(base * k));
+  const size = steps.find((s) => ctx.m.width(font.embedded, style, text, s) <= f.w + EPSILON) ?? steps[steps.length - 1]!;
+  const box = setText(ctx.m, { frame: f2({ ...f, h: size * 1.1 }), role: 'title', font, style, size, color, lineHeight: size * 1.1, align, paragraphs: [{ text }] });
+  if (ctx.m.width(font.embedded, style, normalizeText(text), size) > f.w + EPSILON) {
+    ctx.findings.push({ slideId: ctx.slideId, kind: 'overflow', region, detail: `${region}: '${text}' does not fit ${r2(f.w)}pt on one line at ${size}pt` });
+  }
+  return box;
+}
+
+function numberStyle(ctx: LayoutContext) { return ctx.deckTheme.typeScale.number ?? DEFAULT_NUMBER_STYLE; }
+
+/** Columns of equal width across a frame. */
+function columns(f: Frame, n: number, gap: number): Frame[] {
+  const w = (f.w - gap * (n - 1)) / n;
+  return Array.from({ length: n }, (_v, i) => ({ x: f.x + i * (w + gap), y: f.y, w, h: f.h }));
+}
+
+// ---------------------------------------------------------------------------
+// Colour fields (covers, dividers, closing, big quote)
+// ---------------------------------------------------------------------------
+
+interface Field { elements: SceneElement[]; on: string; text: Frame; }
+
+/** The cover's composition: where the colour goes and where the words go. */
+function field(ctx: LayoutContext, kind: 'cover' | 'divider' | 'closing' | 'quote'): Field {
+  const L = lookOf(ctx);
+  const W = STAGE_WIDTH;
+  const H = STAGE_HEIGHT;
+  const M = L.margin;
+  if (L.style === 'bold') {
+    ctx.background = L.c.accent;
+    const mid = L.c.accent;
+    ctx.footerColor = inkOn(mid, [mixHex(L.c.accentInk, mid, 0.15), L.c.accentInk]);
+    const ink = L.c.accentInk;
+    const els: SceneElement[] = [
+      rect({ x: 0, y: 0, w: W, h: H }, L.c.accent, { gradient: { to: L.deep, angle: 45 } }),
+      ellipse(W - 80, 90, 260, ink, null, 0.07),
+      ellipse(W - 10, H - 30, 170, ink, null, 0.06),
+    ];
+    if (kind === 'divider') els.push(rect({ x: M, y: 170, w: 72, h: 6 }, ink, { radius: 3 }));
+    return { elements: els, on: mid, text: { x: M, y: 96, w: W * 0.66 - M, h: H - 96 - 70 } };
+  }
+  if (L.style === 'editorial') {
+    const panelW = kind === 'quote' ? 0 : Math.round(W * 0.36);
+    const panel = L.dark ? L.c.surface : L.c.text;
+    const els: SceneElement[] = [];
+    if (panelW) {
+      els.push(rect({ x: W - panelW, y: 0, w: panelW, h: H }, panel));
+      els.push(rect({ x: W - panelW, y: 0, w: 8, h: H }, L.c.accent));
+    }
+    els.push(hline(M, W - panelW - M, 64, L.c.text, 0.75));
+    return { elements: els, on: L.c.background, text: { x: M, y: 96, w: W - panelW - 2 * M, h: H - 96 - 70 } };
+  }
+  const els: SceneElement[] = [rect({ x: 0, y: 0, w: 14, h: H }, L.c.accent)];
+  return { elements: els, on: L.c.background, text: { x: M + 16, y: 96, w: W * 0.72 - M, h: H - 96 - 70 } };
+}
+
+/** Panel decoration in the editorial style: a large glyph or the deck's section mark on the dark panel. */
+function panelGlyph(ctx: LayoutContext, icon: string): SceneElement[] {
+  const L = lookOf(ctx);
+  if (L.style !== 'editorial' || !isIconName(icon)) return [];
+  const W = STAGE_WIDTH;
+  const panelW = Math.round(W * 0.36);
+  const panel = L.dark ? L.c.surface : L.c.text;
+  const g = 120;
+  return [iconElement(icon, r2(W - panelW / 2 - g / 2 + 4), r2(STAGE_HEIGHT / 2 - g / 2), g, inkOn(panel, [L.c.accent, L.c.background], true))];
+}
+
+const cover: LayoutFn<DeckSlide> = (ctx, slide) => {
+  const L = lookOf(ctx);
+  const F = field(ctx, 'cover');
+  const ts = ctx.deckTheme.typeScale;
+  const ink = inkOn(F.on, [L.style === 'bold' ? L.c.accentInk : L.c.text]);
+  const soft = inkOn(F.on, L.style === 'bold' ? [mixHex(L.c.accentInk, F.on, 0.15), L.c.accentInk] : [L.c.muted, L.c.text]);
+  const out = [...F.elements, ...panelGlyph(ctx, 'target')];
+  const t = F.text;
+  const display = Math.max(ts.display.size, 52);
+  const steps = [display, ...titleSteps(ts).title.filter((s) => s < display)];
+  const titleBox = fitTitle(ctx, { frame: f2({ x: t.x, y: t.y + 96, w: t.w, h: display * 1.1 * 2 }), role: 'title', font: L.head, style: ts.display.weight, color: ink }, slide.title, steps);
+  let y = titleBox.y + titleBox.usedHeight + 18;
+  if (slide.eyebrow) out.push(put(ctx, 'eyebrow', { x: t.x, y: t.y + 64, w: t.w, h: 16 }, slide.eyebrow.toUpperCase(), { size: 12, style: 'bold', color: soft, letterSpacing: 2, role: 'eyebrow', pitch: 16 / 12 }));
+  out.push(titleBox);
+  if (ctx.spec.subtitle) {
+    const sub = put(ctx, 'subtitle', { x: t.x, y, w: t.w, h: (ts.subtitle.size + 2) * 1.3 * 2 }, ctx.spec.subtitle, { size: ts.subtitle.size + 2, color: soft, role: 'subtitle', pitch: 1.3 });
+    out.push(sub);
+    y += sub.usedHeight + 16;
+  }
+  if (slide.bullets?.length) {
+    out.push(hline(t.x, t.x + 64, y + 4, L.style === 'bold' ? ink : L.c.accent, 2));
+    out.push(put(ctx, 'standfirst', { x: t.x, y: y + 18, w: t.w, h: t.y + t.h - y - 18 }, slide.bullets, { size: ts.body.size, color: soft, gap: 6, pitch: 1.35 }, 'bullet'));
+  }
+  return out;
+};
+
+const divider: LayoutFn<DeckSlide> = (ctx, slide) => {
+  const L = lookOf(ctx);
+  const F = field(ctx, 'divider');
+  const ts = ctx.deckTheme.typeScale;
+  const ink = inkOn(F.on, [L.style === 'bold' ? L.c.accentInk : L.c.text]);
+  const soft = inkOn(F.on, L.style === 'bold' ? [mixHex(L.c.accentInk, F.on, 0.15), L.c.accentInk] : [L.c.muted, L.c.text]);
+  const out = [...F.elements, ...panelGlyph(ctx, 'layers')];
+  const t = F.text;
+  if (slide.eyebrow) out.push(put(ctx, 'eyebrow', { x: t.x, y: 128, w: t.w, h: 30 }, slide.eyebrow.toUpperCase(), { size: 14, style: 'bold', color: L.style === 'bold' ? soft : inkOn(F.on, [L.c.accent, L.c.text]), letterSpacing: 2.4, role: 'eyebrow', pitch: 30 / 14 }));
+  const titleBox = fitTitle(ctx, { frame: f2({ x: t.x, y: 196, w: t.w, h: ts.display.size * 1.1 * 2 }), role: 'title', font: L.head, style: ts.display.weight, color: ink }, slide.title, titleSteps(ts).title);
+  out.push(titleBox);
+  if (slide.bullets?.length) {
+    const y = titleBox.y + titleBox.usedHeight + 20;
+    out.push(put(ctx, 'standfirst', { x: t.x, y, w: t.w, h: t.y + t.h - y }, slide.bullets, { size: ts.subtitle.size, color: soft, gap: 6, pitch: 1.35 }, 'bullet'));
+  }
+  return out;
+};
+
+const closing: LayoutFn<DeckSlide> = (ctx, slide) => {
+  const c = slide.closing;
+  const L = lookOf(ctx);
+  const F = field(ctx, 'closing');
+  const ts = ctx.deckTheme.typeScale;
+  const ink = inkOn(F.on, [L.style === 'bold' ? L.c.accentInk : L.c.text]);
+  const soft = inkOn(F.on, L.style === 'bold' ? [mixHex(L.c.accentInk, F.on, 0.15), L.c.accentInk] : [L.c.muted, L.c.text]);
+  const out = [...F.elements, ...panelGlyph(ctx, 'flag')];
+  const t = F.text;
+  out.push(put(ctx, 'eyebrow', { x: t.x, y: t.y + 8, w: t.w, h: 16 }, (slide.eyebrow ?? slide.title).toUpperCase(), { size: 12, style: 'bold', color: soft, letterSpacing: 2, role: 'eyebrow', pitch: 16 / 12 }));
+  if (!c) return out;
+  const size = Math.max(ts.title.size, 36);
+  const line = put(ctx, 'closing line', { x: t.x, y: t.y + 36, w: t.w, h: size * 1.15 * 2 }, c.line, { size, font: L.head, style: ts.display.weight, color: ink, role: 'subtitle', pitch: 1.15 });
+  out.push(line);
+  let y = line.y + Math.min(line.usedHeight, line.h) + 28;
+  const contactH = ts.caption.size * 1.5;
+  const bottom = t.y + t.h - (c.contact ? contactH + 12 : 0);
+  if (c.nextSteps?.length) {
+    out.push(put(ctx, 'next steps heading', { x: t.x, y, w: t.w, h: 18 }, 'NEXT STEPS', { size: 11, style: 'bold', color: soft, letterSpacing: 1.6, role: 'caption', pitch: 18 / 11 }));
+    y += 28;
+    const rowH = Math.min(52, (bottom - y) / c.nextSteps.length);
+    c.nextSteps.forEach((step, i) => {
+      const ry = y + i * rowH;
+      const disc = L.style === 'bold' ? L.c.accentInk : L.c.accent;
+      out.push(ellipse(t.x + 14, ry + 14, 14, disc));
+      out.push(put(ctx, `next step ${i + 1} number`, { x: t.x, y: ry + 4, w: 28, h: 20 }, String(i + 1), { size: 13, style: 'bold', color: inkOn(disc, [L.style === 'bold' ? L.c.accent : L.c.accentInk]), align: 'center', role: 'caption', pitch: 20 / 13 }));
+      out.push(put(ctx, `next step ${i + 1}`, { x: t.x + 44, y: ry + 4, w: t.w - 44, h: rowH - 6 }, step, { size: ts.body.size, color: ink, pitch: 1.3 }));
+    });
+  }
+  if (c.contact) out.push(put(ctx, 'contact', { x: t.x, y: t.y + t.h - contactH, w: t.w, h: contactH }, c.contact, { size: ts.caption.size, color: soft, role: 'caption', pitch: 1.5 }));
+  return out;
+};
+
+const bigQuote: LayoutFn<DeckSlide> = (ctx, slide) => {
+  const L = lookOf(ctx);
+  const F = field(ctx, 'quote');
+  const q = slide.quote;
+  const ink = inkOn(F.on, [L.style === 'bold' ? L.c.accentInk : L.c.text]);
+  const soft = inkOn(F.on, L.style === 'bold' ? [mixHex(L.c.accentInk, F.on, 0.15), L.c.accentInk] : [L.c.muted, L.c.text]);
+  const M = L.margin;
+  const out = [...F.elements];
+  const markColor = L.style === 'bold' ? ink : inkOn(F.on, [L.c.accent], true);
+  out.push(iconElement('quote', M, 92, 64, markColor));
+  if (!q) return out;
+  const region = { x: M, y: 176, w: STAGE_WIDTH - 2 * M - (L.style === 'bold' ? 120 : 60), h: 250 };
+  const quoteFont = L.style === 'editorial' ? L.head : L.font;
+  const qb = vcenter(put(ctx, 'quote', region, `${normalizeText(q.text)}`, { size: 34, font: quoteFont, style: L.style === 'editorial' ? 'italic' : 'regular', color: ink, pitch: 1.25, role: 'quote' }), { ...region, h: region.h - 30 });
+  out.push(qb);
+  const by = Math.min(region.y + region.h, qb.y + qb.usedHeight) + 26;
+  out.push(hline(M, M + 40, by, markColor, 2));
+  out.push(put(ctx, 'attribution', { x: M + 54, y: by - 11, w: region.w - 54, h: 22 }, q.by, { size: 15, style: 'bold', color: soft, role: 'attribution', pitch: 22 / 15 }));
+  if (slide.title && L.style !== 'bold') out.push(put(ctx, 'eyebrow', { x: M + 80, y: 112, w: region.w - 80, h: 20 }, (slide.eyebrow ?? slide.title).toUpperCase(), { size: 11, style: 'bold', color: inkOn(F.on, [L.c.accent, L.c.text]), letterSpacing: 1.6, role: 'eyebrow', pitch: 20 / 11 }));
+  return out;
+};
+
+// ---------------------------------------------------------------------------
+// Content layouts
+// ---------------------------------------------------------------------------
+
+function bulletRows(ctx: LayoutContext, region: string, items: string[], f: Frame, on: string, bump = 0): SceneElement[] {
+  const L = lookOf(ctx);
+  const b = ctx.deckTheme.typeScale.body;
+  return [put(ctx, region, f, items, { size: b.size + bump, color: inkOn(on, [L.c.text]), bullets: true, gap: RG.bulletGap, pitch: RG.bulletPitch }, 'bullet')];
+}
+
+const bulletsLayout: LayoutFn<DeckSlide> = (ctx, slide) => {
+  const L = lookOf(ctx);
+  const out = heading(ctx, slide);
+  const B = bodyRegion(ctx);
+  const items = slide.bullets ?? [];
+  if (!items.length) return out;
+  // Numbered rows filling the body: a marker column, the text, a hairline between rows.
+  const b = ctx.deckTheme.typeScale.body;
+  const rowH = B.h / Math.max(items.length, 3);
+  items.forEach((item, i) => {
+    const y = B.y + i * rowH;
+    if (i > 0) out.push(hline(B.x + 56, B.x + B.w, y, L.c.rule, 0.75));
+    out.push(put(ctx, `bullet ${i + 1} marker`, { x: B.x, y: y + 8, w: 48, h: 36 }, String(i + 1).padStart(2, '0'), { size: items.length <= 4 ? 26 : 22, font: L.head, style: 'bold', color: inkOn(L.c.background, [L.c.accent, L.c.text], true), pitch: 1.3, role: 'caption' }));
+    const box = put(ctx, `bullet ${i + 1}`, { x: B.x + 56, y: y + 10, w: B.w - 56, h: rowH - 14 }, item, { size: b.size + (items.length <= 4 ? 5 : 1), color: L.c.text, pitch: 1.35 }, 'bullet');
+    out.push(box);
+  });
+  return out;
+};
+
+const twoColumn: LayoutFn<DeckSlide> = (ctx, slide) => {
+  const L = lookOf(ctx);
+  const out = heading(ctx, slide);
+  const B = bodyRegion(ctx);
+  const [left, right] = slide.columns ?? [[], []];
+  columns(B, 2, L.gutter).forEach((f, i) => {
+    const c = card(ctx, f);
+    out.push(...c.elements);
+    const pad = L.style === 'minimal' ? 0 : RG.cardPad;
+    out.push(...bulletRows(ctx, i === 0 ? 'left column' : 'right column', i === 0 ? left : right, { x: f.x + pad, y: f.y + RG.cardPad + 6, w: f.w - 2 * pad, h: f.h - 2 * RG.cardPad - 6 }, c.fill, 3));
+  });
+  return out;
+};
+
+const chartLayout: LayoutFn<DeckSlide> = (ctx, slide) => {
+  const L = lookOf(ctx);
+  const out = heading(ctx, slide);
+  const B = bodyRegion(ctx);
+  const takeaway = slide.bullets ?? [];
+  const calloutW = takeaway.length ? Math.round(B.w * 0.32) : 0;
+  const chartF = { ...B, w: B.w - (calloutW ? calloutW + L.gutter : 0) };
+  if (slide.chart) out.push(layoutChart(ctx, ctx.theme, slide.chart, chartF));
+  if (calloutW) {
+    const f = { x: B.x + B.w - calloutW, y: B.y, w: calloutW, h: B.h };
+    const c = card(ctx, f, L.style === 'bold');
+    out.push(...c.elements);
+    const ink = inkOn(c.fill, [L.style === 'bold' ? L.c.accentInk : L.c.text]);
+    const pad = L.style === 'minimal' ? 0 : RG.cardPad;
+    out.push(put(ctx, 'takeaway label', { x: f.x + pad, y: f.y + RG.cardPad, w: f.w - 2 * pad, h: 16 }, 'THE TAKEAWAY', { size: 11, style: 'bold', color: inkOn(c.fill, [L.style === 'bold' ? L.c.accentInk : L.c.accent, L.c.text]), letterSpacing: 1.6, role: 'caption', pitch: 16 / 11 }));
+    const [first, ...rest] = takeaway;
+    const lead = put(ctx, 'chart caption', { x: f.x + pad, y: f.y + RG.cardPad + 28, w: f.w - 2 * pad, h: 22 * 1.25 * 4 }, first!, { size: 22, font: L.head, style: 'bold', color: ink, pitch: 1.25 });
+    out.push(lead);
+    if (rest.length) {
+      const y = lead.y + Math.min(lead.usedHeight, lead.h) + 16;
+      out.push(put(ctx, 'chart caption', { x: f.x + pad, y, w: f.w - 2 * pad, h: f.y + f.h - RG.cardPad - y }, rest, { size: ctx.deckTheme.typeScale.caption.size + 1, color: ink, gap: 8, pitch: 1.35 }, 'bullet'));
+    }
+  }
+  return out;
+};
+
+const quoteLayout: LayoutFn<DeckSlide> = (ctx, slide) => {
+  const L = lookOf(ctx);
+  const out = heading(ctx, slide);
+  const B = bodyRegion(ctx);
+  const q = slide.quote;
+  const c = card(ctx, B);
+  out.push(...c.elements);
+  if (L.style !== 'minimal') out.push(rect({ x: B.x, y: B.y + (L.style === 'editorial' ? 4 : 0), w: 6, h: B.h - (L.style === 'editorial' ? 4 : 0) }, L.c.accent, L.style === 'bold' && L.radius ? { radius: 3 } : {}));
+  out.push(iconElement('quote', r2(B.x + 32), r2(B.y + 28), 40, inkOn(c.fill, [L.c.accent], true)));
+  if (!q) return out;
+  const region = { x: B.x + 96, y: B.y + 28, w: B.w - 128, h: B.h - 28 - 64 };
+  const qb = put(ctx, 'quote', region, `“${normalizeText(q.text)}”`, { size: 26, font: L.style === 'editorial' ? L.head : L.font, style: 'italic', color: inkOn(c.fill, [L.c.text]), pitch: 1.3, role: 'quote' });
+  out.push(vcenter(qb, region));
+  out.push(put(ctx, 'attribution', { x: region.x, y: B.y + B.h - 52, w: region.w, h: 24 }, `— ${q.by}`, { size: 15, style: 'bold', color: inkOn(c.fill, [L.c.muted, L.c.text]), role: 'attribution', pitch: 24 / 15 }));
+  return out;
+};
+
+const imageLayout: LayoutFn<DeckSlide> = (ctx, slide) => {
+  const L = lookOf(ctx);
+  const out = heading(ctx, slide);
+  const B = bodyRegion(ctx);
+  const capH = 30;
+  out.push(...imageSlot(ctx, { ...B, h: B.h - capH }, slide.image, 'image', L.radius));
+  if (slide.image) out.push(put(ctx, 'image caption', { x: B.x, y: B.y + B.h - capH + 10, w: B.w, h: capH - 10 }, slide.image.alt, { size: ctx.deckTheme.typeScale.caption.size, color: L.c.muted, role: 'caption', pitch: 20 / ctx.deckTheme.typeScale.caption.size }));
+  return out;
+};
+
+/** One figure tile: badge, hero number, label, context and delta. */
+function figureTile(ctx: LayoutContext, f: Frame, fig: DeckFigure, i: number, base: number, emphasis = false): SceneElement[] {
+  const L = lookOf(ctx);
+  const ts = ctx.deckTheme.typeScale;
+  const ns = numberStyle(ctx);
+  const c = card(ctx, f, emphasis);
+  const out = [...c.elements];
+  const pad = L.style === 'minimal' ? 0 : RG.cardPad;
+  const inner = { x: f.x + pad, w: f.w - 2 * pad };
+  let y = f.y + (L.style === 'minimal' ? 18 : RG.cardPad);
+  const hasIcon = !!fig.icon && isIconName(fig.icon);
+  if (hasIcon) { out.push(...badge(ctx, fig.icon, inner.x, y, 36, c.fill)); }
+  if (fig.delta) {
+    const fs = 12;
+    const w = Math.min(inner.w * 0.6, ctx.m.width(L.font.embedded, 'bold', fig.delta, fs) + 20);
+    const pill = emphasis ? L.c.accentInk : L.style === 'bold' ? L.c.background : L.tint;
+    out.push(rect({ x: inner.x + inner.w - w, y: y + 6, w, h: 24 }, pill, { radius: 12 }));
+    out.push(put(ctx, `figure ${i + 1} delta`, { x: inner.x + inner.w - w, y: y + 6 + 4, w, h: 16 }, fig.delta, { size: fs, style: 'bold', color: inkOn(pill, [L.c.accent, L.c.text]), align: 'center', role: 'caption', pitch: 16 / fs }));
+  }
+  if (hasIcon || fig.delta) y += 52;
+  const numColor = inkOn(c.fill, emphasis ? [L.c.accentInk] : [L.c.accent, L.c.text], true);
+  const value = hero(ctx, `figure ${i + 1} value`, { ...inner, y, h: base * 1.1 }, fig.value, base, numColor, ns.weight, L.head);
+  out.push(value);
+  y += value.size * 1.1 + 8;
+  const ink = inkOn(c.fill, emphasis ? [L.c.accentInk] : [L.c.text]);
+  const bottom = f.y + f.h - (L.style === 'minimal' ? 0 : RG.cardPad);
+  const ctxH = fig.context ? ts.caption.size * 1.35 * 2 + 6 : 0;
+  const label = vbottom(put(ctx, `figure ${i + 1} label`, { ...inner, y, h: Math.max(ts.body.size * RG.labelPitch, bottom - y - ctxH) }, fig.label, { size: ts.body.size + 1, style: 'bold', color: ink, pitch: RG.labelPitch }), { ...inner, y, h: Math.max(ts.body.size * RG.labelPitch, bottom - y - ctxH) });
+  out.push(label);
+  if (fig.context && L.style !== 'minimal') out.push(hline(inner.x, inner.x + 32, label.y - 12, numColor, 2));
+  if (fig.context) {
+    const cy = Math.min(label.y + label.usedHeight, bottom - ctxH) + 6;
+    out.push(put(ctx, `figure ${i + 1} context`, { ...inner, y: cy, h: bottom - cy }, fig.context, { size: ts.caption.size, color: inkOn(c.fill, emphasis ? [L.c.accentInk] : [L.c.muted, L.c.text]), role: 'caption', pitch: 1.35 }));
+  }
+  return out;
+}
+
+const keyFigures: LayoutFn<DeckSlide> = (ctx, slide) => {
+  const L = lookOf(ctx);
+  const out = heading(ctx, slide);
+  const B = bodyRegion(ctx);
+  const figs = slide.figures ?? [];
+  const n = Math.max(1, figs.length);
+  const ns = numberStyle(ctx);
+  const base = n >= 4 ? Math.round(ns.size * 0.72) : n === 3 ? Math.round(ns.size * 0.86) : ns.size;
+  columns(B, n, L.gutter).forEach((f, i) => { if (figs[i]) out.push(...figureTile(ctx, f, figs[i]!, i, base, L.style === 'bold' && i === 0)); });
+  return out;
+};
+
+const tableLayout: LayoutFn<DeckSlide> = (ctx, slide) => {
+  const L = lookOf(ctx);
+  const out = heading(ctx, slide);
+  if (!slide.table) return out;
+  const B = bodyRegion(ctx);
+  const grid = [slide.table.header, ...slide.table.rows];
+  out.push(themedTable(ctx, L, grid.map((r, i) => r.map((text): TableCell => ({ text, style: i === 0 ? 'bold' : 'regular', color: L.c.text }))), shares(ctx, grid), B));
+  return out;
+};
+
+function shares(ctx: LayoutContext, rows: string[][]): number[] {
+  const fs = RULES.tableFontSize;
+  const widths = rows[0]!.map((_h, j) => Math.max(80, ...rows.map((r, i) => ctx.m.width(ctx.theme.font.embedded, i === 0 ? 'bold' : 'regular', r[j] ?? '', fs) + 2 * RULES.tablePadding + 8)));
+  const total = widths.reduce((a, b) => a + b, 0);
+  return widths.map((w) => w / total);
+}
+
+/** A table with a header band and zebra rows, inked for contrast on each band. */
+function themedTable(ctx: LayoutContext, L: Look, rows: TableCell[][], colShares: number[], f: Frame): SceneElement {
+  const band = L.style === 'minimal' ? L.c.background : L.style === 'editorial' ? (L.dark ? L.c.surface : L.c.text) : L.c.accent;
+  const zebra = L.style === 'bold' ? L.tint : mixHex(L.c.surface, L.c.background, 0.4);
+  const head = inkOn(band, L.style === 'minimal' ? [L.c.accent, L.c.text] : [L.c.accentInk, L.c.background]);
+  const inked = rows.map((r, i) => r.map((c): TableCell => ({ ...c, color: i === 0 ? head : inkOn(i % 2 === 0 ? zebra : L.c.background, [c.color, L.c.text]) })));
+  const fs = 15;
+  const padding = Math.max(8, Math.min(16, (f.h / rows.length - fs * RULES.tablePitch) / 2 - 1));
+  return layoutTable(ctx, ctx.theme, inked, colShares, f2(f), band, { zebra: L.style === 'minimal' ? null : zebra, headerRule: L.style === 'minimal' ? L.c.text : null, fontSize: fs, padding });
+}
+
+const comparison: LayoutFn<DeckSlide> = (ctx, slide) => {
+  const L = lookOf(ctx);
+  const out = heading(ctx, slide);
+  const c = slide.comparison;
+  if (!c) return out;
+  const B = bodyRegion(ctx);
+  const ts = ctx.deckTheme.typeScale;
+  const verdictH = c.verdict ? 56 : 0;
+  const cols = columns({ ...B, h: B.h - (verdictH ? verdictH + 16 : 0) }, 2, L.gutter);
+  ([[c.left, 'left'], [c.right, 'right']] as const).forEach(([side, name], i) => {
+    const f = cols[i]!;
+    const k = card(ctx, f);
+    out.push(...k.elements);
+    const pad = L.style === 'minimal' ? 0 : RG.cardPad;
+    let x = f.x + pad;
+    const y = f.y + (L.style === 'minimal' ? 16 : RG.cardPad);
+    const icon = side.icon ?? (i === 0 ? 'clock' : 'rocket');
+    out.push(...badge(ctx, icon, x, y, 40, k.fill));
+    x += 54;
+    out.push(vcenter(put(ctx, `${name} heading`, { x, y, w: f.x + f.w - pad - x, h: 40 }, side.title, { size: ts.subtitle.size + 2, font: L.head, style: 'bold', color: inkOn(k.fill, [L.c.text]), role: 'subtitle', pitch: 1.15 }), { x, y, w: 0, h: 40 }));
+    const top = y + 40 + 18;
+    out.push(...bulletRows(ctx, `${name} points`, side.points, { x: f.x + pad, y: top, w: f.w - 2 * pad, h: f.y + f.h - (L.style === 'minimal' ? 0 : RG.cardPad) - top }, k.fill, 2));
+  });
+  if (c.verdict) {
+    const f = { x: B.x, y: B.y + B.h - verdictH, w: B.w, h: verdictH };
+    const fill = L.style === 'bold' ? L.c.accent : L.style === 'editorial' ? L.c.background : L.c.background;
+    if (L.style === 'bold') out.push(rect(f, fill, L.radius ? { radius: L.radius } : {}));
+    else out.push(rect({ x: f.x, y: f.y, w: 6, h: f.h }, L.c.accent));
+    const box = put(ctx, 'verdict', { x: f.x + 22, y: f.y + 6, w: f.w - 44, h: f.h - 12 }, c.verdict, { size: ts.body.size + 1, font: L.style === 'editorial' ? L.head : L.font, style: L.style === 'editorial' ? 'italic' : 'bold', color: inkOn(fill, [L.style === 'bold' ? L.c.accentInk : L.c.text]), pitch: 1.3 });
+    out.push(vcenter(box, { ...f, y: f.y + 6, h: f.h - 12 }));
+  }
+  return out;
+};
+
+const timeline: LayoutFn<DeckSlide> = (ctx, slide) => {
+  const L = lookOf(ctx);
+  const out = heading(ctx, slide);
+  const steps = slide.timeline ?? [];
+  if (!steps.length) return out;
+  const B = bodyRegion(ctx);
+  const ts = ctx.deckTheme.typeScale;
+  const slot = B.w / steps.length;
+  const cardH = Math.min(B.h - 82, 170);
+  const top = B.y + Math.max(0, (B.h - 82 - cardH) / 2);
+  const dateY = top + 4;
+  const trackY = top + 52;
+  const xs = steps.map((_s, i) => B.x + slot * i + 14);
+  out.push(rect({ x: B.x, y: trackY - 2, w: B.w, h: 4 }, L.c.rule, { radius: 2 }));
+  out.push(rect({ x: B.x, y: trackY - 2, w: xs[Math.min(steps.length - 1, Math.floor(steps.length / 2))]! - B.x, h: 4 }, L.c.accent, { radius: 2 }));
+  steps.forEach((s, i) => {
+    const x = xs[i]!;
+    const w = slot - L.gutter;
+    out.push(put(ctx, `step ${i + 1} date`, { x: x - 14, y: dateY, w: slot - 8, h: 24 }, s.date.toUpperCase(), { size: 14, style: 'bold', color: inkOn(L.c.background, [L.c.accent, L.c.text]), letterSpacing: 0.6, role: 'caption', pitch: 24 / 14 }));
+    out.push(ellipse(x, trackY, 11, L.c.background, { color: L.c.accent, width: 3 }));
+    out.push(ellipse(x, trackY, 5, L.c.accent));
+    const f = { x: x - 14, y: trackY + 30, w, h: cardH };
+    out.push(vline(x, trackY + 12, f.y, L.c.accent, 1.25));
+    const k = card(ctx, f);
+    out.push(...k.elements);
+    const pad = L.style === 'minimal' ? 0 : 16;
+    const label = put(ctx, `step ${i + 1} label`, { x: f.x + pad, y: f.y + 16, w: f.w - 2 * pad, h: ts.body.size * 1.25 * 3 }, s.label, { size: ts.body.size, font: L.head, style: 'bold', color: inkOn(k.fill, [L.c.text]), pitch: 1.25 });
+    out.push(label);
+    if (s.detail) {
+      const y = label.y + Math.min(label.usedHeight, label.h) + 8;
+      out.push(put(ctx, `step ${i + 1} detail`, { x: f.x + pad, y, w: f.w - 2 * pad, h: f.y + f.h - 12 - y }, s.detail, { size: ts.caption.size, color: inkOn(k.fill, [L.c.muted, L.c.text]), role: 'caption', pitch: 1.35 }));
+    }
+  });
+  return out;
+};
+
+const agenda: LayoutFn<DeckSlide> = (ctx, slide) => {
+  const L = lookOf(ctx);
+  const out = heading(ctx, slide);
+  const a = slide.agenda;
+  if (!a) return out;
+  const B = bodyRegion(ctx);
+  const ts = ctx.deckTheme.typeScale;
+  const n = a.items.length;
+  const cols = n > 3 ? RG.agendaColumns : 1;
+  const rows = Math.ceil(n / cols);
+  const gap = 14;
+  const w = (B.w - L.gutter * (cols - 1)) / cols;
+  const h = Math.min(96, (B.h - gap * (rows - 1)) / rows);
+  a.items.forEach((item, i) => {
+    const col = cols === 1 ? 0 : Math.floor(i / rows);
+    const row = cols === 1 ? i : i % rows;
+    const f = { x: B.x + col * (w + L.gutter), y: B.y + row * (h + gap), w, h };
+    const current = a.current === i;
+    const k = card(ctx, f, current);
+    out.push(...k.elements);
+    const pad = L.style === 'minimal' ? 0 : RG.cardPad;
+    const numColor = inkOn(k.fill, current ? [L.c.accentInk] : [L.c.accent, L.c.text], true);
+    out.push(vcenter(put(ctx, `item ${i + 1} number`, { x: f.x + pad, y: f.y, w: 56, h: f.h }, String(i + 1).padStart(2, '0'), { size: 34, font: L.head, style: 'bold', color: numColor, role: 'caption', pitch: 1.1 }), f));
+    const tx = f.x + pad + 68;
+    const box = put(ctx, `item ${i + 1}`, { x: tx, y: f.y + 8, w: f.x + f.w - pad - tx, h: f.h - 16 }, item, { size: ts.body.size + 1, style: current ? 'bold' : 'regular', color: inkOn(k.fill, current ? [L.c.accentInk] : [L.c.text]), pitch: 1.3 });
+    out.push(vcenter(box, { ...f, y: f.y + 8, h: f.h - 16 }));
+  });
+  return out;
+};
+
+/** Cards of items with icons: `cards` (a grid) and the body of each step in `process`. */
+function itemCard(ctx: LayoutContext, f: Frame, item: DeckItem, region: string, emphasis = false): SceneElement[] {
+  const L = lookOf(ctx);
+  const ts = ctx.deckTheme.typeScale;
+  const k = card(ctx, f, emphasis);
+  const out = [...k.elements];
+  const pad = L.style === 'minimal' ? 0 : RG.cardPad;
+  let y = f.y + (L.style === 'minimal' ? 18 : RG.cardPad);
+  if (item.icon && isIconName(item.icon)) { out.push(...badge(ctx, item.icon, f.x + pad, y, RG.badge, k.fill)); y += RG.badge + 18; }
+  const title = put(ctx, `${region} title`, { x: f.x + pad, y, w: f.w - 2 * pad, h: (ts.subtitle.size + 3) * 1.2 * 2 }, item.title, { size: ts.subtitle.size + 3, font: L.head, style: 'bold', color: inkOn(k.fill, emphasis ? [L.c.accentInk] : [L.c.text]), pitch: 1.2, role: 'subtitle' });
+  out.push(title);
+  if (item.text) {
+    const ty = title.y + Math.min(title.usedHeight, title.h) + 10;
+    out.push(put(ctx, `${region} text`, { x: f.x + pad, y: ty, w: f.w - 2 * pad, h: f.y + f.h - (L.style === 'minimal' ? 0 : RG.cardPad) - ty }, item.text, { size: ts.body.size, color: inkOn(k.fill, emphasis ? [L.c.accentInk] : [L.c.muted, L.c.text]), pitch: 1.45 }));
+  }
+  return out;
+}
+
+const cards: LayoutFn<DeckSlide> = (ctx, slide) => {
+  const L = lookOf(ctx);
+  const out = heading(ctx, slide);
+  const items = slide.items ?? [];
+  columns(bodyRegion(ctx), Math.max(1, items.length), L.gutter).forEach((f, i) => { if (items[i]) out.push(...itemCard(ctx, f, items[i]!, `card ${i + 1}`)); });
+  return out;
+};
+
+const processLayout: LayoutFn<DeckSlide> = (ctx, slide) => {
+  const L = lookOf(ctx);
+  const out = heading(ctx, slide);
+  const items = slide.items ?? [];
+  if (!items.length) return out;
+  const B = bodyRegion(ctx);
+  const ts = ctx.deckTheme.typeScale;
+  const n = items.length;
+  const chevH = 64;
+  const tip = 22;
+  const w = B.w / n;
+  const blockH = Math.min(B.h, chevH + 22 + 200);
+  const by = B.y + (B.h - blockH) / 2;
+  const Bp = { ...B, y: by, h: blockH };
+  items.forEach((item, i) => {
+    const x = B.x + i * w;
+    const fill = L.style === 'minimal' ? (i === n - 1 ? L.c.accent : mixHex(L.c.accent, L.c.background, 0.75 - (0.6 * i) / Math.max(1, n - 1)))
+      : mixHex(L.c.accent, L.deep, n === 1 ? 0 : (i / (n - 1)) * 0.8);
+    const notch = i === 0 ? 0 : tip;
+    const right = i === n - 1 ? x + w : x + w + tip - 4;
+    out.push(shape([[x, Bp.y], [right - (i === n - 1 ? 0 : tip), Bp.y], [right, Bp.y + chevH / 2], [right - (i === n - 1 ? 0 : tip), Bp.y + chevH], [x, Bp.y + chevH], [x + notch, Bp.y + chevH / 2]], fill));
+    const ink = inkOn(fill, [L.c.accentInk, L.c.text]);
+    const hasIcon = !!item.icon && isIconName(item.icon);
+    if (hasIcon) out.push(iconElement(item.icon as never, r2(x + notch + 14), r2(Bp.y + chevH / 2 - 13), 26, ink));
+    out.push(vcenter(put(ctx, `step ${i + 1} number`, { x: x + notch + (hasIcon ? 50 : 16), y: Bp.y, w: w - notch - tip - (hasIcon ? 50 : 16), h: chevH }, `STEP ${i + 1}`, { size: 13, style: 'bold', color: ink, letterSpacing: 1.4, role: 'caption', pitch: 1.2 }), { x, y: Bp.y, w, h: chevH }));
+    const cf = { x: x + (i === 0 ? 0 : 6), y: Bp.y + chevH + 16, w: w - (i === 0 ? 6 : 12) - (i === n - 1 ? 0 : 0), h: Bp.h - chevH - 16 };
+    const k = card(ctx, cf);
+    out.push(...k.elements);
+    const pad = L.style === 'minimal' ? 0 : 16;
+    const tx = cf.x + pad;
+    const tw = cf.w - 2 * pad;
+    const top = cf.y + 18;
+    const title = put(ctx, `step ${i + 1} title`, { x: tx, y: top, w: tw, h: (ts.subtitle.size + 2) * 1.2 * 2 }, item.title, { size: ts.subtitle.size + 2, font: L.head, style: 'bold', color: inkOn(k.fill, [L.c.text]), pitch: 1.2, role: 'subtitle' });
+    out.push(title);
+    if (item.text) {
+      const ty = title.y + Math.min(title.usedHeight, title.h) + 10;
+      out.push(put(ctx, `step ${i + 1} text`, { x: tx, y: ty, w: tw, h: cf.y + cf.h - 12 - ty }, item.text, { size: ts.body.size, color: inkOn(k.fill, [L.c.muted, L.c.text]), pitch: 1.4 }));
+    }
+  });
+  return out;
+};
+
+const matrix: LayoutFn<DeckSlide> = (ctx, slide) => {
+  const L = lookOf(ctx);
+  const out = heading(ctx, slide);
+  const m = slide.matrix;
+  if (!m) return out;
+  const B = bodyRegion(ctx);
+  const ts = ctx.deckTheme.typeScale;
+  const axisW = 96;
+  const axisH = 26;
+  const grid = { x: B.x + axisW, y: B.y, w: B.w - axisW, h: B.h - axisH };
+  const gap = 12;
+  const qw = (grid.w - gap) / 2;
+  const qh = (grid.h - gap) / 2;
+  m.quadrants.forEach((q, i) => {
+    const f = { x: grid.x + (i % 2) * (qw + gap), y: grid.y + Math.floor(i / 2) * (qh + gap), w: qw, h: qh };
+    const emphasis = i === 1;
+    const k = card(ctx, f, emphasis);
+    out.push(...k.elements);
+    const pad = L.style === 'minimal' ? 0 : 18;
+    let x = f.x + pad;
+    const y = f.y + (L.style === 'minimal' ? 14 : 16);
+    if (q.icon && isIconName(q.icon)) { out.push(...badge(ctx, q.icon, x, y, 34, k.fill)); x += 46; }
+    out.push(vcenter(put(ctx, `quadrant ${i + 1} title`, { x, y, w: f.x + f.w - pad - x, h: 34 }, q.title, { size: ts.subtitle.size, font: L.head, style: 'bold', color: inkOn(k.fill, emphasis ? [L.c.accentInk] : [L.c.text]), pitch: 1.15, role: 'subtitle' }), { x, y, w: 0, h: 34 }));
+    if (q.text) out.push(put(ctx, `quadrant ${i + 1} text`, { x: f.x + pad, y: y + 44, w: f.w - 2 * pad, h: f.y + f.h - y - 44 - 10 }, q.text, { size: ts.caption.size + 1, color: inkOn(k.fill, emphasis ? [L.c.accentInk] : [L.c.muted, L.c.text]), pitch: 1.35 }));
+  });
+  // Axes: arrows along the left and bottom, with their low and high ends named.
+  const ax = B.x + axisW - 16;
+  out.push(vline(ax, grid.y + grid.h, grid.y + 4, L.c.muted, 1.5));
+  out.push(shape([[ax - 5, grid.y + 10], [ax, grid.y], [ax + 5, grid.y + 10]], L.c.muted));
+  const ay = grid.y + grid.h + 10;
+  out.push(hline(grid.x, grid.x + grid.w - 4, ay, L.c.muted, 1.5));
+  out.push(shape([[grid.x + grid.w - 10, ay - 5], [grid.x + grid.w, ay], [grid.x + grid.w - 10, ay + 5]], L.c.muted));
+  const cap = { size: ts.caption.size, color: L.c.muted, role: 'caption' as const, pitch: 1.25, style: 'bold' as const };
+  out.push(put(ctx, 'y axis high', { x: B.x, y: grid.y, w: axisW - 26, h: 40 }, m.y[1], cap));
+  out.push(vbottom(put(ctx, 'y axis low', { x: B.x, y: grid.y + grid.h - 40, w: axisW - 26, h: 40 }, m.y[0], cap), { x: 0, y: grid.y + grid.h - 40, w: 0, h: 40 }));
+  out.push(put(ctx, 'x axis low', { x: grid.x, y: ay + 4, w: grid.w / 2, h: 18 }, m.x[0], { ...cap, pitch: 18 / cap.size }));
+  const hiW = ctx.m.width(L.font.embedded, 'bold', m.x[1], cap.size) + 2;
+  out.push(put(ctx, 'x axis high', { x: grid.x + grid.w - 16 - Math.min(hiW, grid.w / 2), y: ay + 4, w: Math.min(hiW, grid.w / 2), h: 18 }, m.x[1], { ...cap, pitch: 18 / cap.size }));
+  return out;
+};
+
+const bigNumber: LayoutFn<DeckSlide> = (ctx, slide) => {
+  const L = lookOf(ctx);
+  const out = heading(ctx, slide);
+  const B = bodyRegion(ctx);
+  const fig = slide.figures?.[0];
+  if (!fig) return out;
+  const ts = ctx.deckTheme.typeScale;
+  const ns = numberStyle(ctx);
+  const leftW = Math.round(B.w * 0.48);
+  const f = { x: B.x, y: B.y, w: leftW, h: B.h };
+  const k = card(ctx, f, L.style === 'bold');
+  out.push(...k.elements);
+  const pad = L.style === 'minimal' ? 0 : 28;
+  const numColor = inkOn(k.fill, L.style === 'bold' ? [L.c.accentInk] : [L.c.accent, L.c.text], true);
+  const value = hero(ctx, 'figure value', { x: f.x + pad, y: f.y + 40, w: f.w - 2 * pad, h: 0 }, fig.value, Math.round(ns.size * 1.6), numColor, ns.weight, L.head);
+  out.push(vcenter(value, { x: 0, y: f.y + 24, w: 0, h: f.h * 0.6 }));
+  const ly = f.y + 24 + f.h * 0.6;
+  out.push(put(ctx, 'figure label', { x: f.x + pad, y: ly, w: f.w - 2 * pad, h: f.y + f.h - 20 - ly }, [fig.label, ...(fig.context ? [fig.context] : [])], { size: ts.body.size + 1, style: 'bold', color: inkOn(k.fill, L.style === 'bold' ? [L.c.accentInk] : [L.c.text]), pitch: 1.3, gap: 4 }));
+  const rx = B.x + leftW + L.gutter + 12;
+  const rw = B.x + B.w - rx;
+  let y = B.y + 8;
+  if (fig.delta) {
+    out.push(put(ctx, 'figure delta', { x: rx, y, w: rw, h: 30 }, fig.delta, { size: 24, font: L.head, style: 'bold', color: inkOn(L.c.background, [L.c.accent, L.c.text], true), pitch: 1.25 }));
+    y += 44;
+  }
+  out.push(put(ctx, 'story heading', { x: rx, y, w: rw, h: 16 }, 'WHAT IT MEANS', { size: 11, style: 'bold', color: L.c.muted, letterSpacing: 1.6, role: 'caption', pitch: 16 / 11 }));
+  y += 30;
+  if (slide.bullets?.length) out.push(...bulletRows(ctx, 'story', slide.bullets, { x: rx, y, w: rw, h: B.y + B.h - y }, L.c.background));
+  return out;
+};
+
+const imageText: LayoutFn<DeckSlide> = (ctx, slide) => {
+  const L = lookOf(ctx);
+  const side = slide.image?.side ?? 'left';
+  const W = STAGE_WIDTH;
+  const imgW = Math.round(W * 0.44);
+  const imgF = side === 'left' ? { x: 0, y: 0, w: imgW, h: STAGE_HEIGHT } : { x: W - imgW, y: 0, w: imgW, h: STAGE_HEIGHT };
+  const out = imageSlot(ctx, imgF, slide.image, 'image');
+  const tx = side === 'left' ? imgW + L.margin : L.margin;
+  const tw = W - imgW - 2 * L.margin;
+  const zone = { ...titleZone(ctx), x: tx, w: tw, y: RG.titleTop + 30 };
+  out.push(...heading(ctx, slide, zone));
+  const y = zone.y + zone.h + RG.titleGap + 6;
+  if (slide.bullets?.length) out.push(...bulletRows(ctx, 'body', slide.bullets, { x: tx, y, w: tw, h: RG.bodyBottom - y }, L.c.background));
+  if (side === 'left') ctx.footerFrame = { x: tx, w: tw };
+  else ctx.footerFrame = { x: L.margin, w: tw };
+  return out;
+};
+
+const imageFull: LayoutFn<DeckSlide> = (ctx, slide) => {
+  const L = lookOf(ctx);
+  const ts = ctx.deckTheme.typeScale;
+  const out = imageSlot(ctx, { x: 0, y: 0, w: STAGE_WIDTH, h: STAGE_HEIGHT }, slide.image, 'image');
+  // A scrim at 86% of the text colour (or the surface on a dark theme) under the words.
+  const scrim = L.dark ? L.c.background : L.c.text;
+  const bandY = 300;
+  out.push(rect({ x: 0, y: bandY, w: STAGE_WIDTH, h: STAGE_HEIGHT - bandY }, scrim, { opacity: 0.86 }));
+  out.push(rect({ x: L.margin, y: bandY + 34, w: 56, h: 5 }, L.c.accent, { radius: 2.5 }));
+  // The ink is checked against the worst case: the scrim over a white or black picture.
+  const worst = [mixHex(scrim, '#FFFFFF', 0.14), mixHex(scrim, '#000000', 0.14)];
+  const ink = [L.c.background, '#FFFFFF', '#111111'].find((c) => worst.every((w) => contrastRatio(c, w) >= 4.5)) ?? '#FFFFFF';
+  if (slide.eyebrow) out.push(put(ctx, 'eyebrow', { x: L.margin, y: bandY + 54, w: STAGE_WIDTH - 2 * L.margin, h: 16 }, slide.eyebrow.toUpperCase(), { size: 12, style: 'bold', color: ink, letterSpacing: 2, role: 'eyebrow', pitch: 16 / 12 }));
+  const tb = fitTitle(ctx, { frame: f2({ x: L.margin, y: bandY + 78, w: STAGE_WIDTH * 0.78, h: ts.display.size * 1.1 * 2 }), role: 'title', font: L.head, style: ts.display.weight, color: ink }, slide.title, titleSteps(ts).section);
+  out.push(tb);
+  if (slide.bullets?.length) {
+    const y = tb.y + tb.usedHeight + 10;
+    out.push(put(ctx, 'standfirst', { x: L.margin, y, w: STAGE_WIDTH * 0.78, h: RG.bodyBottom + 4 - y }, slide.bullets[0]!, { size: ts.subtitle.size, color: ink, pitch: 1.3 }));
+  }
+  ctx.footerColor = ink;
+  return out;
+};
+
+const people: LayoutFn<DeckSlide> = (ctx, slide) => {
+  const L = lookOf(ctx);
+  const out = heading(ctx, slide);
+  const list = slide.people ?? [];
+  if (!list.length) return out;
+  const B = bodyRegion(ctx);
+  const ts = ctx.deckTheme.typeScale;
+  const perRow = list.length <= 4 ? list.length : Math.ceil(list.length / 2);
+  const rows = Math.ceil(list.length / perRow);
+  const gap = 16;
+  const w = (B.w - L.gutter * (perRow - 1)) / perRow;
+  const h = (B.h - gap * (rows - 1)) / rows;
+  const avatar = Math.min(rows === 1 ? 96 : 56, w * 0.5);
+  list.forEach((p, i) => {
+    const f = { x: B.x + (i % perRow) * (w + L.gutter), y: B.y + Math.floor(i / perRow) * (h + gap), w, h };
+    const k = card(ctx, f);
+    out.push(...k.elements);
+    const horizontal = rows > 1;
+    const pad = L.style === 'minimal' ? 0 : 16;
+    const ax = horizontal ? f.x + pad : f.x + (f.w - avatar) / 2;
+    const ay = horizontal ? f.y + (f.h - avatar) / 2 : f.y + 22;
+    const r = avatar / 2;
+    if (p.assetId) out.push(...imageSlot(ctx, { x: ax, y: ay, w: avatar, h: avatar }, { alt: p.name, assetId: p.assetId }, `person ${i + 1} photo`, r));
+    else {
+      const disc = L.style === 'bold' ? L.c.accent : mixHex(L.c.accent, L.c.background, 0.8);
+      out.push(ellipse(ax + r, ay + r, r, disc));
+      const initials = p.name.split(/\s+/).filter(Boolean).map((s) => s[0]!.toUpperCase()).slice(0, 2).join('');
+      out.push(vcenter(put(ctx, `person ${i + 1} initials`, { x: ax, y: ay, w: avatar, h: avatar }, initials, { size: Math.round(avatar * 0.36), font: L.head, style: 'bold', color: inkOn(disc, [L.style === 'bold' ? L.c.accentInk : L.c.accent, L.c.text], true), align: 'center', pitch: 1.1, role: 'caption' }), { x: ax, y: ay, w: avatar, h: avatar }));
+    }
+    const tx = horizontal ? ax + avatar + 14 : f.x + pad;
+    const tw = horizontal ? f.x + f.w - pad - tx : f.w - 2 * pad;
+    const align = horizontal ? 'left' as const : 'center' as const;
+    const ty = horizontal ? f.y + 14 : ay + avatar + 16;
+    const name = put(ctx, `person ${i + 1} name`, { x: tx, y: ty, w: tw, h: (ts.body.size + 3) * 1.25 * 2 }, p.name, { size: ts.body.size + 3, font: L.head, style: 'bold', color: inkOn(k.fill, [L.c.text]), align, pitch: 1.25 });
+    out.push(name);
+    const ry = name.y + Math.min(name.usedHeight, name.h) + 2;
+    const role = put(ctx, `person ${i + 1} role`, { x: tx, y: ry, w: tw, h: ts.caption.size * 1.3 * 2 }, p.role, { size: ts.caption.size, style: 'bold', color: inkOn(k.fill, [L.c.accent, L.c.text]), align, pitch: 1.3, role: 'caption' });
+    out.push(role);
+    if (p.detail) {
+      const dy = role.y + Math.min(role.usedHeight, role.h) + 6;
+      out.push(put(ctx, `person ${i + 1} detail`, { x: tx, y: dy, w: tw, h: f.y + f.h - 10 - dy }, p.detail, { size: ts.caption.size, color: inkOn(k.fill, [L.c.muted, L.c.text]), align, pitch: 1.35, role: 'caption' }));
+    }
+  });
+  return out;
+};
+
+const funnel: LayoutFn<DeckSlide> = (ctx, slide) => {
+  const L = lookOf(ctx);
+  const out = heading(ctx, slide);
+  const stages = slide.funnel ?? [];
+  if (!stages.length) return out;
+  const B = bodyRegion(ctx);
+  const ts = ctx.deckTheme.typeScale;
+  const n = stages.length;
+  const fw = Math.round(B.w * 0.5);
+  const gap = 6;
+  const h = (B.h - gap * (n - 1)) / n;
+  const narrow = 0.34;
+  stages.forEach((s, i) => {
+    const y = B.y + i * (h + gap);
+    const top = fw * (1 - ((1 - narrow) * i) / n);
+    const bottom = fw * (1 - ((1 - narrow) * (i + 1)) / n);
+    const cx = B.x + fw / 2;
+    const fill = mixHex(L.c.accent, L.deep, n === 1 ? 0 : (i / (n - 1)) * 0.75);
+    out.push(shape([[cx - top / 2, y], [cx + top / 2, y], [cx + bottom / 2, y + h], [cx - bottom / 2, y + h]], fill));
+    const ink = inkOn(fill, [L.c.accentInk, L.c.text], true);
+    out.push(vcenter(put(ctx, `stage ${i + 1} value`, { x: cx - bottom / 2 + 6, y, w: bottom - 12, h }, s.value, { size: Math.min(30, h * 0.5), font: L.head, style: 'bold', color: ink, align: 'center', pitch: 1.1 }), { x: 0, y, w: 0, h }));
+    const lx = B.x + fw + L.gutter + 16;
+    out.push(hline(cx + (top + bottom) / 4 + 8, lx - 8, y + h / 2, L.c.rule, 1, true));
+    const lw = B.x + B.w - lx;
+    const label = put(ctx, `stage ${i + 1} label`, { x: lx, y, w: lw, h: h }, [s.label, ...(s.detail ? [s.detail] : [])], { size: ts.body.size, style: 'bold', color: L.c.text, pitch: 1.25, gap: 2 });
+    // The detail is the second paragraph: set it in the caption style by re-colouring the line block.
+    out.push(vcenter(label, { x: 0, y, w: 0, h }));
+  });
+  return out;
+};
+
+const kpi: LayoutFn<DeckSlide> = (ctx, slide) => {
+  const L = lookOf(ctx);
+  const out = heading(ctx, slide);
+  const B = bodyRegion(ctx);
+  const figs = slide.figures ?? [];
+  const tileH = 128;
+  const ns = numberStyle(ctx);
+  const ts = ctx.deckTheme.typeScale;
+  columns({ ...B, h: tileH }, Math.max(1, figs.length), L.gutter).forEach((f, i) => {
+    const fig = figs[i];
+    if (!fig) return;
+    const k = card(ctx, f, L.style === 'bold' && i === 0);
+    out.push(...k.elements);
+    const pad = L.style === 'minimal' ? 0 : 16;
+    const emph = L.style === 'bold' && i === 0;
+    out.push(put(ctx, `figure ${i + 1} label`, { x: f.x + pad, y: f.y + 14, w: f.w - 2 * pad, h: 18 }, fig.label.toUpperCase(), { size: 11, style: 'bold', color: inkOn(k.fill, emph ? [L.c.accentInk] : [L.c.muted, L.c.text]), letterSpacing: 1, role: 'caption', pitch: 18 / 11 }));
+    out.push(hero(ctx, `figure ${i + 1} value`, { x: f.x + pad, y: f.y + 38, w: f.w - 2 * pad, h: 0 }, fig.value, Math.round(ns.size * 0.6), inkOn(k.fill, emph ? [L.c.accentInk] : [L.c.accent, L.c.text], true), ns.weight, L.head));
+    const note = [fig.delta, fig.context].filter(Boolean).join(' · ');
+    if (note) out.push(put(ctx, `figure ${i + 1} context`, { x: f.x + pad, y: f.y + tileH - 34, w: f.w - 2 * pad, h: 20 }, note, { size: ts.caption.size, color: inkOn(k.fill, emph ? [L.c.accentInk] : [L.c.text]), role: 'caption', pitch: 20 / ts.caption.size }));
+  });
+  if (slide.chart) {
+    const f = { x: B.x, y: B.y + tileH + L.gutter, w: B.w, h: B.h - tileH - L.gutter };
+    if (L.style === 'bold') out.push(rect(f, L.c.surface === L.c.background ? L.tint : mixHex(L.c.surface, L.c.background, 0.5), L.radius ? { radius: L.radius } : {}));
+    else out.push(hline(f.x, f.x + f.w, f.y, L.c.rule, 1));
+    out.push(layoutChart(ctx, ctx.theme, slide.chart, { x: f.x + 16, y: f.y + 12, w: f.w - 32, h: f.h - 20 }));
+  }
+  return out;
+};
+
+/** Every layout key, designed. */
+export const RICH_LAYOUTS: Record<DeckSlide['layout'], LayoutFn<DeckSlide>> = {
+  title: cover,
+  section: divider,
+  bullets: bulletsLayout,
+  'two-column': twoColumn,
+  chart: chartLayout,
+  quote: quoteLayout,
+  image: imageLayout,
+  'key-figures': keyFigures,
+  table: tableLayout,
+  comparison,
+  timeline,
+  agenda,
+  closing,
+  'big-quote': bigQuote,
+  process: processLayout,
+  cards,
+  matrix,
+  'big-number': bigNumber,
+  'image-text': imageText,
+  'image-full': imageFull,
+  people,
+  funnel,
+  kpi,
+};
+
+export const richSources: LayoutFn<SourcesSlide> = (ctx, slide) => {
+  const L = lookOf(ctx);
+  const out = heading(ctx, slide);
+  const rows: TableCell[][] = [
+    [{ text: 'Source', style: 'bold', color: L.c.text }, { text: 'Document', style: 'bold', color: L.c.text }],
+    ...slide.sources.map((s): TableCell[] => {
+      const link = ctx.options.sourceLink?.(s);
+      return [
+        { text: normalizeText(s.title), style: 'regular', color: L.c.text },
+        { text: normalizeText(`${s.documentId}${s.anchor ? `#${s.anchor}` : ''}`), style: 'regular', color: inkOn(L.c.background, [L.c.accent, L.c.text]), ...(link ? { link } : {}) },
+      ];
+    }),
+  ];
+  out.push(themedTable(ctx, L, rows, [0.62, 0.38], bodyRegion(ctx)));
+  return out;
+};

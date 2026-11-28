@@ -12,6 +12,7 @@ import { sceneFaces } from './layout/layoutDeck';
 import type { Scene } from './layout/scene';
 import { STAGE_HEIGHT, STAGE_WIDTH } from './layout/scene';
 import { paintSceneSvg } from './paint-svg';
+import type { DeckImageSet } from './paint-images';
 
 export const PNG_CONTENT_TYPE = 'image/png';
 
@@ -21,6 +22,8 @@ export interface PaintPngOptions {
   /** Output width in pixels (default 1920); height follows the stage's aspect. */
   width?: number;
   stage?: { width: number; height: number };
+  /** Image bytes by asset id or URL (see `paintSvg`). */
+  images?: DeckImageSet;
 }
 
 type ResvgModule = typeof import('@resvg/resvg-js');
@@ -42,7 +45,7 @@ export function paintPng(scene: Scene, options: PaintPngOptions): Buffer {
     return options.fonts[family]![style]!;
   });
   const families = [...new Set(faces.map((f) => f.split('|')[0]!))];
-  const svg = paintSceneSvg(scene, options.stage ?? { width: STAGE_WIDTH, height: STAGE_HEIGHT });
+  const svg = paintSceneSvg(scene, options.stage ?? { width: STAGE_WIDTH, height: STAGE_HEIGHT }, options.images ? { images: options.images } : {});
   const { Resvg } = loadResvg();
   const r = new Resvg(svg, {
     fitTo: { mode: 'width', value: width },

@@ -13,9 +13,17 @@
 //
 // Charts and tables are native and editable, built from the data plus every
 // decision layout pinned (axis range and step, label skip, fonts, row heights).
+//
+// Shapes are native too: ellipses, rounded rectangles, and every path (icons,
+// chevrons, funnel stages) as a custom geometry, so a designer can recolour or
+// edit any of them. A gradient is written as a native gradFill: pptxgenjs has
+// no gradient option, so the shape is named `Gradient <from> <to> <angle>` and
+// its solid fill is swapped for the gradient after writing. Images are embedded
+// with a cover crop (srcRect), from the bytes the host passes in `images`.
 
 import * as PptxGenJSModule from 'pptxgenjs';
-import type { ChartElement, DeckLayout, SceneElement, TableElement, TextElement } from './layout/scene';
+import type { ChartElement, DeckLayout, ImageElement, PathElement, SceneElement, TableElement, TextElement } from './layout/scene';
+import { base64, imageFor, imageSize, type DeckImageSet } from './paint-images';
 
 // Resolve the pptxgenjs class under both CommonJS and NodeNext typings (as renderPptx does).
 type LoadedPptx = typeof PptxGenJSModule.default;
@@ -30,6 +38,8 @@ export const PPTX_SCENE_CONTENT_TYPE = 'application/vnd.openxmlformats-officedoc
 export interface PaintPptxOptions {
   title?: string;
   subject?: string;
+  /** Image bytes by asset id or URL (PNG or JPEG); an image without bytes leaves the layout's placeholder showing. */
+  images?: DeckImageSet;
 }
 
 const inch = (pt: number): number => pt / 72;
@@ -112,7 +122,48 @@ function addTable(slide: Slide, t: TableElement): void {
   });
 }
 
-function addElement(pptx: Pptx, slide: Slide, e: SceneElement): void {
+const transparency = (opacity: number | undefined): { transparency?: number } =>
+  (opacity !== undefined && opacity < 1 ? { transparency: Math.round((1 - opacity) * 100) } : {});
+
+function addPath(slide: Slide, e: PathElement): void {
+  // Custom geometry points are inches from the shape's own origin.
+  const w = Math.max(e.w, 0.01);
+  const h = Math.max(e.h, 0.01);
+  const X = (v: number): number => inch(v - e.x);
+  const Y = (v: number): number => inch(v - e.y);
+  type Point = { x: number; y: number; moveTo?: boolean } | { x: number; y: number; curve: { type: 'cubic'; x1: number; y1: number; x2: number; y2: number } } | { close: true };
+  const points: Point[] = e.commands.map((c): Point => {
+    switch (c.op) {
+      case 'M': return { x: X(c.x), y: Y(c.y), moveTo: true };
+      case 'L': return { x: X(c.x), y: Y(c.y) };
+      case 'C': return { x: X(c.x), y: Y(c.y), curve: { type: 'cubic', x1: X(c.x1), y1: Y(c.y1), x2: X(c.x2), y2: Y(c.y2) } };
+      default: return { close: true };
+    }
+  });
+  slide.addShape('custGeom' as never, {
+    x: inch(e.x), y: inch(e.y), w: inch(w), h: inch(h), points,
+    objectName: e.icon ? `Icon ${e.icon}` : 'Shape',
+    fill: e.fill ? { color: bare(e.fill) } : { type: 'none' },
+    line: e.stroke ? { color: bare(e.stroke.color), width: e.stroke.width } : { type: 'none' },
+  } as never);
+}
+
+function addImage(slide: Slide, e: ImageElement, images: DeckImageSet | undefined): void {
+  const img = imageFor(e, images);
+  const size = img && imageSize(img);
+  if (!img || !size) return; // the layout's placeholder stays showing
+  // pptxgenjs crops to cover from the image's own w/h ratio and the sizing box.
+  const s = Math.max(e.w / size.width, e.h / size.height);
+  slide.addImage({
+    data: `${img.type};base64,${base64(img.data)}`,
+    x: inch(e.x), y: inch(e.y), w: inch(size.width * s), h: inch(size.height * s),
+    sizing: { type: e.fit, w: inch(e.w), h: inch(e.h) },
+    altText: e.alt,
+    ...(e.radius && e.radius >= Math.min(e.w, e.h) / 2 - 0.01 ? { rounding: true } : {}),
+  });
+}
+
+function addElement(pptx: Pptx, slide: Slide, e: SceneElement, images?: DeckImageSet): void {
   switch (e.kind) {
     case 'text': addText(slide, e); return;
     case 'rect':
@@ -120,7 +171,8 @@ function addElement(pptx: Pptx, slide: Slide, e: SceneElement): void {
         x: inch(e.x), y: inch(e.y), w: inch(e.w), h: inch(e.h),
         // pptxgenjs 4.0.1 writes rectRadius (inches) as adj = r / min(w, h), whatever its typings say.
         ...(e.radius ? { rectRadius: inch(e.radius) } : {}),
-        fill: e.fill ? { color: bare(e.fill) } : { type: 'none' },
+        ...(e.fill && e.gradient ? { objectName: `Gradient ${bare(e.fill)} ${bare(e.gradient.to)} ${e.gradient.angle}` } : {}),
+        fill: e.fill ? { color: bare(e.fill), ...transparency(e.opacity) } : { type: 'none' },
         line: e.stroke ? { color: bare(e.stroke.color), width: e.stroke.width, ...(e.stroke.dash ? { dashType: 'dash' as const } : {}) } : { type: 'none' },
       });
       return;
@@ -128,9 +180,17 @@ function addElement(pptx: Pptx, slide: Slide, e: SceneElement): void {
       slide.addShape('line', {
         x: inch(Math.min(e.x1, e.x2)), y: inch(Math.min(e.y1, e.y2)), w: inch(Math.abs(e.x2 - e.x1)), h: inch(Math.abs(e.y2 - e.y1)),
         flipV: (e.x2 - e.x1) * (e.y2 - e.y1) < 0,
-        line: { color: bare(e.color), width: e.width },
+        line: { color: bare(e.color), width: e.width, ...(e.dash ? { dashType: 'dash' as const } : {}) },
       });
       return;
+    case 'ellipse':
+      slide.addShape('ellipse', {
+        x: inch(e.x), y: inch(e.y), w: inch(e.w), h: inch(e.h),
+        fill: e.fill ? { color: bare(e.fill), ...transparency(e.opacity) } : { type: 'none' },
+        line: e.stroke ? { color: bare(e.stroke.color), width: e.stroke.width } : { type: 'none' },
+      });
+      return;
+    case 'path': addPath(slide, e); return;
     case 'polyline':
       for (let i = 1; i < e.points.length; i += 1) {
         const [x1, y1] = e.points[i - 1]!;
@@ -143,7 +203,7 @@ function addElement(pptx: Pptx, slide: Slide, e: SceneElement): void {
       return;
     case 'chart': addChart(pptx, slide, e); return;
     case 'table': addTable(slide, e); return;
-    case 'image': return; // no bytes ride the scene yet; the layout draws the frame and caption
+    case 'image': addImage(slide, e, images); return;
   }
 }
 
@@ -156,14 +216,25 @@ interface Zip {
 }
 interface JSZipStatic { loadAsync(data: Buffer): Promise<Zip> }
 
-/** Writes kern="100" on every slide text run that has no kern attribute. */
+/** Swaps the solid fill of each shape named `Gradient <from> <to> <angle>` for a native linear gradient. */
+export function applyGradients(xml: string): string {
+  return xml.replace(/<p:sp>(?:(?!<\/p:sp>)[\s\S])*?<\/p:sp>/g, (sp) => {
+    const m = /name="Gradient ([0-9A-F]{6}) ([0-9A-F]{6}) (\d+)"/.exec(sp);
+    if (!m) return sp;
+    const [, from, to, angle] = m;
+    const grad = `<a:gradFill rotWithShape="1"><a:gsLst><a:gs pos="0"><a:srgbClr val="${from}"/></a:gs><a:gs pos="100000"><a:srgbClr val="${to}"/></a:gs></a:gsLst><a:lin ang="${Number(angle) * 60000}" scaled="0"/></a:gradFill>`;
+    return sp.replace(/<a:solidFill><a:srgbClr val="[0-9A-F]{6}"(?:\/>|>(?:(?!<\/a:srgbClr>)[\s\S])*<\/a:srgbClr>)<\/a:solidFill>/, grad);
+  });
+}
+
+/** Writes kern="100" on every slide text run that has no kern attribute, and the native gradients. */
 async function applyKerningPolicy(bytes: Buffer): Promise<Buffer> {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const JSZip = require('jszip') as JSZipStatic;
   const zip = await JSZip.loadAsync(bytes);
   for (const name of Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort()) {
     const xml = await zip.file(name)!.async('string');
-    zip.file(name, xml.replace(/<a:rPr\b(?![^>]*\bkern=)/g, '<a:rPr kern="100"'));
+    zip.file(name, applyGradients(xml.replace(/<a:rPr\b(?![^>]*\bkern=)/g, '<a:rPr kern="100"')));
   }
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 }
@@ -179,7 +250,7 @@ export async function paintPptx(layout: DeckLayout, options: PaintPptxOptions = 
   for (const scene of layout.scenes) {
     const slide = pptx.addSlide();
     slide.background = { color: bare(scene.background) };
-    for (const e of scene.elements) addElement(pptx, slide, e);
+    for (const e of scene.elements) addElement(pptx, slide, e, options.images);
     if (scene.notes) slide.addNotes(scene.notes);
   }
   const out = await pptx.write({ outputType: 'nodebuffer' });

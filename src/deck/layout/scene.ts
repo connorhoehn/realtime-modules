@@ -8,6 +8,8 @@
 //
 // This file is types and constants only, safe for any runtime.
 
+import type { PathCommand } from './path';
+
 /** Stage width in points (13.333 in). */
 export const STAGE_WIDTH = 960;
 /** Stage height in points (7.5 in). */
@@ -81,12 +83,48 @@ export interface TextElement extends Frame {
   usedHeight: number;
 }
 
+/**
+ * A two-stop linear gradient over a filled shape: `fill` is the first stop,
+ * `to` the second. `angle` is 0 (left to right), 90 (top to bottom) or 45
+ * (top-left to bottom-right). A painter that cannot draw it paints `fill`.
+ */
+export interface Gradient {
+  to: string;
+  angle: 0 | 45 | 90;
+}
+
 export interface RectElement extends Frame {
   kind: 'rect';
   fill: string | null;
   /** Corner radius in points; absent for a square rect. */
   radius?: number;
   stroke: { color: string; width: number; dash: boolean } | null;
+  /** A linear gradient from `fill` to `gradient.to`. */
+  gradient?: Gradient;
+  /** Fill opacity, 0 to 1 (absent = opaque). */
+  opacity?: number;
+}
+
+/** An ellipse inside its frame, filled, stroked or both. */
+export interface EllipseElement extends Frame {
+  kind: 'ellipse';
+  fill: string | null;
+  stroke: { color: string; width: number } | null;
+  opacity?: number;
+}
+
+/**
+ * A vector path in stage points: move, line, cubic and close only (see
+ * `parsePath`). Icons are paths with `icon` set to the glyph name; PowerPoint
+ * gets a native custom shape, so they stay editable.
+ */
+export interface PathElement extends Frame {
+  kind: 'path';
+  commands: PathCommand[];
+  fill: string | null;
+  stroke: { color: string; width: number } | null;
+  /** The icon name when the path is a glyph from the bundled icon set. */
+  icon?: string;
 }
 
 export interface LineElement {
@@ -97,6 +135,8 @@ export interface LineElement {
   y2: number;
   color: string;
   width: number;
+  /** A dashed line (absent = solid). */
+  dash?: boolean;
 }
 
 export interface PolylineElement {
@@ -121,16 +161,25 @@ export interface PolygonElement {
   fill: string;
 }
 
-/** An image frame. No bytes ride the scene; painters resolve `assetId` (none do yet). */
+/**
+ * An image frame. No bytes ride the scene: a painter is handed the bytes for
+ * `assetId` or `url` (`images` option) and draws them cropped (`cover`) or
+ * fitted (`contain`) to the frame. A layout draws an image slot's placeholder
+ * pattern underneath, so a painter without the bytes leaves that showing.
+ */
 export interface ImageElement extends Frame {
   kind: 'image';
   assetId: string | null;
+  /** An https URL the host fetched on the painter's behalf. */
+  url?: string;
   alt: string;
   fit: 'contain' | 'cover';
+  /** Corner radius of the crop, in points. */
+  radius?: number;
 }
 
 /** The primitives charts and tables are drawn from. */
-export type DrawnElement = TextElement | RectElement | LineElement | PolylineElement | CircleElement | PolygonElement;
+export type DrawnElement = TextElement | RectElement | LineElement | PolylineElement | CircleElement | PolygonElement | EllipseElement | PathElement;
 
 /**
  * A chart is data and drawing at once. PowerPoint gets a native chart from the
@@ -181,7 +230,7 @@ export interface TableElement extends Frame {
 
 export type SceneElement =
   | TextElement | RectElement | LineElement | PolylineElement | CircleElement
-  | ImageElement | ChartElement | TableElement;
+  | EllipseElement | PathElement | ImageElement | ChartElement | TableElement;
 
 export interface Scene {
   /** The slide id (`sources` for the generated Sources slide). */
@@ -196,7 +245,8 @@ export interface Scene {
   elements: SceneElement[];
 }
 
-export type FindingKind = 'overflow' | 'title-wrapped' | 'crowded';
+/** `image-missing`: an image slot with no asset; the slide shows a placeholder pattern. */
+export type FindingKind = 'overflow' | 'title-wrapped' | 'crowded' | 'image-missing';
 
 export interface LayoutFinding {
   slideId: string;

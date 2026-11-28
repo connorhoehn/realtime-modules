@@ -7,6 +7,8 @@
 import { assertFacesAvailable, type FontFileSet } from './fonts';
 import { sceneFaces } from './layout/layoutDeck';
 import type { DeckLayout, DrawnElement, SceneElement, TextElement } from './layout/scene';
+import type { PathCommand } from './layout/path';
+import { fitRect, imageFor, imageSize, type DeckImageSet } from './paint-images';
 
 export const PDF_CONTENT_TYPE = 'application/pdf';
 
@@ -20,6 +22,8 @@ export interface PaintPdfOptions {
   creationDate?: Date;
   /** Deflate content streams (default true). */
   compress?: boolean;
+  /** Image bytes by asset id or URL (PNG or JPEG); an image without bytes leaves the layout's placeholder showing. */
+  images?: DeckImageSet;
 }
 
 /* The slice of pdfkit this painter uses; pdfkit is an optional dependency loaded on first use. */
@@ -49,6 +53,14 @@ interface PdfDoc {
   fontSize(size: number): PdfDoc;
   fillColor(color: string): PdfDoc;
   text(text: string, x: number, y: number, opts: Record<string, unknown>): PdfDoc;
+  bezierCurveTo(x1: number, y1: number, x2: number, y2: number, x: number, y: number): PdfDoc;
+  ellipse(x: number, y: number, rx: number, ry: number): PdfDoc;
+  fillOpacity(o: number): PdfDoc;
+  linearGradient(x1: number, y1: number, x2: number, y2: number): { stop(offset: number, color: string): unknown };
+  save(): PdfDoc;
+  restore(): PdfDoc;
+  clip(): PdfDoc;
+  image(src: Buffer, x: number, y: number, opts: { width: number; height: number }): PdfDoc;
   end(): void;
 }
 type PdfDocCtor = new (opts: Record<string, unknown>) => PdfDoc;
@@ -73,13 +85,37 @@ function drawText(doc: PdfDoc, t: TextElement): void {
   }
 }
 
-function draw(doc: PdfDoc, e: SceneElement | DrawnElement): void {
+function tracePath(doc: PdfDoc, cmds: readonly PathCommand[]): PdfDoc {
+  for (const c of cmds) {
+    if (c.op === 'M') doc.moveTo(c.x, c.y);
+    else if (c.op === 'L') doc.lineTo(c.x, c.y);
+    else if (c.op === 'C') doc.bezierCurveTo(c.x1, c.y1, c.x2, c.y2, c.x, c.y);
+    else doc.closePath();
+  }
+  return doc;
+}
+
+function withOpacity(doc: PdfDoc, opacity: number | undefined, paint: () => void): void {
+  if (opacity === undefined || opacity >= 1) { paint(); return; }
+  doc.save();
+  doc.fillOpacity(opacity);
+  paint();
+  doc.restore();
+}
+
+function draw(doc: PdfDoc, e: SceneElement | DrawnElement, images?: DeckImageSet): void {
   switch (e.kind) {
     case 'text': drawText(doc, e); return;
     case 'rect':
     {
       const shape = (): PdfDoc => (e.radius ? doc.roundedRect(e.x, e.y, e.w, e.h, e.radius) : doc.rect(e.x, e.y, e.w, e.h));
-      if (e.fill) shape().fill(e.fill);
+      if (e.fill && e.gradient) {
+        const g = e.gradient;
+        const grad = doc.linearGradient(e.x, e.y, g.angle === 90 ? e.x : e.x + e.w, g.angle === 0 ? e.y : e.y + e.h);
+        grad.stop(0, e.fill);
+        grad.stop(1, g.to);
+        withOpacity(doc, e.opacity, () => { shape().fill(grad as unknown as string); });
+      } else if (e.fill) withOpacity(doc, e.opacity, () => { shape().fill(e.fill!); });
       if (e.stroke) {
         shape().lineWidth(e.stroke.width);
         if (e.stroke.dash) doc.dash(4, { space: 3 });
@@ -96,7 +132,21 @@ function draw(doc: PdfDoc, e: SceneElement | DrawnElement): void {
       doc.closePath().fill(e.fill);
       return;
     }
-    case 'line': doc.moveTo(e.x1, e.y1).lineTo(e.x2, e.y2).lineWidth(e.width).stroke(e.color); return;
+    case 'line':
+      if (e.dash) doc.dash(4, { space: 3 });
+      doc.moveTo(e.x1, e.y1).lineTo(e.x2, e.y2).lineWidth(e.width).stroke(e.color);
+      if (e.dash) doc.undash();
+      return;
+    case 'ellipse': {
+      const shape = (): PdfDoc => doc.ellipse(e.x + e.w / 2, e.y + e.h / 2, e.w / 2, e.h / 2);
+      if (e.fill) withOpacity(doc, e.opacity, () => { shape().fill(e.fill!); });
+      if (e.stroke) shape().lineWidth(e.stroke.width).stroke(e.stroke.color);
+      return;
+    }
+    case 'path':
+      if (e.fill) tracePath(doc, e.commands).fill(e.fill);
+      if (e.stroke) tracePath(doc, e.commands).lineWidth(e.stroke.width).lineJoin('round').lineCap('round').stroke(e.stroke.color);
+      return;
     case 'polyline': {
       const [first, ...rest] = e.points;
       if (!first) return;
@@ -110,8 +160,17 @@ function draw(doc: PdfDoc, e: SceneElement | DrawnElement): void {
     case 'table':
       for (const p of e.parts) draw(doc, p);
       return;
-    case 'image':
-      return; // no bytes ride the scene yet; the layout draws the frame and caption
+    case 'image': {
+      const img = imageFor(e, images);
+      const size = img && imageSize(img);
+      if (!img || !size) return; // the layout's placeholder stays showing
+      const r = fitRect(e, size);
+      doc.save();
+      (e.radius ? doc.roundedRect(e.x, e.y, e.w, e.h, e.radius) : doc.rect(e.x, e.y, e.w, e.h)).clip();
+      doc.image(Buffer.from(img.data), r.x, r.y, { width: r.w, height: r.h });
+      doc.restore();
+      return;
+    }
   }
 }
 
@@ -141,7 +200,7 @@ export async function paintPdf(layout: DeckLayout, options: PaintPdfOptions): Pr
         doc.addPage({ size, margin: 0 });
         doc.outline.addItem(`${scene.index + 1}. ${scene.title}`);
         doc.rect(0, 0, size[0], size[1]).fill(scene.background);
-        for (const e of scene.elements) draw(doc, e);
+        for (const e of scene.elements) draw(doc, e, options.images);
       });
       doc.end();
     } catch (err) {

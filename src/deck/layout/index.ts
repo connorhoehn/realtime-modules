@@ -8,6 +8,7 @@ export {
   relativeLuminance, contrastRatio, requiredContrast, CONTRAST_PAIRS, HEX_COLOR,
   validateDeckTheme, assertDeckTheme, THEME_ID_PATTERN, MIN_SERIES_COLORS, MAX_SERIES_COLORS, TYPE_SIZE_BOUNDS,
   MAX_RULE_WEIGHT, MAX_CORNER_RADIUS, deckThemeFromTokens, adjustForContrast, normalizeHex, CONTRAST_STEP,
+  styledTheme, DECK_STYLES, DEFAULT_GRID, DEFAULT_NUMBER_STYLE, NUMBER_SIZE_BOUNDS, GRID_BOUNDS, type DeckStyle,
   type DeckTokenInput, type DeckBrand, type DeckThemeFromTokens,
   type DeckThemeSpec, type DeckThemeColors, type DeckTypeRole, type DeckTypeStyle, type DeckFontWeight, type DeckLogoPlacement,
 } from './themes';
@@ -16,3 +17,7 @@ export { niceAxis } from './chart';
 export { slideCapacity, CAPACITY_SAMPLE, type SlideCapacity, type RegionCapacity } from './capacity';
 export { wrapLine, normalizeText } from './text';
 export type { LayoutOptions } from './layouts';
+export { parsePath, transformPath, pathData, type PathCommand } from './path';
+export { ICON_NAMES, ICON_PATHS, type DeckIconName } from './icon-data';
+export { iconElement, isIconName } from './icons';
+export { RICH_LAYOUT_GEOMETRY } from './rich';

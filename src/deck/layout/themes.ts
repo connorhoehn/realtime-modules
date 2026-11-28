@@ -14,10 +14,20 @@ import type { FontPair } from './scene';
 export const FONT_PAIRS = {
   calibri: { office: 'Calibri', embedded: 'Carlito' },
   arial: { office: 'Arial', embedded: 'Liberation Sans' },
+  /** A serif for headlines: PowerPoint names Georgia; Gelasio has its advance widths. */
+  georgia: { office: 'Georgia', embedded: 'Gelasio' },
 } as const satisfies Record<string, FontPair>;
 
 export type DeckTypeRole = 'display' | 'title' | 'subtitle' | 'body' | 'caption';
 export type DeckFontWeight = 'regular' | 'bold';
+/**
+ * How a theme composes its slides from the same content. `bold`: colour fields,
+ * gradient covers, filled cards and icon badges. `editorial`: a serif headline
+ * face, split panels, outlined cards with a top rule. `minimal`: white space,
+ * hairlines and large type, colour only as an accent.
+ */
+export type DeckStyle = 'bold' | 'editorial' | 'minimal';
+export const DECK_STYLES: readonly DeckStyle[] = ['bold', 'editorial', 'minimal'];
 export type DeckLogoPlacement = 'top-left' | 'top-right' | 'footer-left' | 'footer-right';
 
 export interface DeckThemeColors {
@@ -55,9 +65,18 @@ export interface DeckThemeSpec {
    * The type scale. `display` is the cover title's first size and `title` the
    * content title's; the title steps are derived from the two (see `titleSteps`).
    */
-  typeScale: Record<DeckTypeRole, DeckTypeStyle>;
+  typeScale: Record<DeckTypeRole, DeckTypeStyle> & {
+    /** Hero numbers (key figures, big number, KPIs); default 72 pt bold. */
+    number?: DeckTypeStyle;
+  };
   /** One of the pairs in `FONT_PAIRS`. */
   font: FontPair;
+  /** The pair for display and title text (default `font`); one of `FONT_PAIRS`. */
+  headingFont?: FontPair;
+  /** The composition style (default `bold`). */
+  style?: DeckStyle;
+  /** The page grid in points: outer margin and the gutter between columns and cards (default 48 and 24). */
+  grid?: { margin: number; gutter: number };
   /** A logo by asset id; laid out as an `image` element, no bytes fetched. */
   logo?: { assetId: string; placement: DeckLogoPlacement };
   /** Height of the accent rule under the title, in points. */
@@ -67,40 +86,74 @@ export interface DeckThemeSpec {
   footer: { deckTitle: boolean; pageNumbers: boolean };
 }
 
-const BUILTIN_TYPE: Record<DeckTypeRole, DeckTypeStyle> = {
-  display: { size: 40, weight: 'bold' },
-  title: { size: 28, weight: 'bold' },
-  subtitle: { size: 18, weight: 'regular' },
-  body: { size: 18, weight: 'regular' },
-  caption: { size: 16, weight: 'regular' },
+const BUILTIN_TYPE: DeckThemeSpec['typeScale'] = {
+  display: { size: 48, weight: 'bold' },
+  title: { size: 34, weight: 'bold' },
+  subtitle: { size: 20, weight: 'regular' },
+  body: { size: 17, weight: 'regular' },
+  caption: { size: 13, weight: 'regular' },
+  number: { size: 72, weight: 'bold' },
 };
 
-const builtin = (id: DeckTheme, name: string, colors: DeckThemeColors, font: FontPair): DeckThemeSpec => ({
-  id, name, colors, typeScale: structuredCloneType(BUILTIN_TYPE), font: { ...font },
-  ruleWeight: Math.round(ACCENT_HEIGHT_IN * 72 * 100) / 100, cornerRadius: 0,
+export const DEFAULT_GRID = { margin: 48, gutter: 24 } as const;
+/** Hero number style when a theme does not set one. */
+export const DEFAULT_NUMBER_STYLE: DeckTypeStyle = { size: 72, weight: 'bold' };
+
+const builtin = (id: DeckTheme, name: string, colors: DeckThemeColors, font: FontPair, style: DeckStyle): DeckThemeSpec => ({
+  id, name, colors, typeScale: structuredCloneType(BUILTIN_TYPE), font: { ...font }, style,
+  grid: { ...DEFAULT_GRID },
+  ruleWeight: Math.round(ACCENT_HEIGHT_IN * 72 * 100) / 100, cornerRadius: 10,
   footer: { deckTitle: true, pageNumbers: true },
 });
 
-function structuredCloneType(t: Record<DeckTypeRole, DeckTypeStyle>): Record<DeckTypeRole, DeckTypeStyle> {
-  return Object.fromEntries(Object.entries(t).map(([k, v]) => [k, { ...v }])) as Record<DeckTypeRole, DeckTypeStyle>;
+function structuredCloneType(t: DeckThemeSpec['typeScale']): DeckThemeSpec['typeScale'] {
+  return Object.fromEntries(Object.entries(t).map(([k, v]) => [k, { ...v }])) as DeckThemeSpec['typeScale'];
+}
+
+/**
+ * The same theme composed in another style: the colours, logo and footer stay;
+ * the style sets the headline face, the corner radius and the title weight.
+ * `editorial` sets headlines in the Georgia/Gelasio pair, so the fonts handed to
+ * layout and the painters must include Gelasio (`loadBundledFonts` does).
+ */
+export function styledTheme(theme: DeckThemeSpec, style: DeckStyle): DeckThemeSpec {
+  const out = structuredClone(theme);
+  out.style = style;
+  out.id = theme.id.endsWith(`-${style}`) ? theme.id : `${theme.id}-${style}`.slice(0, 64);
+  if (style === 'editorial') {
+    out.headingFont = { ...FONT_PAIRS.georgia };
+    out.cornerRadius = Math.min(theme.cornerRadius, 2);
+    out.typeScale.display = { ...out.typeScale.display, weight: 'regular' };
+    out.typeScale.title = { ...out.typeScale.title, weight: 'regular' };
+    out.typeScale.number = { ...(out.typeScale.number ?? DEFAULT_NUMBER_STYLE), weight: 'regular' };
+  } else if (style === 'minimal') {
+    delete out.headingFont;
+    out.cornerRadius = 0;
+    out.typeScale.title = { ...out.typeScale.title, weight: 'regular' };
+    out.typeScale.display = { ...out.typeScale.display, weight: 'bold' };
+  } else {
+    delete out.headingFont;
+    out.cornerRadius = theme.cornerRadius || 10;
+  }
+  return out;
 }
 
 /** `product`: today's palette; the rule colour is the muted colour at 25% over the background, as before. */
 export const PRODUCT_THEME: DeckThemeSpec = builtin('product', 'Product', {
   background: '#FFFFFF', surface: '#F3F1FF', text: '#15161A', muted: '#6B7280', accent: '#6D4AFF', accentInk: '#FFFFFF',
   rule: '#DADCDF', series: ['#6D4AFF', '#12B5A5', '#F5A524', '#E5484D', '#2F80ED', '#8E8E93'],
-}, FONT_PAIRS.calibri);
+}, FONT_PAIRS.calibri, 'bold');
 
 /** `engineering`: laid out in the Arial pair until a metric-compatible monospace is bundled. */
 export const ENGINEERING_THEME: DeckThemeSpec = builtin('engineering', 'Engineering', {
   background: '#0F1117', surface: '#1A1F2B', text: '#F2F4F8', muted: '#9AA3B2', accent: '#32D3A6', accentInk: '#0F1117',
   rule: '#32363E', series: ['#32D3A6', '#4C8DFF', '#F5A524', '#E5484D', '#B07CFF', '#9AA3B2'],
-}, FONT_PAIRS.arial);
+}, FONT_PAIRS.arial, 'bold');
 
 export const PLAIN_THEME: DeckThemeSpec = builtin('plain', 'Plain', {
   background: '#FFFFFF', surface: '#F1F1F1', text: '#111111', muted: '#666666', accent: '#111111', accentInk: '#FFFFFF',
   rule: '#D9D9D9', series: ['#111111', '#666666', '#999999', '#444444', '#BBBBBB', '#2B2B2B'],
-}, FONT_PAIRS.arial);
+}, FONT_PAIRS.arial, 'minimal');
 
 export const BUILTIN_THEMES: Readonly<Record<DeckTheme, DeckThemeSpec>> = {
   product: PRODUCT_THEME, engineering: ENGINEERING_THEME, plain: PLAIN_THEME,
@@ -182,10 +235,14 @@ export const MAX_SERIES_COLORS = 8;
 export const TYPE_SIZE_BOUNDS: Readonly<Record<DeckTypeRole, readonly [number, number]>> = {
   display: [24, 72], title: [18, 48], subtitle: [12, 36], body: [12, 28], caption: [9, 24],
 };
+/** Bounds for the optional hero-number size. */
+export const NUMBER_SIZE_BOUNDS = [36, 120] as const;
+/** Bounds for the grid margin and gutter, in points. */
+export const GRID_BOUNDS = { margin: [24, 96], gutter: [8, 48] } as const;
 export const MAX_RULE_WEIGHT = 12;
 export const MAX_CORNER_RADIUS = 24;
 
-const THEME_KEYS = new Set(['id', 'name', 'colors', 'typeScale', 'font', 'logo', 'ruleWeight', 'cornerRadius', 'footer']);
+const THEME_KEYS = new Set(['id', 'name', 'colors', 'typeScale', 'font', 'headingFont', 'style', 'grid', 'logo', 'ruleWeight', 'cornerRadius', 'footer']);
 const COLOR_KEYS = new Set(['background', 'surface', 'text', 'muted', 'accent', 'accentInk', 'rule', 'series']);
 const COLOR_ROLES: ColorRole[] = ['background', 'surface', 'text', 'muted', 'accent', 'accentInk', 'rule'];
 const TYPE_ROLES: DeckTypeRole[] = ['display', 'title', 'subtitle', 'body', 'caption'];
@@ -244,7 +301,14 @@ export function validateDeckTheme(input: unknown): string[] {
   const scale = input.typeScale;
   if (!isObject(scale)) errors.push('theme.typeScale: expected an object');
   else {
-    for (const k of unknownKeys(scale, new Set(TYPE_ROLES))) errors.push(`theme.typeScale: unknown field '${k}'`);
+    for (const k of unknownKeys(scale, new Set([...TYPE_ROLES, 'number']))) errors.push(`theme.typeScale: unknown field '${k}'`);
+    if (scale.number !== undefined) {
+      const s = scale.number;
+      const [lo, hi] = NUMBER_SIZE_BOUNDS;
+      if (!isObject(s) || !isNum(s.size) || s.size < lo || s.size > hi || (s.weight !== 'regular' && s.weight !== 'bold') || unknownKeys(s, new Set(['size', 'weight'])).length) {
+        errors.push(`theme.typeScale.number: expected { size: ${lo} to ${hi} pt, weight: 'regular' | 'bold' }`);
+      }
+    }
     let sizesOk = true;
     for (const role of TYPE_ROLES) {
       const s = scale[role];
@@ -265,6 +329,25 @@ export function validateDeckTheme(input: unknown): string[] {
   const pairs = Object.values(FONT_PAIRS) as FontPair[];
   if (!isObject(font) || !pairs.some((p) => p.office === font.office && p.embedded === font.embedded) || unknownKeys(font, new Set(['office', 'embedded'])).length) {
     errors.push(`theme.font: must be one of the bundled pairs (${pairs.map((p) => `${p.office}/${p.embedded}`).join(', ')})`);
+  }
+
+  if (input.headingFont !== undefined) {
+    const hf = input.headingFont;
+    if (!isObject(hf) || !pairs.some((p) => p.office === hf.office && p.embedded === hf.embedded) || unknownKeys(hf, new Set(['office', 'embedded'])).length) {
+      errors.push(`theme.headingFont: must be one of the bundled pairs (${pairs.map((p) => `${p.office}/${p.embedded}`).join(', ')})`);
+    }
+  }
+  if (input.style !== undefined && !DECK_STYLES.includes(input.style as DeckStyle)) errors.push(`theme.style: must be one of ${DECK_STYLES.join(', ')}`);
+  if (input.grid !== undefined) {
+    const g = input.grid;
+    if (!isObject(g)) errors.push('theme.grid: expected { margin, gutter }');
+    else {
+      for (const k of unknownKeys(g, new Set(['margin', 'gutter']))) errors.push(`theme.grid: unknown field '${k}'`);
+      for (const k of ['margin', 'gutter'] as const) {
+        const [lo, hi] = GRID_BOUNDS[k];
+        if (!isNum(g[k]) || (g[k] as number) < lo || (g[k] as number) > hi) errors.push(`theme.grid.${k}: must be ${lo} to ${hi} pt`);
+      }
+    }
   }
 
   if (input.logo !== undefined) {
@@ -314,6 +397,8 @@ export interface DeckBrand {
   /** Text on the accent; defaults to the tokens' inverse text colour. */
   accentInk?: string;
   logoAssetId?: string;
+  /** The composition style (default `bold`); `editorial` also sets the Georgia/Gelasio headline pair. */
+  style?: DeckStyle;
 }
 
 export interface DeckThemeFromTokens {
@@ -438,8 +523,8 @@ export function deckThemeFromTokens(tokens: DeckTokenInput, brand?: DeckBrand): 
     name: 'From design tokens',
     colors,
     font: { ...FONT_PAIRS.arial },
-    cornerRadius,
+    cornerRadius: cornerRadius || builtinTheme('product').cornerRadius,
     ...(brand?.logoAssetId ? { logo: { assetId: brand.logoAssetId, placement: 'top-right' as const } } : {}),
   };
-  return { theme, adjustments };
+  return { theme: brand?.style ? styledTheme(theme, brand.style) : theme, adjustments };
 }

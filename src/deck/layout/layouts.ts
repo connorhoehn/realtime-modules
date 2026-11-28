@@ -23,6 +23,12 @@ export interface LayoutContext extends FitContext {
   spec: DeckSpec;
   options: LayoutOptions;
   findings: LayoutFinding[];
+  /** Set by a layout that paints its own field: the scene background. */
+  background?: string;
+  /** Set by a layout whose footer sits on a fill: the footer text colour. */
+  footerColor?: string;
+  /** Set by a layout whose footer runs in one column: its x and width. */
+  footerFrame?: { x: number; w: number };
 }
 
 /** The generated closing slide, as a slide with its own layout name. */
@@ -106,7 +112,8 @@ const cover = (kind: TitleKind, withSubtitle: boolean): LayoutFn<DeckSlide> => (
   return elements;
 };
 
-export const LAYOUTS: Record<SlideLayout, LayoutFn<DeckSlide>> = {
+/** The 0.152 layouts (plain furniture, no style), kept for reference; `layoutDeck` uses `RICH_LAYOUTS`. */
+export const PLAIN_LAYOUTS: Partial<Record<SlideLayout, LayoutFn<DeckSlide>>> = {
   'key-figures': (ctx, slide) => NEW_LAYOUTS['key-figures'](ctx, slide),
   table: (ctx, slide) => NEW_LAYOUTS.table(ctx, slide),
   comparison: (ctx, slide) => NEW_LAYOUTS.comparison(ctx, slide),
@@ -443,7 +450,7 @@ export function footerLine(theme: DeckThemeSpec, deckTitle: string, position: nu
 export function footerElements(ctx: LayoutContext, text: string | undefined): SceneElement[] {
   const out: SceneElement[] = [];
   const logo = ctx.deckTheme.logo;
-  let region: Frame = GEOMETRY.footer;
+  let region: Frame = ctx.footerFrame ? { ...GEOMETRY.footer, ...ctx.footerFrame } : GEOMETRY.footer;
   if (logo) {
     const f = logoFrame(logo.placement);
     out.push({ kind: 'image', ...f, assetId: logo.assetId, alt: `${ctx.deckTheme.name} logo`, fit: 'contain' });
@@ -458,7 +465,7 @@ export function footerElements(ctx: LayoutContext, text: string | undefined): Sc
 /** The footer every slide carries. */
 export function footer(ctx: LayoutContext, text: string, region: Frame = GEOMETRY.footer): TextElement {
   const box = setText(ctx.m, {
-    frame: frame(region), role: 'footer', font: ctx.theme.font, size: RULES.footerSize, color: ctx.theme.muted,
+    frame: frame(region), role: 'footer', font: ctx.theme.font, size: RULES.footerSize, color: ctx.footerColor ?? ctx.theme.muted,
     lineHeight: GEOMETRY.footer.h, paragraphs: [{ text }],
   });
   reportOverflow(ctx, 'footer', box, 'line');

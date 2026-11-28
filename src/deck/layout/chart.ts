@@ -123,9 +123,17 @@ export function layoutChart(ctx: FitContext, theme: LayoutTheme, data: DeckChart
 }
 
 /** A table whose columns split `frame.w` by `shares`; row heights come from the wrapped cells. */
-export function layoutTable(ctx: FitContext, theme: LayoutTheme, rows: TableCell[][], shares: number[], frame: Frame, headerFill: string): TableElement {
-  const fs = RULES.tableFontSize;
-  const pad = RULES.tablePadding;
+/** Table options: zebra fill for alternate body rows, a heavier rule under the header, and type. */
+export interface TableLook {
+  zebra?: string | null;
+  headerRule?: string | null;
+  fontSize?: number;
+  padding?: number;
+}
+
+export function layoutTable(ctx: FitContext, theme: LayoutTheme, rows: TableCell[][], shares: number[], frame: Frame, headerFill: string, look: TableLook = {}): TableElement {
+  const fs = look.fontSize ?? RULES.tableFontSize;
+  const pad = look.padding ?? RULES.tablePadding;
   const columns = shares.map((s) => frame.w * s);
   const parts: DrawnElement[] = [];
   const outRows: TableElement['rows'] = [];
@@ -142,10 +150,11 @@ export function layoutTable(ctx: FitContext, theme: LayoutTheme, rows: TableCell
       return box;
     });
     const height = Math.max(...boxes.map((b) => b.usedHeight)) + 2 * pad;
-    const fill = ri === 0 ? headerFill : null;
+    const fill = ri === 0 ? headerFill : look.zebra && ri % 2 === 0 ? look.zebra : null;
     if (fill) parts.push({ kind: 'rect', x: r2(frame.x), y: r2(y), w: r2(frame.w), h: r2(height), fill, stroke: null });
     for (const b of boxes) parts.push({ ...b, h: r2(height - 2 * pad) });
-    parts.push({ kind: 'line', x1: r2(frame.x), y1: r2(y + height), x2: r2(frame.x + frame.w), y2: r2(y + height), color: theme.grid, width: 0.75 });
+    const headRule = ri === 0 && look.headerRule;
+    parts.push({ kind: 'line', x1: r2(frame.x), y1: r2(y + height), x2: r2(frame.x + frame.w), y2: r2(y + height), color: headRule || theme.grid, width: headRule ? 1.5 : 0.75 });
     outRows.push({ height: r2(height), fill, cells: cells.map((c) => ({ ...c })) });
     y += height;
   });

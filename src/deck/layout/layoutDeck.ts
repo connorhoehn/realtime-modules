@@ -5,8 +5,9 @@
 
 import { deckSources, type DeckSlide, type DeckSource, type DeckSpec } from '../DeckSpec';
 import { SOURCES_SLIDE_ID, SOURCES_SLIDE_TITLE } from '../theme';
-import { LAYOUTS, footerElements, footerLine, layoutSources, type LayoutContext, type LayoutOptions, type SourcesSlide } from './layouts';
+import { footerElements, footerLine, type LayoutContext, type LayoutOptions, type SourcesSlide } from './layouts';
 import { Measurer, type FontMetrics } from './metrics';
+import { RICH_LAYOUTS, richSources } from './rich';
 import { STAGE_HEIGHT, STAGE_WIDTH, type DeckLayout, type DrawnElement, type LayoutFinding, type Scene, type SceneElement } from './scene';
 import { layoutThemeOf, themeSpecOf, type LayoutTheme } from './rules';
 import type { DeckThemeSpec } from './themes';
@@ -38,15 +39,15 @@ export function layoutDeck(spec: DeckSpec, themeIn: DeckThemeSpec | LayoutTheme,
     const ctx: LayoutContext = { m, theme, deckTheme, spec, options, findings, slideId: id };
     const elements = build(ctx);
     elements.push(...footerElements(ctx, footerLine(deckTheme, spec.title, index + 1, total)));
-    return { id, index, title, notes, background: theme.background, elements };
+    return { id, index, title, notes, background: ctx.background ?? theme.background, elements };
   };
 
   const scenes = spec.slides.map((slide, index) =>
-    scene(slide.id, index, slide.title, notesFor(slide), (ctx) => LAYOUTS[slide.layout](ctx, slide)));
+    scene(slide.id, index, slide.title, notesFor(slide), (ctx) => RICH_LAYOUTS[slide.layout](ctx, slide)));
 
   const sources = deckSources(spec);
   const closing: SourcesSlide = { id: SOURCES_SLIDE_ID, layout: 'sources', title: SOURCES_SLIDE_TITLE, eyebrow: 'Grounded in', sources };
-  scenes.push(scene(closing.id, spec.slides.length, closing.title, sourcesNote(sources), (ctx) => layoutSources(ctx, closing)));
+  scenes.push(scene(closing.id, spec.slides.length, closing.title, sourcesNote(sources), (ctx) => richSources(ctx, closing)));
 
   return { stage: { width: STAGE_WIDTH, height: STAGE_HEIGHT }, scenes, findings };
 }
