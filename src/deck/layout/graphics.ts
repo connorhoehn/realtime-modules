@@ -65,9 +65,9 @@ export const GRAPHICS = {
   'half-circle': { label: 'Half circle', category: 'shape', keywords: ['geometric', 'sun', 'arch'], box: [100, 50], parts: [{ d: 'M0 50A50 50 0 0 1 100 50Z', tone: 'soft' }] },
   'squiggle': { label: 'Squiggle', category: 'shape', keywords: ['playful', 'line', 'energy'], box: [100, 40], parts: [{ d: 'M4 20C12 6 20 6 28 20S44 34 52 20S68 6 76 20S92 34 96 20', tone: 'accent', stroke: 3 }] },
   'confetti': { label: 'Confetti', category: 'shape', keywords: ['celebrate', 'playful', 'launch'], box: [100, 100], parts: [
-    { d: circle(14, 20, 4), tone: 'accent' }, { d: 'M70 8l8 4-6 6Z', tone: 'deep' }, { d: 'M40 40h8v8h-8Z', tone: 'soft' },
-    { d: circle(86, 52, 5), tone: 'soft' }, { d: 'M20 70l10 2-4 8Z', tone: 'accent' }, { d: 'M60 76h10v4H60Z', tone: 'deep' },
-    { d: circle(52, 18, 3), tone: 'deep' }, { d: 'M84 86l6 6-8 2Z', tone: 'accent' }, { d: circle(8, 92, 3), tone: 'soft' },
+    { d: circle(16, 20, 6), tone: 'accent' }, { d: 'M66 6l14 6-10 10Z', tone: 'deep' }, { d: 'M38 38h12v12H38Z', tone: 'soft' },
+    { d: circle(86, 52, 7), tone: 'soft' }, { d: 'M18 68l16 3-6 12Z', tone: 'accent' }, { d: 'M58 76h16v6H58Z', tone: 'deep' },
+    { d: circle(52, 16, 5), tone: 'deep' }, { d: 'M82 84l10 8-12 4Z', tone: 'accent' }, { d: circle(10, 92, 5), tone: 'soft' },
   ] },
   // Patterns
   'dots': { label: 'Dot grid', category: 'pattern', keywords: ['texture', 'grid', 'halftone'], box: [1, 1], pattern: 'dots' },
@@ -295,6 +295,8 @@ export function placeDecoration(o: {
   } else if (placement === 'corner') {
     if (def.pattern) { frame = { x: W - 168, y: 0, w: 168, h: 120 }; opacity = 0.35; }
     else if (def.category === 'illustration') frame = { x: W - o.margin - 96, y: 20, w: 96, h: 96 };
+    // The bracket frames the corner from inside, so it must not bleed.
+    else if (graphic === 'corner-bracket') frame = { x: W - 24 - 104, y: 8, w: 104, h: 104 };
     else frame = { x: W - 150, y: -34, w: 184, h: 184 };
   } else {
     const title = o.elements.find((e): e is TextElement => e.kind === 'text' && e.role === 'title');
@@ -310,6 +312,15 @@ export function placeDecoration(o: {
     const last = title.paragraphs[title.paragraphs.length - 1]?.lines.slice(-1)[0]?.baseline ?? first;
     const mid = title.y + (first - title.size * 0.7 + last) / 2;
     frame = { x: right - w, y: Math.max(8, mid - h / 2), w, h };
+  }
+  if (placement === 'corner') {
+    // A panel drawn over the corner (an editorial cover's side panel) would hide the ornament: go above it, tinted for it.
+    const cx = Math.min(frame.x + frame.w / 2, W - 30);
+    const cy = Math.max(frame.y + frame.h / 2, 30);
+    for (let i = o.elements.length - 1; i >= at; i -= 1) {
+      const e = o.elements[i]!;
+      if (e.kind === 'rect' && e.fill && cx >= e.x && cx <= e.x + e.w && cy >= e.y && cy <= e.y + e.h) { at = i + 1; on = e.fill; break; }
+    }
   }
   o.elements.splice(at, 0, ...graphicElements(graphic, frame, o.colors, { on, opacity, fit }));
   return true;

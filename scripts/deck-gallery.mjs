@@ -121,5 +121,54 @@ for (const name of themes) {
     console.log(`${name}-${style}: ${deck.scenes.length} scenes, ${problems.length} problems`);
   }
 }
+// --- showcase: effects, icons and graphics ---------------------------------
+const W = layout.STAGE_WIDTH;
+const H = layout.STAGE_HEIGHT;
+const font = layout.FONT_PAIRS.calibri;
+const tag = (text, x, y, size, color) => ({
+  kind: 'text', role: 'caption', x, y, w: 200, h: size * 1.3, font, style: 'regular', size, color, lineHeight: size * 1.3, letterSpacing: 0, align: 'left',
+  paragraphs: [{ text, bullet: null, spaceBefore: 0, lines: [{ text, dx: 0, baseline: size, width: 0 }] }], usedHeight: size * 1.3,
+});
+const sheetScene = (id, title, background, elements) => ({ id, index: 0, title, notes: '', background, elements: [tag(title, 24, 10, 14, layout.contrastRatio(background, '#FFFFFF') > 3 ? '#FFFFFF' : '#111111'), ...elements] });
+{
+  const base = themeFor('product');
+  const dir = join(out, 'showcase-product');
+  mkdirSync(dir, { recursive: true });
+  const scenes = [];
+  const runsDeck = { title: 'Effects', slides: [
+    { id: 'effects-cover', layout: 'title', eyebrow: 'Typography effects', title: [{ text: 'Every ' }, { text: 'emphasis', emphasis: 'highlight' }, { text: ' on a ' }, { text: 'field', emphasis: 'outline' }], sources: [{ documentId: 'd', title: 'D' }] },
+    { id: 'effects-body', layout: 'bullets', eyebrow: 'Typography effects', title: [{ text: 'Runs that ' }, { text: 'stand out', emphasis: 'gradient' }], bullets: [
+      [{ text: 'A ' }, { text: 'highlight', emphasis: 'highlight' }, { text: ' band, an ' }, { text: 'accent', emphasis: 'accent' }, { text: ' colour and a ' }, { text: 'bold', emphasis: 'bold' }, { text: ' word.' }],
+      [{ text: 'An ' }, { text: 'underline', emphasis: 'underline' }, { text: ' and a ' }, { text: 'gradient run', emphasis: 'gradient' }, { text: ' in body text.' }],
+    ], decoration: { graphic: 'growth' }, sources: [{ documentId: 'd', title: 'D' }] },
+    { id: 'effects-photo', layout: 'image-full', eyebrow: 'Shadowed words', title: 'Text over a photograph', image: { alt: 'A placeholder photograph' }, bullets: ['A soft shadow lifts the words where the scrim thins.'], sources: [{ documentId: 'd', title: 'D' }] },
+  ] };
+  const rc = validateDeckSpec(runsDeck);
+  if (!rc.ok) { console.error(rc.errors); process.exit(2); }
+  for (const style of ['bold', 'playful', 'corporate']) {
+    const d = layout.layoutDeck(rc.spec, layout.styledTheme(base, style), metrics);
+    d.scenes.slice(0, 3).forEach((sc) => scenes.push([`effects-${style}-${sc.id}`, sc]));
+  }
+  const names = layout.ICON_NAMES;
+  for (let page = 0; page * 74 < names.length; page += 1) {
+    const els = [];
+    names.slice(page * 74, page * 74 + 74).forEach((n, i) => {
+      const x = 24 + (i % 12) * 77; const y = 40 + Math.floor(i / 12) * 70;
+      els.push(layout.iconElement(n, x + 24, y, 28, base.colors.accent), tag(n, x, y + 34, 8, base.colors.text));
+    });
+    scenes.push([`icons-${page + 1}`, sheetScene(`icons-${page + 1}`, `Icons ${page + 1} of 2 (Lucide 0.460.0, ISC)`, base.colors.background, els)]);
+  }
+  for (const [key, bg] of [['light', base.colors.background], ['on-accent', base.colors.accent]]) {
+    const els = [];
+    layout.GRAPHIC_NAMES.forEach((n, i) => {
+      const x = 24 + (i % 8) * 116; const y = 40 + Math.floor(i / 8) * 102;
+      els.push(...layout.graphicElements(n, { x: x + 8, y, w: 96, h: 76 }, base.colors, { on: bg }), tag(n, x + 8, y + 80, 9, layout.contrastRatio(bg, '#FFFFFF') > 3 ? '#FFFFFF' : base.colors.text));
+    });
+    scenes.push([`graphics-${key}`, sheetScene(`graphics-${key}`, `Graphics (${key})`, bg, els)]);
+  }
+  scenes.forEach(([name, sc], i) => writeFileSync(join(dir, `${String(i + 1).padStart(2, '0')}-${name}.png`), paintPng(sc, { fonts: files, width: 960 })));
+  console.log(`showcase-product: ${scenes.length} scenes`);
+}
+
 writeFileSync(join(out, 'audit.json'), JSON.stringify(report, null, 2));
 process.exit(failures ? 1 : 0);
