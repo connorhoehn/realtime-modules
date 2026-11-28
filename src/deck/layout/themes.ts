@@ -9,6 +9,7 @@
 import type { DeckTheme } from '../DeckSpec';
 import { ACCENT_HEIGHT_IN } from '../theme';
 import type { FontPair } from './scene';
+import type { DeckGraphicName } from './graphics';
 
 /** The bundled pairs. Each office family has an open family with identical advance widths. */
 export const FONT_PAIRS = {
@@ -26,8 +27,40 @@ export type DeckFontWeight = 'regular' | 'bold';
  * face, split panels, outlined cards with a top rule. `minimal`: white space,
  * hairlines and large type, colour only as an accent.
  */
-export type DeckStyle = 'bold' | 'editorial' | 'minimal';
-export const DECK_STYLES: readonly DeckStyle[] = ['bold', 'editorial', 'minimal'];
+export type DeckStyle = 'bold' | 'editorial' | 'minimal' | 'playful' | 'corporate';
+export const DECK_STYLES: readonly DeckStyle[] = ['bold', 'editorial', 'minimal', 'playful', 'corporate'];
+
+/** The three compositions the layouts know; every style composes as one of them. */
+export type DeckComposition = 'bold' | 'editorial' | 'minimal';
+
+/** A decoration a style puts on its slides by default. */
+export type DeckMotifDecoration = { graphic: DeckGraphicName; placement: 'corner' | 'background' | 'title' } | 'none';
+
+/**
+ * What a style bundles: the composition, the type pairing and weights, the
+ * effects (corner radius, gradients), the graphics motif and how strongly the
+ * accent washes card fills.
+ */
+export interface DeckStylePreset {
+  label: string;
+  composition: DeckComposition;
+  /** The body pair; absent keeps the theme's. */
+  font?: FontPair;
+  /** The headline pair; absent sets headlines in the body pair. */
+  headingFont?: FontPair;
+  cornerRadius: (theme: DeckThemeSpec) => number;
+  titleWeight: DeckFontWeight;
+  displayWeight: DeckFontWeight;
+  numberWeight: DeckFontWeight;
+  /** Covers and accent cards in a two-stop gradient (else flat accent). */
+  gradients: boolean;
+  /** Soft rings on the accent field of covers and dividers. */
+  fieldOrnaments: boolean;
+  /** How far card fills move from the accent toward the background (0 to 1; higher is paler). */
+  tint: number;
+  /** Default decorations: covers (title, section, closing) and content slides. */
+  motif: { cover: DeckMotifDecoration; content: DeckMotifDecoration };
+}
 export type DeckLogoPlacement = 'top-left' | 'top-right' | 'footer-left' | 'footer-right';
 
 export interface DeckThemeColors {
@@ -116,25 +149,59 @@ function structuredCloneType(t: DeckThemeSpec['typeScale']): DeckThemeSpec['type
  * `editorial` sets headlines in the Georgia/Gelasio pair, so the fonts handed to
  * layout and the painters must include Gelasio (`loadBundledFonts` does).
  */
+export const DECK_STYLE_PRESETS: Readonly<Record<DeckStyle, DeckStylePreset>> = {
+  bold: {
+    label: 'Bold', composition: 'bold', cornerRadius: (t) => t.cornerRadius || 10,
+    titleWeight: 'bold', displayWeight: 'bold', numberWeight: 'bold', gradients: true, fieldOrnaments: true, tint: 0.9,
+    motif: { cover: 'none', content: { graphic: 'blob', placement: 'corner' } },
+  },
+  editorial: {
+    label: 'Editorial', composition: 'editorial', headingFont: FONT_PAIRS.georgia, cornerRadius: (t) => Math.min(t.cornerRadius, 2),
+    titleWeight: 'regular', displayWeight: 'regular', numberWeight: 'regular', gradients: false, fieldOrnaments: false, tint: 0.9,
+    motif: { cover: { graphic: 'corner-bracket', placement: 'corner' }, content: 'none' },
+  },
+  minimal: {
+    label: 'Minimal', composition: 'minimal', cornerRadius: () => 0,
+    titleWeight: 'regular', displayWeight: 'bold', numberWeight: 'bold', gradients: false, fieldOrnaments: false, tint: 0.92,
+    motif: { cover: 'none', content: 'none' },
+  },
+  playful: {
+    label: 'Playful', composition: 'bold', font: FONT_PAIRS.calibri, cornerRadius: () => 20,
+    titleWeight: 'bold', displayWeight: 'bold', numberWeight: 'bold', gradients: true, fieldOrnaments: false, tint: 0.84,
+    motif: { cover: { graphic: 'confetti', placement: 'corner' }, content: { graphic: 'blob-pair', placement: 'corner' } },
+  },
+  corporate: {
+    label: 'Corporate', composition: 'bold', font: FONT_PAIRS.arial, cornerRadius: () => 2,
+    titleWeight: 'bold', displayWeight: 'bold', numberWeight: 'bold', gradients: false, fieldOrnaments: false, tint: 0.94,
+    motif: { cover: { graphic: 'diagonals', placement: 'background' }, content: { graphic: 'corner-arcs', placement: 'corner' } },
+  },
+};
+
+/** The composition a theme's style lays out as. */
+export function styleComposition(style: DeckStyle | undefined): DeckComposition {
+  return DECK_STYLE_PRESETS[style ?? 'bold'].composition;
+}
+
+/**
+ * The same theme composed in another style: the colours, logo and footer stay;
+ * the style's preset sets the type pairing, the weights, the corner radius,
+ * and (through the layouts) the effects and the graphics motif. `editorial`
+ * sets headlines in the Georgia/Gelasio pair and `corporate` in Arial/Liberation
+ * Sans, so the fonts handed to layout and the painters must include them
+ * (`loadBundledFonts` does).
+ */
 export function styledTheme(theme: DeckThemeSpec, style: DeckStyle): DeckThemeSpec {
+  const p = DECK_STYLE_PRESETS[style];
   const out = structuredClone(theme);
   out.style = style;
   out.id = theme.id.endsWith(`-${style}`) ? theme.id : `${theme.id}-${style}`.slice(0, 64);
-  if (style === 'editorial') {
-    out.headingFont = { ...FONT_PAIRS.georgia };
-    out.cornerRadius = Math.min(theme.cornerRadius, 2);
-    out.typeScale.display = { ...out.typeScale.display, weight: 'regular' };
-    out.typeScale.title = { ...out.typeScale.title, weight: 'regular' };
-    out.typeScale.number = { ...(out.typeScale.number ?? DEFAULT_NUMBER_STYLE), weight: 'regular' };
-  } else if (style === 'minimal') {
-    delete out.headingFont;
-    out.cornerRadius = 0;
-    out.typeScale.title = { ...out.typeScale.title, weight: 'regular' };
-    out.typeScale.display = { ...out.typeScale.display, weight: 'bold' };
-  } else {
-    delete out.headingFont;
-    out.cornerRadius = theme.cornerRadius || 10;
-  }
+  if (p.font) out.font = { ...p.font };
+  if (p.headingFont) out.headingFont = { ...p.headingFont };
+  else delete out.headingFont;
+  out.cornerRadius = p.cornerRadius(theme);
+  out.typeScale.display = { ...out.typeScale.display, weight: p.displayWeight };
+  out.typeScale.title = { ...out.typeScale.title, weight: p.titleWeight };
+  out.typeScale.number = { ...(out.typeScale.number ?? DEFAULT_NUMBER_STYLE), weight: p.numberWeight };
   return out;
 }
 

@@ -116,7 +116,8 @@ function element(e: SceneElement | DrawnElement, doc: Doc): string {
     case 'path': {
       const fill = e.fill ? `fill="${attr(e.fill)}"` : 'fill="none"';
       const stroke = e.stroke ? ` stroke="${attr(e.stroke.color)}" stroke-width="${n(e.stroke.width)}" stroke-linecap="round" stroke-linejoin="round"` : '';
-      return `<path d="${pathData(e.commands)}" ${fill}${stroke}/>`;
+      const op = e.opacity !== undefined && e.opacity < 1 ? ` opacity="${n(e.opacity)}"` : '';
+      return `<path d="${pathData(e.commands)}" ${fill}${stroke}${op}/>`;
     }
     case 'polyline':
       return `<polyline points="${e.points.map(([x, y]) => `${n(x)},${n(y)}`).join(' ')}" fill="none" stroke="${attr(e.color)}" stroke-width="${n(e.width)}" stroke-linejoin="round" stroke-linecap="round"/>`;

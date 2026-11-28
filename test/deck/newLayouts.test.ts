@@ -125,6 +125,8 @@ describe('layout of the new layouts', () => {
     for (const s of scenes) {
       const bleed = fullBleed.has(layoutsDeck.slides.find((x) => x.id === s.id)?.layout ?? '');
       for (const e of s.elements) {
+        // Decorations from the graphics library sit behind the content and may bleed off the edge.
+        if (e.kind === 'path' && e.graphic) continue;
         // The colour fields' decorative discs run off the edge on purpose; the painters clip to the stage.
         if (!(bleed && e.kind === 'ellipse')) expect({ slide: s.id, kind: e.kind, inStage: inside(frameOf(e), STAGE) }).toEqual({ slide: s.id, kind: e.kind, inStage: true });
         if (e.kind === 'text') expect({ slide: s.id, role: e.role, fits: textFits(e) }).toEqual({ slide: s.id, role: e.role, fits: true });

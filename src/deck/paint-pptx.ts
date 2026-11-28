@@ -166,6 +166,7 @@ function addPath(slide: Slide, e: PathElement): void {
   const X = (v: number): number => inch(v - e.x);
   const Y = (v: number): number => inch(v - e.y);
   type Point = { x: number; y: number; moveTo?: boolean } | { x: number; y: number; curve: { type: 'cubic'; x1: number; y1: number; x2: number; y2: number } } | { close: true };
+  const t = e.opacity !== undefined && e.opacity < 1 ? Math.round((1 - e.opacity) * 100) : 0;
   const points: Point[] = e.commands.map((c): Point => {
     switch (c.op) {
       case 'M': return { x: X(c.x), y: Y(c.y), moveTo: true };
@@ -176,9 +177,9 @@ function addPath(slide: Slide, e: PathElement): void {
   });
   slide.addShape('custGeom' as never, {
     x: inch(e.x), y: inch(e.y), w: inch(w), h: inch(h), points,
-    objectName: e.icon ? `Icon ${e.icon}` : 'Shape',
-    fill: e.fill ? { color: bare(e.fill) } : { type: 'none' },
-    line: e.stroke ? { color: bare(e.stroke.color), width: e.stroke.width } : { type: 'none' },
+    objectName: e.icon ? `Icon ${e.icon}` : e.graphic ? `Graphic ${e.graphic}` : 'Shape',
+    fill: e.fill ? { color: bare(e.fill), ...(t ? { transparency: t } : {}) } : { type: 'none' },
+    line: e.stroke ? { color: bare(e.stroke.color), width: e.stroke.width, ...(t ? { transparency: t } : {}) } : { type: 'none' },
   } as never);
 }
 

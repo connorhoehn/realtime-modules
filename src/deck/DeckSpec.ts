@@ -17,6 +17,7 @@
 
 import { ICON_NAMES } from './layout/icon-data';
 import { isIconName } from './layout/icons';
+import { GRAPHIC_NAMES, isGraphicName, type DeckGraphicName } from './layout/graphics';
 
 export type DeckTheme = 'product' | 'engineering' | 'plain';
 
@@ -189,6 +190,17 @@ export function textRuns(t: DeckText | undefined): DeckRun[] | undefined {
   return Array.isArray(t) ? t : undefined;
 }
 
+/** Where a decoration sits: bleeding off the top-right corner, behind the whole slide, or beside the title when the title leaves room. */
+export type DeckDecorationPlacement = 'corner' | 'background' | 'title';
+export const DECK_DECORATION_PLACEMENTS: readonly DeckDecorationPlacement[] = ['corner', 'background', 'title'];
+
+/** A graphic from the graphics library (`GRAPHICS_CATALOGUE`) placed on a slide. */
+export interface DeckDecoration {
+  graphic: DeckGraphicName;
+  /** Default: `background` for patterns and waves, `title` for illustrations, badges, dividers and arrows, else `corner`. */
+  placement?: DeckDecorationPlacement;
+}
+
 export interface DeckSlide {
   id: string;
   layout: SlideLayout;
@@ -210,6 +222,8 @@ export interface DeckSlide {
   matrix?: DeckMatrix;
   people?: DeckPerson[];
   funnel?: DeckFunnelStage[];
+  /** A graphic on the slide; absent takes the style's motif, `'none'` draws none. */
+  decoration?: DeckDecoration | 'none';
   notes?: string;
   sources: DeckSource[];
 }
@@ -304,7 +318,7 @@ const LAYOUTS: ReadonlySet<string> = new Set([
 const SPEC_KEYS: ReadonlySet<string> = new Set(['title', 'subtitle', 'theme', 'slides']);
 const SLIDE_KEYS: ReadonlySet<string> = new Set([
   'id', 'layout', 'title', 'eyebrow', 'bullets', 'columns', 'chart', 'quote', 'image',
-  'figures', 'table', 'comparison', 'timeline', 'agenda', 'closing', 'items', 'matrix', 'people', 'funnel', 'notes', 'sources',
+  'figures', 'table', 'comparison', 'timeline', 'agenda', 'closing', 'items', 'matrix', 'people', 'funnel', 'decoration', 'notes', 'sources',
 ]);
 const THEME_REF_KEYS: ReadonlySet<string> = new Set(['ref']);
 const SOURCE_KEYS: ReadonlySet<string> = new Set(['documentId', 'anchor', 'title']);
@@ -503,6 +517,7 @@ function validateSlide(raw: unknown, index: number, seenIds: Set<string>, errors
   if (layout === 'chart' && chart && chart.kind === 'pie' && chart.labels.length > MAX_PIE_SLICES) errors.push(`${at}.chart.labels: a pie takes at most ${MAX_PIE_SLICES} slices`);
 
   const sources = validateSources(raw.sources, at, errors);
+  const decoration = raw.decoration === undefined ? undefined : validateDecoration(raw.decoration, `${at}.decoration`, errors);
 
   if (!id || !title || !LAYOUTS.has(layout)) return null;
   return {
@@ -525,9 +540,23 @@ function validateSlide(raw: unknown, index: number, seenIds: Set<string>, errors
     ...(matrix ? { matrix } : {}),
     ...(people ? { people } : {}),
     ...(funnel ? { funnel } : {}),
+    ...(decoration ? { decoration } : {}),
     ...(notes ? { notes } : {}),
     sources,
   };
+}
+
+const DECORATION_KEYS: ReadonlySet<string> = new Set(['graphic', 'placement']);
+
+function validateDecoration(raw: unknown, at: string, errors: string[]): DeckDecoration | 'none' | undefined {
+  if (raw === 'none') return 'none';
+  if (!isObject(raw)) { errors.push(`${at}: expected 'none' or { graphic, placement? }`); return undefined; }
+  for (const key of unknownKeys(raw, DECORATION_KEYS)) errors.push(`${at}: unknown field '${key}'`);
+  if (!isGraphicName(raw.graphic)) { errors.push(`${at}.graphic: unknown graphic '${String(raw.graphic)}'; use one of ${GRAPHIC_NAMES.join(', ')}`); return undefined; }
+  if (raw.placement !== undefined && !(DECK_DECORATION_PLACEMENTS as readonly unknown[]).includes(raw.placement)) {
+    errors.push(`${at}.placement: must be one of ${DECK_DECORATION_PLACEMENTS.join(', ')}`); return undefined;
+  }
+  return { graphic: raw.graphic, ...(raw.placement ? { placement: raw.placement as DeckDecorationPlacement } : {}) };
 }
 
 const RUN_KEYS: ReadonlySet<string> = new Set(['text', 'emphasis']);

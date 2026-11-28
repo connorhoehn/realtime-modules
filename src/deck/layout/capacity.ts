@@ -13,7 +13,7 @@ import { Measurer, type FontMetrics } from './metrics';
 import { RICH_LAYOUT_GEOMETRY as RG, fieldTextFrame, richBodyFrame } from './rich';
 import { RULES } from './rules';
 import { STAGE_WIDTH } from './scene';
-import { DEFAULT_GRID, type DeckThemeSpec } from './themes';
+import { DEFAULT_GRID, styleComposition, type DeckThemeSpec } from './themes';
 
 /** Ordinary English prose; its mean advance width per character stands in for "a character". */
 export const CAPACITY_SAMPLE = 'The review found that onboarding time for new teams fell after the platform consolidated its build pipelines, while incident volume stayed flat.';
@@ -48,7 +48,7 @@ export function slideCapacity(layout: SlideLayout, theme: DeckThemeSpec, fonts: 
   const m = new Measurer(fonts);
   const family = theme.font.embedded;
   const ts = theme.typeScale;
-  const style = theme.style ?? 'bold';
+  const style = styleComposition(theme.style);
   const gutter = theme.grid?.gutter ?? DEFAULT_GRID.gutter;
   const margin = theme.grid?.margin ?? DEFAULT_GRID.margin;
   const minimal = style === 'minimal';

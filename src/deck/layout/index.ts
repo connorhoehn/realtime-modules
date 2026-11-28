@@ -8,7 +8,7 @@ export {
   relativeLuminance, contrastRatio, requiredContrast, CONTRAST_PAIRS, HEX_COLOR,
   validateDeckTheme, assertDeckTheme, THEME_ID_PATTERN, MIN_SERIES_COLORS, MAX_SERIES_COLORS, TYPE_SIZE_BOUNDS,
   MAX_RULE_WEIGHT, MAX_CORNER_RADIUS, deckThemeFromTokens, adjustForContrast, normalizeHex, CONTRAST_STEP,
-  styledTheme, DECK_STYLES, DEFAULT_GRID, DEFAULT_NUMBER_STYLE, NUMBER_SIZE_BOUNDS, GRID_BOUNDS, type DeckStyle,
+  styledTheme, DECK_STYLES, DECK_STYLE_PRESETS, styleComposition, type DeckStylePreset, type DeckComposition, type DeckMotifDecoration, DEFAULT_GRID, DEFAULT_NUMBER_STYLE, NUMBER_SIZE_BOUNDS, GRID_BOUNDS, type DeckStyle,
   type DeckTokenInput, type DeckBrand, type DeckThemeFromTokens,
   type DeckThemeSpec, type DeckThemeColors, type DeckTypeRole, type DeckTypeStyle, type DeckFontWeight, type DeckLogoPlacement,
 } from './themes';
@@ -20,4 +20,8 @@ export type { LayoutOptions } from './layouts';
 export { parsePath, transformPath, pathData, type PathCommand } from './path';
 export { ICON_NAMES, ICON_PATHS, ICON_CATALOGUE, ICON_CATEGORIES, type DeckIconName, type DeckIconCategory } from './icon-data';
 export { iconElement, isIconName } from './icons';
+export {
+  GRAPHICS, GRAPHIC_NAMES, GRAPHIC_CATEGORIES, GRAPHICS_CATALOGUE, isGraphicName, graphicElements, graphicTones, decorationOf, placeDecoration, defaultPlacement,
+  type DeckGraphicName, type DeckGraphicCategory, type GraphicTone, type GraphicOptions, type DecorationPlacement,
+} from './graphics';
 export { RICH_LAYOUT_GEOMETRY, richBodyFrame, richTitleZone, fieldTextFrame } from './rich';

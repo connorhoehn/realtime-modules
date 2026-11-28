@@ -125,9 +125,9 @@ export function parsePath(d: string): PathCommand[] {
 }
 
 /** Commands scaled by `s` and moved by (`dx`, `dy`), rounded to 0.001 pt. */
-export function transformPath(cmds: readonly PathCommand[], s: number, dx: number, dy: number): PathCommand[] {
+export function transformPath(cmds: readonly PathCommand[], s: number, dx: number, dy: number, sy: number = s): PathCommand[] {
   const X = (v: number): number => r3(dx + v * s);
-  const Y = (v: number): number => r3(dy + v * s);
+  const Y = (v: number): number => r3(dy + v * sy);
   return cmds.map((c) => {
     switch (c.op) {
       case 'Z': return c;

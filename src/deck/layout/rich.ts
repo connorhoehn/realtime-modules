@@ -18,7 +18,7 @@ import type { PathCommand } from './path';
 import type { EllipseElement, FontPair, FontStyle, Frame, PathElement, RectElement, SceneElement, TableCell, TextElement } from './scene';
 import { STAGE_HEIGHT, STAGE_WIDTH } from './scene';
 import { GEOMETRY, RULES, mixHex } from './rules';
-import { DEFAULT_GRID, DEFAULT_NUMBER_STYLE, contrastRatio, titleSteps, type DeckStyle, type DeckThemeColors, type DeckThemeSpec } from './themes';
+import { DECK_STYLE_PRESETS, DEFAULT_GRID, DEFAULT_NUMBER_STYLE, contrastRatio, styleComposition, titleSteps, type DeckComposition, type DeckStyle, type DeckStylePreset, type DeckThemeColors, type DeckThemeSpec } from './themes';
 import { EPSILON, fitTitle, normalizeText, r2, reportOverflow, setText } from './text';
 import type { LayoutContext, LayoutFn, SourcesSlide } from './layouts';
 
@@ -43,7 +43,10 @@ const RG = RICH_LAYOUT_GEOMETRY;
 // ---------------------------------------------------------------------------
 
 export interface Look {
-  style: DeckStyle;
+  /** The composition the layouts switch on. */
+  style: DeckComposition;
+  /** The style as chosen (playful and corporate compose as bold). */
+  preset: DeckStylePreset;
   margin: number;
   gutter: number;
   radius: number;
@@ -62,14 +65,15 @@ export function lookOf(ctx: LayoutContext): Look {
   const c = t.colors;
   const dark = contrastRatio(c.background, '#000000') < contrastRatio(c.background, '#FFFFFF');
   return {
-    style: t.style ?? 'bold',
+    style: styleComposition(t.style),
+    preset: DECK_STYLE_PRESETS[t.style ?? 'bold'],
     margin: t.grid?.margin ?? DEFAULT_GRID.margin,
     gutter: t.grid?.gutter ?? DEFAULT_GRID.gutter,
     radius: t.cornerRadius,
     font: t.font,
     head: t.headingFont ?? t.font,
     c,
-    tint: mixHex(c.accent, c.background, dark ? 0.82 : 0.9),
+    tint: mixHex(c.accent, c.background, dark ? DECK_STYLE_PRESETS[t.style ?? 'bold'].tint - 0.08 : DECK_STYLE_PRESETS[t.style ?? 'bold'].tint),
     // The far end moves away from the ink, so the ink holds its contrast across the whole gradient.
     deep: mixHex(c.accent, contrastRatio(c.accentInk, '#FFFFFF') > contrastRatio(c.accentInk, '#000000') ? '#FFFFFF' : '#000000', 0.32),
     dark,
@@ -99,7 +103,8 @@ export function richBodyFrame(theme: DeckThemeSpec): Frame {
 }
 
 /** Where the words go on a colour-field slide (cover, divider, closing) in each style. */
-export function fieldTextFrame(style: DeckStyle, margin: number): Frame {
+export function fieldTextFrame(styleIn: DeckStyle, margin: number): Frame {
+  const style = styleComposition(styleIn);
   const W = STAGE_WIDTH;
   const h = STAGE_HEIGHT - 96 - 70;
   if (style === 'bold') return { x: margin, y: 96, w: W * 0.66 - margin, h };
@@ -251,7 +256,7 @@ export function card(ctx: LayoutContext, f: Frame, emphasis = false): { elements
   const radius = L.radius > 0 ? { radius: L.radius } : {};
   if (emphasis) {
     // Text is inked against the accent end, the gradient's lowest-contrast stop.
-    return { elements: [rect(f, L.c.accent, { ...radius, ...(L.style === 'bold' ? { gradient: { to: L.deep, angle: 45 as const } } : {}) })], fill: L.c.accent };
+    return { elements: [rect(f, L.c.accent, { ...radius, ...(L.preset.gradients ? { gradient: { to: L.deep, angle: 45 as const } } : {}) })], fill: L.c.accent };
   }
   switch (L.style) {
     case 'bold': return { elements: [rect(f, L.tint, radius)], fill: L.tint };
@@ -369,9 +374,8 @@ function field(ctx: LayoutContext, kind: 'cover' | 'divider' | 'closing' | 'quot
     ctx.footerColor = inkOn(mid, [mixHex(L.c.accentInk, mid, 0.15), L.c.accentInk]);
     const ink = L.c.accentInk;
     const els: SceneElement[] = [
-      rect({ x: 0, y: 0, w: W, h: H }, L.c.accent, { gradient: { to: L.deep, angle: 45 } }),
-      ellipse(W - 80, 90, 260, ink, null, 0.07),
-      ellipse(W - 10, H - 30, 170, ink, null, 0.06),
+      rect({ x: 0, y: 0, w: W, h: H }, L.c.accent, L.preset.gradients ? { gradient: { to: L.deep, angle: 45 } } : {}),
+      ...(L.preset.fieldOrnaments ? [ellipse(W - 80, 90, 260, ink, null, 0.07), ellipse(W - 10, H - 30, 170, ink, null, 0.06)] : []),
     ];
     if (kind === 'divider') els.push(rect({ x: M, y: 170, w: 72, h: 6 }, ink, { radius: 3 }));
     return { elements: els, on: mid, text: fieldTextFrame('bold', M) };

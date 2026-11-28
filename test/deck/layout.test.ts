@@ -87,6 +87,8 @@ describe('layoutDeck', () => {
     for (const s of scenes) {
       for (const e of s.elements) {
         kinds.add(e.kind);
+        // Decorations from the graphics library sit behind the content and may bleed off the edge.
+        if (e.kind === 'path' && e.graphic) continue;
         // The colour fields' decorative discs run off the edge on purpose; the painters clip to the stage.
         if (!(fields.has(s.id) && e.kind === 'ellipse')) expect({ slide: s.id, kind: e.kind, inStage: inside(frameOf(e), STAGE) }).toEqual({ slide: s.id, kind: e.kind, inStage: true });
         if (e.kind === 'text') {

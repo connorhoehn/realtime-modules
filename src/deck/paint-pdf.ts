@@ -56,6 +56,7 @@ interface PdfDoc {
   bezierCurveTo(x1: number, y1: number, x2: number, y2: number, x: number, y: number): PdfDoc;
   ellipse(x: number, y: number, rx: number, ry: number): PdfDoc;
   fillOpacity(o: number): PdfDoc;
+  opacity(o: number): PdfDoc;
   linearGradient(x1: number, y1: number, x2: number, y2: number): { stop(offset: number, color: string): unknown };
   save(): PdfDoc;
   restore(): PdfDoc;
@@ -179,10 +180,18 @@ function draw(doc: PdfDoc, e: SceneElement | DrawnElement, images?: DeckImageSet
       if (e.stroke) shape().lineWidth(e.stroke.width).stroke(e.stroke.color);
       return;
     }
-    case 'path':
-      if (e.fill) tracePath(doc, e.commands).fill(e.fill);
-      if (e.stroke) tracePath(doc, e.commands).lineWidth(e.stroke.width).lineJoin('round').lineCap('round').stroke(e.stroke.color);
+    case 'path': {
+      const paint = (): void => {
+        if (e.fill) tracePath(doc, e.commands).fill(e.fill);
+        if (e.stroke) tracePath(doc, e.commands).lineWidth(e.stroke.width).lineJoin('round').lineCap('round').stroke(e.stroke.color);
+      };
+      if (e.opacity === undefined || e.opacity >= 1) { paint(); return; }
+      doc.save();
+      doc.opacity(e.opacity);
+      paint();
+      doc.restore();
       return;
+    }
     case 'polyline': {
       const [first, ...rest] = e.points;
       if (!first) return;

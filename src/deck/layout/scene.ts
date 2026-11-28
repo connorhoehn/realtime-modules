@@ -169,6 +169,10 @@ export interface PathElement extends Frame {
   stroke: { color: string; width: number } | null;
   /** The icon name when the path is a glyph from the bundled icon set. */
   icon?: string;
+  /** The graphic name when the path is part of a graphic from the graphics library. */
+  graphic?: string;
+  /** Opacity of fill and stroke, 0 to 1 (absent = opaque). */
+  opacity?: number;
 }
 
 export interface LineElement {
