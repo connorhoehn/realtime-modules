@@ -7,7 +7,9 @@
 // deck never carries colours itself: it names a built-in theme or a theme id
 // (`{ ref }`) its host resolves to a `DeckThemeSpec` and hands to `layoutDeck`.
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.CONTRAST_STEP = exports.MAX_CORNER_RADIUS = exports.MAX_RULE_WEIGHT = exports.TYPE_SIZE_BOUNDS = exports.MAX_SERIES_COLORS = exports.MIN_SERIES_COLORS = exports.THEME_ID_PATTERN = exports.CONTRAST_PAIRS = exports.HEX_COLOR = exports.BUILTIN_THEMES = exports.PLAIN_THEME = exports.ENGINEERING_THEME = exports.PRODUCT_THEME = exports.FONT_PAIRS = void 0;
+exports.CONTRAST_STEP = exports.MAX_CORNER_RADIUS = exports.MAX_RULE_WEIGHT = exports.GRID_BOUNDS = exports.NUMBER_SIZE_BOUNDS = exports.TYPE_SIZE_BOUNDS = exports.MAX_SERIES_COLORS = exports.MIN_SERIES_COLORS = exports.THEME_ID_PATTERN = exports.CONTRAST_PAIRS = exports.HEX_COLOR = exports.BUILTIN_THEMES = exports.PLAIN_THEME = exports.ENGINEERING_THEME = exports.PRODUCT_THEME = exports.DECK_STYLE_PRESETS = exports.DEFAULT_NUMBER_STYLE = exports.DEFAULT_GRID = exports.DECK_STYLES = exports.FONT_PAIRS = void 0;
+exports.styleComposition = styleComposition;
+exports.styledTheme = styledTheme;
 exports.builtinTheme = builtinTheme;
 exports.titleSteps = titleSteps;
 exports.relativeLuminance = relativeLuminance;
@@ -23,36 +25,106 @@ const theme_1 = require("../theme");
 exports.FONT_PAIRS = {
     calibri: { office: 'Calibri', embedded: 'Carlito' },
     arial: { office: 'Arial', embedded: 'Liberation Sans' },
+    /** A serif for headlines: PowerPoint names Georgia; Gelasio has its advance widths. */
+    georgia: { office: 'Georgia', embedded: 'Gelasio' },
 };
+exports.DECK_STYLES = ['bold', 'editorial', 'minimal', 'playful', 'corporate'];
 const BUILTIN_TYPE = {
-    display: { size: 40, weight: 'bold' },
-    title: { size: 28, weight: 'bold' },
-    subtitle: { size: 18, weight: 'regular' },
-    body: { size: 18, weight: 'regular' },
-    caption: { size: 16, weight: 'regular' },
+    display: { size: 48, weight: 'bold' },
+    title: { size: 34, weight: 'bold' },
+    subtitle: { size: 20, weight: 'regular' },
+    body: { size: 17, weight: 'regular' },
+    caption: { size: 13, weight: 'regular' },
+    number: { size: 72, weight: 'bold' },
 };
-const builtin = (id, name, colors, font) => ({
-    id, name, colors, typeScale: structuredCloneType(BUILTIN_TYPE), font: { ...font },
-    ruleWeight: Math.round(theme_1.ACCENT_HEIGHT_IN * 72 * 100) / 100, cornerRadius: 0,
+exports.DEFAULT_GRID = { margin: 48, gutter: 24 };
+/** Hero number style when a theme does not set one. */
+exports.DEFAULT_NUMBER_STYLE = { size: 72, weight: 'bold' };
+const builtin = (id, name, colors, font, style) => ({
+    id, name, colors, typeScale: structuredCloneType(BUILTIN_TYPE), font: { ...font }, style,
+    grid: { ...exports.DEFAULT_GRID },
+    ruleWeight: Math.round(theme_1.ACCENT_HEIGHT_IN * 72 * 100) / 100, cornerRadius: 10,
     footer: { deckTitle: true, pageNumbers: true },
 });
 function structuredCloneType(t) {
     return Object.fromEntries(Object.entries(t).map(([k, v]) => [k, { ...v }]));
 }
+/**
+ * The same theme composed in another style: the colours, logo and footer stay;
+ * the style sets the headline face, the corner radius and the title weight.
+ * `editorial` sets headlines in the Georgia/Gelasio pair, so the fonts handed to
+ * layout and the painters must include Gelasio (`loadBundledFonts` does).
+ */
+exports.DECK_STYLE_PRESETS = {
+    bold: {
+        label: 'Bold', composition: 'bold', cornerRadius: (t) => t.cornerRadius || 10,
+        titleWeight: 'bold', displayWeight: 'bold', numberWeight: 'bold', gradients: true, fieldOrnaments: true, tint: 0.9,
+        motif: { cover: 'none', content: { graphic: 'blob', placement: 'corner' } },
+    },
+    editorial: {
+        label: 'Editorial', composition: 'editorial', headingFont: exports.FONT_PAIRS.georgia, cornerRadius: (t) => Math.min(t.cornerRadius, 2),
+        titleWeight: 'regular', displayWeight: 'regular', numberWeight: 'regular', gradients: false, fieldOrnaments: false, tint: 0.9,
+        motif: { cover: { graphic: 'corner-bracket', placement: 'corner' }, content: 'none' },
+    },
+    minimal: {
+        label: 'Minimal', composition: 'minimal', cornerRadius: () => 0,
+        titleWeight: 'regular', displayWeight: 'bold', numberWeight: 'bold', gradients: false, fieldOrnaments: false, tint: 0.92,
+        motif: { cover: 'none', content: 'none' },
+    },
+    playful: {
+        label: 'Playful', composition: 'bold', font: exports.FONT_PAIRS.calibri, cornerRadius: () => 20,
+        titleWeight: 'bold', displayWeight: 'bold', numberWeight: 'bold', gradients: true, fieldOrnaments: false, tint: 0.84,
+        motif: { cover: { graphic: 'confetti', placement: 'corner' }, content: { graphic: 'blob-pair', placement: 'corner' } },
+    },
+    corporate: {
+        label: 'Corporate', composition: 'bold', font: exports.FONT_PAIRS.arial, cornerRadius: () => 2,
+        titleWeight: 'bold', displayWeight: 'bold', numberWeight: 'bold', gradients: false, fieldOrnaments: false, tint: 0.94,
+        motif: { cover: { graphic: 'diagonals', placement: 'background' }, content: { graphic: 'corner-arcs', placement: 'corner' } },
+    },
+};
+/** The composition a theme's style lays out as. */
+function styleComposition(style) {
+    return exports.DECK_STYLE_PRESETS[style ?? 'bold'].composition;
+}
+/**
+ * The same theme composed in another style: the colours, logo and footer stay;
+ * the style's preset sets the type pairing, the weights, the corner radius,
+ * and (through the layouts) the effects and the graphics motif. `editorial`
+ * sets headlines in the Georgia/Gelasio pair and `corporate` in Arial/Liberation
+ * Sans, so the fonts handed to layout and the painters must include them
+ * (`loadBundledFonts` does).
+ */
+function styledTheme(theme, style) {
+    const p = exports.DECK_STYLE_PRESETS[style];
+    const out = structuredClone(theme);
+    out.style = style;
+    out.id = theme.id.endsWith(`-${style}`) ? theme.id : `${theme.id}-${style}`.slice(0, 64);
+    if (p.font)
+        out.font = { ...p.font };
+    if (p.headingFont)
+        out.headingFont = { ...p.headingFont };
+    else
+        delete out.headingFont;
+    out.cornerRadius = p.cornerRadius(theme);
+    out.typeScale.display = { ...out.typeScale.display, weight: p.displayWeight };
+    out.typeScale.title = { ...out.typeScale.title, weight: p.titleWeight };
+    out.typeScale.number = { ...(out.typeScale.number ?? exports.DEFAULT_NUMBER_STYLE), weight: p.numberWeight };
+    return out;
+}
 /** `product`: today's palette; the rule colour is the muted colour at 25% over the background, as before. */
 exports.PRODUCT_THEME = builtin('product', 'Product', {
     background: '#FFFFFF', surface: '#F3F1FF', text: '#15161A', muted: '#6B7280', accent: '#6D4AFF', accentInk: '#FFFFFF',
     rule: '#DADCDF', series: ['#6D4AFF', '#12B5A5', '#F5A524', '#E5484D', '#2F80ED', '#8E8E93'],
-}, exports.FONT_PAIRS.calibri);
+}, exports.FONT_PAIRS.calibri, 'bold');
 /** `engineering`: laid out in the Arial pair until a metric-compatible monospace is bundled. */
 exports.ENGINEERING_THEME = builtin('engineering', 'Engineering', {
     background: '#0F1117', surface: '#1A1F2B', text: '#F2F4F8', muted: '#9AA3B2', accent: '#32D3A6', accentInk: '#0F1117',
     rule: '#32363E', series: ['#32D3A6', '#4C8DFF', '#F5A524', '#E5484D', '#B07CFF', '#9AA3B2'],
-}, exports.FONT_PAIRS.arial);
+}, exports.FONT_PAIRS.arial, 'bold');
 exports.PLAIN_THEME = builtin('plain', 'Plain', {
     background: '#FFFFFF', surface: '#F1F1F1', text: '#111111', muted: '#666666', accent: '#111111', accentInk: '#FFFFFF',
     rule: '#D9D9D9', series: ['#111111', '#666666', '#999999', '#444444', '#BBBBBB', '#2B2B2B'],
-}, exports.FONT_PAIRS.arial);
+}, exports.FONT_PAIRS.arial, 'minimal');
 exports.BUILTIN_THEMES = {
     product: exports.PRODUCT_THEME, engineering: exports.ENGINEERING_THEME, plain: exports.PLAIN_THEME,
 };
@@ -122,9 +194,13 @@ exports.MAX_SERIES_COLORS = 8;
 exports.TYPE_SIZE_BOUNDS = {
     display: [24, 72], title: [18, 48], subtitle: [12, 36], body: [12, 28], caption: [9, 24],
 };
+/** Bounds for the optional hero-number size. */
+exports.NUMBER_SIZE_BOUNDS = [36, 120];
+/** Bounds for the grid margin and gutter, in points. */
+exports.GRID_BOUNDS = { margin: [24, 96], gutter: [8, 48] };
 exports.MAX_RULE_WEIGHT = 12;
 exports.MAX_CORNER_RADIUS = 24;
-const THEME_KEYS = new Set(['id', 'name', 'colors', 'typeScale', 'font', 'logo', 'ruleWeight', 'cornerRadius', 'footer']);
+const THEME_KEYS = new Set(['id', 'name', 'colors', 'typeScale', 'font', 'headingFont', 'style', 'grid', 'logo', 'ruleWeight', 'cornerRadius', 'footer']);
 const COLOR_KEYS = new Set(['background', 'surface', 'text', 'muted', 'accent', 'accentInk', 'rule', 'series']);
 const COLOR_ROLES = ['background', 'surface', 'text', 'muted', 'accent', 'accentInk', 'rule'];
 const TYPE_ROLES = ['display', 'title', 'subtitle', 'body', 'caption'];
@@ -189,8 +265,15 @@ function validateDeckTheme(input) {
     if (!isObject(scale))
         errors.push('theme.typeScale: expected an object');
     else {
-        for (const k of unknownKeys(scale, new Set(TYPE_ROLES)))
+        for (const k of unknownKeys(scale, new Set([...TYPE_ROLES, 'number'])))
             errors.push(`theme.typeScale: unknown field '${k}'`);
+        if (scale.number !== undefined) {
+            const s = scale.number;
+            const [lo, hi] = exports.NUMBER_SIZE_BOUNDS;
+            if (!isObject(s) || !isNum(s.size) || s.size < lo || s.size > hi || (s.weight !== 'regular' && s.weight !== 'bold') || unknownKeys(s, new Set(['size', 'weight'])).length) {
+                errors.push(`theme.typeScale.number: expected { size: ${lo} to ${hi} pt, weight: 'regular' | 'bold' }`);
+            }
+        }
         let sizesOk = true;
         for (const role of TYPE_ROLES) {
             const s = scale[role];
@@ -221,6 +304,28 @@ function validateDeckTheme(input) {
     const pairs = Object.values(exports.FONT_PAIRS);
     if (!isObject(font) || !pairs.some((p) => p.office === font.office && p.embedded === font.embedded) || unknownKeys(font, new Set(['office', 'embedded'])).length) {
         errors.push(`theme.font: must be one of the bundled pairs (${pairs.map((p) => `${p.office}/${p.embedded}`).join(', ')})`);
+    }
+    if (input.headingFont !== undefined) {
+        const hf = input.headingFont;
+        if (!isObject(hf) || !pairs.some((p) => p.office === hf.office && p.embedded === hf.embedded) || unknownKeys(hf, new Set(['office', 'embedded'])).length) {
+            errors.push(`theme.headingFont: must be one of the bundled pairs (${pairs.map((p) => `${p.office}/${p.embedded}`).join(', ')})`);
+        }
+    }
+    if (input.style !== undefined && !exports.DECK_STYLES.includes(input.style))
+        errors.push(`theme.style: must be one of ${exports.DECK_STYLES.join(', ')}`);
+    if (input.grid !== undefined) {
+        const g = input.grid;
+        if (!isObject(g))
+            errors.push('theme.grid: expected { margin, gutter }');
+        else {
+            for (const k of unknownKeys(g, new Set(['margin', 'gutter'])))
+                errors.push(`theme.grid: unknown field '${k}'`);
+            for (const k of ['margin', 'gutter']) {
+                const [lo, hi] = exports.GRID_BOUNDS[k];
+                if (!isNum(g[k]) || g[k] < lo || g[k] > hi)
+                    errors.push(`theme.grid.${k}: must be ${lo} to ${hi} pt`);
+            }
+        }
     }
     if (input.logo !== undefined) {
         const logo = input.logo;
@@ -375,9 +480,9 @@ function deckThemeFromTokens(tokens, brand) {
         name: 'From design tokens',
         colors,
         font: { ...exports.FONT_PAIRS.arial },
-        cornerRadius,
+        cornerRadius: cornerRadius || builtinTheme('product').cornerRadius,
         ...(brand?.logoAssetId ? { logo: { assetId: brand.logoAssetId, placement: 'top-right' } } : {}),
     };
-    return { theme, adjustments };
+    return { theme: brand?.style ? styledTheme(theme, brand.style) : theme, adjustments };
 }
 //# sourceMappingURL=themes.js.map

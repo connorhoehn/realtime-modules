@@ -10,5 +10,12 @@ export declare function niceAxis(values: number[]): {
 };
 export declare function layoutChart(ctx: FitContext, theme: LayoutTheme, data: DeckChart, frame: Frame): ChartElement;
 /** A table whose columns split `frame.w` by `shares`; row heights come from the wrapped cells. */
-export declare function layoutTable(ctx: FitContext, theme: LayoutTheme, rows: TableCell[][], shares: number[], frame: Frame, headerFill: string): TableElement;
+/** Table options: zebra fill for alternate body rows, a heavier rule under the header, and type. */
+export interface TableLook {
+    zebra?: string | null;
+    headerRule?: string | null;
+    fontSize?: number;
+    padding?: number;
+}
+export declare function layoutTable(ctx: FitContext, theme: LayoutTheme, rows: TableCell[][], shares: number[], frame: Frame, headerFill: string, look?: TableLook): TableElement;
 //# sourceMappingURL=chart.d.ts.map

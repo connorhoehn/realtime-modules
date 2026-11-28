@@ -191,7 +191,7 @@ async function renderPptx(spec) {
     pptx.company = 'platform-api';
     defineMaster(pptx, palette);
     const total = spec.slides.length + 1;
-    spec.slides.forEach((slideSpec, index) => {
+    spec.slides.map(DeckSpec_1.plainSlide).forEach((slideSpec, index) => {
         const slide = pptx.addSlide({ masterName: MASTER_NAME });
         addFurniture(slide, palette, {
             ...(slideSpec.eyebrow ? { eyebrow: slideSpec.eyebrow } : {}),

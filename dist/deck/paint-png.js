@@ -33,7 +33,7 @@ function paintPng(scene, options) {
         return options.fonts[family][style];
     });
     const families = [...new Set(faces.map((f) => f.split('|')[0]))];
-    const svg = (0, paint_svg_1.paintSceneSvg)(scene, options.stage ?? { width: scene_1.STAGE_WIDTH, height: scene_1.STAGE_HEIGHT });
+    const svg = (0, paint_svg_1.paintSceneSvg)(scene, options.stage ?? { width: scene_1.STAGE_WIDTH, height: scene_1.STAGE_HEIGHT }, options.images ? { images: options.images } : {});
     const { Resvg } = loadResvg();
     const r = new Resvg(svg, {
         fitTo: { mode: 'width', value: width },

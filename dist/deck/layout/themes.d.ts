@@ -1,5 +1,6 @@
 import type { DeckTheme } from '../DeckSpec';
 import type { FontPair } from './scene';
+import type { DeckGraphicName } from './graphics';
 /** The bundled pairs. Each office family has an open family with identical advance widths. */
 export declare const FONT_PAIRS: {
     readonly calibri: {
@@ -10,9 +11,57 @@ export declare const FONT_PAIRS: {
         readonly office: "Arial";
         readonly embedded: "Liberation Sans";
     };
+    /** A serif for headlines: PowerPoint names Georgia; Gelasio has its advance widths. */
+    readonly georgia: {
+        readonly office: "Georgia";
+        readonly embedded: "Gelasio";
+    };
 };
 export type DeckTypeRole = 'display' | 'title' | 'subtitle' | 'body' | 'caption';
 export type DeckFontWeight = 'regular' | 'bold';
+/**
+ * How a theme composes its slides from the same content. `bold`: colour fields,
+ * gradient covers, filled cards and icon badges. `editorial`: a serif headline
+ * face, split panels, outlined cards with a top rule. `minimal`: white space,
+ * hairlines and large type, colour only as an accent.
+ */
+export type DeckStyle = 'bold' | 'editorial' | 'minimal' | 'playful' | 'corporate';
+export declare const DECK_STYLES: readonly DeckStyle[];
+/** The three compositions the layouts know; every style composes as one of them. */
+export type DeckComposition = 'bold' | 'editorial' | 'minimal';
+/** A decoration a style puts on its slides by default. */
+export type DeckMotifDecoration = {
+    graphic: DeckGraphicName;
+    placement: 'corner' | 'background' | 'title';
+} | 'none';
+/**
+ * What a style bundles: the composition, the type pairing and weights, the
+ * effects (corner radius, gradients), the graphics motif and how strongly the
+ * accent washes card fills.
+ */
+export interface DeckStylePreset {
+    label: string;
+    composition: DeckComposition;
+    /** The body pair; absent keeps the theme's. */
+    font?: FontPair;
+    /** The headline pair; absent sets headlines in the body pair. */
+    headingFont?: FontPair;
+    cornerRadius: (theme: DeckThemeSpec) => number;
+    titleWeight: DeckFontWeight;
+    displayWeight: DeckFontWeight;
+    numberWeight: DeckFontWeight;
+    /** Covers and accent cards in a two-stop gradient (else flat accent). */
+    gradients: boolean;
+    /** Soft rings on the accent field of covers and dividers. */
+    fieldOrnaments: boolean;
+    /** How far card fills move from the accent toward the background (0 to 1; higher is paler). */
+    tint: number;
+    /** Default decorations: covers (title, section, closing) and content slides. */
+    motif: {
+        cover: DeckMotifDecoration;
+        content: DeckMotifDecoration;
+    };
+}
 export type DeckLogoPlacement = 'top-left' | 'top-right' | 'footer-left' | 'footer-right';
 export interface DeckThemeColors {
     /** Slide background. */
@@ -47,9 +96,21 @@ export interface DeckThemeSpec {
      * The type scale. `display` is the cover title's first size and `title` the
      * content title's; the title steps are derived from the two (see `titleSteps`).
      */
-    typeScale: Record<DeckTypeRole, DeckTypeStyle>;
+    typeScale: Record<DeckTypeRole, DeckTypeStyle> & {
+        /** Hero numbers (key figures, big number, KPIs); default 72 pt bold. */
+        number?: DeckTypeStyle;
+    };
     /** One of the pairs in `FONT_PAIRS`. */
     font: FontPair;
+    /** The pair for display and title text (default `font`); one of `FONT_PAIRS`. */
+    headingFont?: FontPair;
+    /** The composition style (default `bold`). */
+    style?: DeckStyle;
+    /** The page grid in points: outer margin and the gutter between columns and cards (default 48 and 24). */
+    grid?: {
+        margin: number;
+        gutter: number;
+    };
     /** A logo by asset id; laid out as an `image` element, no bytes fetched. */
     logo?: {
         assetId: string;
@@ -64,6 +125,30 @@ export interface DeckThemeSpec {
         pageNumbers: boolean;
     };
 }
+export declare const DEFAULT_GRID: {
+    readonly margin: 48;
+    readonly gutter: 24;
+};
+/** Hero number style when a theme does not set one. */
+export declare const DEFAULT_NUMBER_STYLE: DeckTypeStyle;
+/**
+ * The same theme composed in another style: the colours, logo and footer stay;
+ * the style sets the headline face, the corner radius and the title weight.
+ * `editorial` sets headlines in the Georgia/Gelasio pair, so the fonts handed to
+ * layout and the painters must include Gelasio (`loadBundledFonts` does).
+ */
+export declare const DECK_STYLE_PRESETS: Readonly<Record<DeckStyle, DeckStylePreset>>;
+/** The composition a theme's style lays out as. */
+export declare function styleComposition(style: DeckStyle | undefined): DeckComposition;
+/**
+ * The same theme composed in another style: the colours, logo and footer stay;
+ * the style's preset sets the type pairing, the weights, the corner radius,
+ * and (through the layouts) the effects and the graphics motif. `editorial`
+ * sets headlines in the Georgia/Gelasio pair and `corporate` in Arial/Liberation
+ * Sans, so the fonts handed to layout and the painters must include them
+ * (`loadBundledFonts` does).
+ */
+export declare function styledTheme(theme: DeckThemeSpec, style: DeckStyle): DeckThemeSpec;
 /** `product`: today's palette; the rule colour is the muted colour at 25% over the background, as before. */
 export declare const PRODUCT_THEME: DeckThemeSpec;
 /** `engineering`: laid out in the Arial pair until a metric-compatible monospace is bundled. */
@@ -107,6 +192,13 @@ export declare const MIN_SERIES_COLORS = 6;
 export declare const MAX_SERIES_COLORS = 8;
 /** Sane point-size bounds per type role. */
 export declare const TYPE_SIZE_BOUNDS: Readonly<Record<DeckTypeRole, readonly [number, number]>>;
+/** Bounds for the optional hero-number size. */
+export declare const NUMBER_SIZE_BOUNDS: readonly [36, 120];
+/** Bounds for the grid margin and gutter, in points. */
+export declare const GRID_BOUNDS: {
+    readonly margin: readonly [24, 96];
+    readonly gutter: readonly [8, 48];
+};
 export declare const MAX_RULE_WEIGHT = 12;
 export declare const MAX_CORNER_RADIUS = 24;
 /**
@@ -129,6 +221,8 @@ export interface DeckBrand {
     /** Text on the accent; defaults to the tokens' inverse text colour. */
     accentInk?: string;
     logoAssetId?: string;
+    /** The composition style (default `bold`); `editorial` also sets the Georgia/Gelasio headline pair. */
+    style?: DeckStyle;
 }
 export interface DeckThemeFromTokens {
     theme: DeckThemeSpec;

@@ -14,7 +14,8 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.normalizeText = exports.wrapLine = exports.CAPACITY_SAMPLE = exports.slideCapacity = exports.niceAxis = exports.sceneFaces = exports.layoutDeck = exports.CONTRAST_STEP = exports.normalizeHex = exports.adjustForContrast = exports.deckThemeFromTokens = exports.MAX_CORNER_RADIUS = exports.MAX_RULE_WEIGHT = exports.TYPE_SIZE_BOUNDS = exports.MAX_SERIES_COLORS = exports.MIN_SERIES_COLORS = exports.THEME_ID_PATTERN = exports.assertDeckTheme = exports.validateDeckTheme = exports.HEX_COLOR = exports.CONTRAST_PAIRS = exports.requiredContrast = exports.contrastRatio = exports.relativeLuminance = exports.titleSteps = exports.builtinTheme = exports.PLAIN_THEME = exports.ENGINEERING_THEME = exports.PRODUCT_THEME = exports.BUILTIN_THEMES = exports.mixHex = exports.themeSpecOf = exports.layoutThemeOf = exports.layoutTheme = exports.FONT_PAIRS = exports.GEOMETRY = exports.RULES = void 0;
+exports.ICON_PATHS = exports.ICON_NAMES = exports.pathData = exports.transformPath = exports.parsePath = exports.normalizeText = exports.wrapLine = exports.CAPACITY_SAMPLE = exports.slideCapacity = exports.niceAxis = exports.sceneFaces = exports.layoutDeck = exports.GRID_BOUNDS = exports.NUMBER_SIZE_BOUNDS = exports.DEFAULT_NUMBER_STYLE = exports.DEFAULT_GRID = exports.styleComposition = exports.DECK_STYLE_PRESETS = exports.DECK_STYLES = exports.styledTheme = exports.CONTRAST_STEP = exports.normalizeHex = exports.adjustForContrast = exports.deckThemeFromTokens = exports.MAX_CORNER_RADIUS = exports.MAX_RULE_WEIGHT = exports.TYPE_SIZE_BOUNDS = exports.MAX_SERIES_COLORS = exports.MIN_SERIES_COLORS = exports.THEME_ID_PATTERN = exports.assertDeckTheme = exports.validateDeckTheme = exports.HEX_COLOR = exports.CONTRAST_PAIRS = exports.requiredContrast = exports.contrastRatio = exports.relativeLuminance = exports.titleSteps = exports.builtinTheme = exports.PLAIN_THEME = exports.ENGINEERING_THEME = exports.PRODUCT_THEME = exports.BUILTIN_THEMES = exports.mixHex = exports.themeSpecOf = exports.layoutThemeOf = exports.layoutTheme = exports.FONT_PAIRS = exports.GEOMETRY = exports.RULES = void 0;
+exports.fieldTextFrame = exports.richTitleZone = exports.richBodyFrame = exports.RICH_LAYOUT_GEOMETRY = exports.defaultPlacement = exports.placeDecoration = exports.decorationOf = exports.graphicTones = exports.graphicElements = exports.isGraphicName = exports.GRAPHICS_CATALOGUE = exports.GRAPHIC_CATEGORIES = exports.GRAPHIC_NAMES = exports.GRAPHICS = exports.isIconName = exports.iconElement = exports.ICON_CATEGORIES = exports.ICON_CATALOGUE = void 0;
 // `./deck/layout`: the scene model and layoutDeck. Browser-safe: no Node
 // builtins, no font files; metrics come from the caller.
 __exportStar(require("./scene"), exports);
@@ -51,6 +52,14 @@ Object.defineProperty(exports, "deckThemeFromTokens", { enumerable: true, get: f
 Object.defineProperty(exports, "adjustForContrast", { enumerable: true, get: function () { return themes_1.adjustForContrast; } });
 Object.defineProperty(exports, "normalizeHex", { enumerable: true, get: function () { return themes_1.normalizeHex; } });
 Object.defineProperty(exports, "CONTRAST_STEP", { enumerable: true, get: function () { return themes_1.CONTRAST_STEP; } });
+Object.defineProperty(exports, "styledTheme", { enumerable: true, get: function () { return themes_1.styledTheme; } });
+Object.defineProperty(exports, "DECK_STYLES", { enumerable: true, get: function () { return themes_1.DECK_STYLES; } });
+Object.defineProperty(exports, "DECK_STYLE_PRESETS", { enumerable: true, get: function () { return themes_1.DECK_STYLE_PRESETS; } });
+Object.defineProperty(exports, "styleComposition", { enumerable: true, get: function () { return themes_1.styleComposition; } });
+Object.defineProperty(exports, "DEFAULT_GRID", { enumerable: true, get: function () { return themes_1.DEFAULT_GRID; } });
+Object.defineProperty(exports, "DEFAULT_NUMBER_STYLE", { enumerable: true, get: function () { return themes_1.DEFAULT_NUMBER_STYLE; } });
+Object.defineProperty(exports, "NUMBER_SIZE_BOUNDS", { enumerable: true, get: function () { return themes_1.NUMBER_SIZE_BOUNDS; } });
+Object.defineProperty(exports, "GRID_BOUNDS", { enumerable: true, get: function () { return themes_1.GRID_BOUNDS; } });
 var layoutDeck_1 = require("./layoutDeck");
 Object.defineProperty(exports, "layoutDeck", { enumerable: true, get: function () { return layoutDeck_1.layoutDeck; } });
 Object.defineProperty(exports, "sceneFaces", { enumerable: true, get: function () { return layoutDeck_1.sceneFaces; } });
@@ -62,4 +71,32 @@ Object.defineProperty(exports, "CAPACITY_SAMPLE", { enumerable: true, get: funct
 var text_1 = require("./text");
 Object.defineProperty(exports, "wrapLine", { enumerable: true, get: function () { return text_1.wrapLine; } });
 Object.defineProperty(exports, "normalizeText", { enumerable: true, get: function () { return text_1.normalizeText; } });
+var path_1 = require("./path");
+Object.defineProperty(exports, "parsePath", { enumerable: true, get: function () { return path_1.parsePath; } });
+Object.defineProperty(exports, "transformPath", { enumerable: true, get: function () { return path_1.transformPath; } });
+Object.defineProperty(exports, "pathData", { enumerable: true, get: function () { return path_1.pathData; } });
+var icon_data_1 = require("./icon-data");
+Object.defineProperty(exports, "ICON_NAMES", { enumerable: true, get: function () { return icon_data_1.ICON_NAMES; } });
+Object.defineProperty(exports, "ICON_PATHS", { enumerable: true, get: function () { return icon_data_1.ICON_PATHS; } });
+Object.defineProperty(exports, "ICON_CATALOGUE", { enumerable: true, get: function () { return icon_data_1.ICON_CATALOGUE; } });
+Object.defineProperty(exports, "ICON_CATEGORIES", { enumerable: true, get: function () { return icon_data_1.ICON_CATEGORIES; } });
+var icons_1 = require("./icons");
+Object.defineProperty(exports, "iconElement", { enumerable: true, get: function () { return icons_1.iconElement; } });
+Object.defineProperty(exports, "isIconName", { enumerable: true, get: function () { return icons_1.isIconName; } });
+var graphics_1 = require("./graphics");
+Object.defineProperty(exports, "GRAPHICS", { enumerable: true, get: function () { return graphics_1.GRAPHICS; } });
+Object.defineProperty(exports, "GRAPHIC_NAMES", { enumerable: true, get: function () { return graphics_1.GRAPHIC_NAMES; } });
+Object.defineProperty(exports, "GRAPHIC_CATEGORIES", { enumerable: true, get: function () { return graphics_1.GRAPHIC_CATEGORIES; } });
+Object.defineProperty(exports, "GRAPHICS_CATALOGUE", { enumerable: true, get: function () { return graphics_1.GRAPHICS_CATALOGUE; } });
+Object.defineProperty(exports, "isGraphicName", { enumerable: true, get: function () { return graphics_1.isGraphicName; } });
+Object.defineProperty(exports, "graphicElements", { enumerable: true, get: function () { return graphics_1.graphicElements; } });
+Object.defineProperty(exports, "graphicTones", { enumerable: true, get: function () { return graphics_1.graphicTones; } });
+Object.defineProperty(exports, "decorationOf", { enumerable: true, get: function () { return graphics_1.decorationOf; } });
+Object.defineProperty(exports, "placeDecoration", { enumerable: true, get: function () { return graphics_1.placeDecoration; } });
+Object.defineProperty(exports, "defaultPlacement", { enumerable: true, get: function () { return graphics_1.defaultPlacement; } });
+var rich_1 = require("./rich");
+Object.defineProperty(exports, "RICH_LAYOUT_GEOMETRY", { enumerable: true, get: function () { return rich_1.RICH_LAYOUT_GEOMETRY; } });
+Object.defineProperty(exports, "richBodyFrame", { enumerable: true, get: function () { return rich_1.richBodyFrame; } });
+Object.defineProperty(exports, "richTitleZone", { enumerable: true, get: function () { return rich_1.richTitleZone; } });
+Object.defineProperty(exports, "fieldTextFrame", { enumerable: true, get: function () { return rich_1.fieldTextFrame; } });
 //# sourceMappingURL=index.js.map

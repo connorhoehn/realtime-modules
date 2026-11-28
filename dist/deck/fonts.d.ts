@@ -4,7 +4,7 @@ import type { FontStyle } from './layout/scene';
 export type FontFileSet = Record<string, Partial<Record<FontStyle, string>>>;
 /** The folder holding the bundled TTF files (`assets/fonts` in the package). */
 export declare const BUNDLED_FONT_DIR: string;
-/** The bundled families (Carlito, Liberation Sans) in regular, bold and italic. */
+/** The bundled families (Carlito, Liberation Sans, Gelasio) in regular, bold and italic. */
 export declare function bundledFontFiles(dir?: string): FontFileSet;
 /**
  * Metrics for every face in `files`, shaped with fontkit's default features

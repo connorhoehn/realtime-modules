@@ -1,4 +1,4 @@
-import type { DeckReviseTarget, DeckSpec } from './DeckSpec';
+import { type DeckReviseTarget, type DeckSpec } from './DeckSpec';
 export type ConstraintMetric = 'words' | 'chars' | 'bullets' | 'slides';
 /** What is measured. `bullet` is one bullet (a field target with an index). */
 export type ConstraintSubject = 'title' | 'subtitle' | 'notes' | 'bullets' | 'bullet' | 'slide' | 'deck';

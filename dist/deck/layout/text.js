@@ -4,6 +4,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.r2 = exports.EPSILON = void 0;
 exports.normalizeText = normalizeText;
 exports.wrapLine = wrapLine;
+exports.normalizeRuns = normalizeRuns;
 exports.setText = setText;
 exports.lineCount = lineCount;
 exports.fitTitle = fitTitle;
@@ -51,6 +52,48 @@ function wrapLine(width, text, maxWidth) {
     return lines;
 }
 /**
+ * Runs joined with whitespace collapsed exactly as `normalizeText` collapses
+ * it, as one look per character; adjacent characters in the same look merge.
+ */
+function normalizeRuns(runs) {
+    const chars = [];
+    const looks = [];
+    let pendingSpace = null;
+    for (const run of runs) {
+        const { text, ...look } = run;
+        for (const ch of Array.from(text)) {
+            if (/\s/.test(ch)) {
+                if (chars.length)
+                    pendingSpace = pendingSpace ?? look;
+                continue;
+            }
+            if (pendingSpace) {
+                chars.push(' ');
+                looks.push(pendingSpace);
+                pendingSpace = null;
+            }
+            chars.push(ch);
+            looks.push(look);
+        }
+    }
+    return { text: chars.join(''), looks };
+}
+const sameLook = (a, b) => a.emphasis === b.emphasis && a.bold === b.bold && a.color === b.color && a.to === b.to
+    && a.highlight === b.highlight && a.underline === b.underline && a.outline === b.outline;
+/** Cuts characters `[start, end)` into pieces of one look. */
+function pieces(chars, looks, start, end) {
+    const out = [];
+    for (let i = start; i < end; i += 1) {
+        const last = out[out.length - 1];
+        if (last && sameLook(last, looks[i]))
+            last.text += chars[i];
+        else
+            out.push({ ...looks[i], text: chars[i] });
+    }
+    return out;
+}
+const clearLook = (r) => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined && v !== false));
+/**
  * Sets paragraphs in a box. The first baseline centres the font's ascent plus
  * descent in the line pitch; every next line is one pitch lower.
  */
@@ -63,15 +106,36 @@ function setText(m, spec) {
     const firstBaseline = (spec.lineHeight - (ascent + descent)) / 2 + ascent;
     const width = (s) => m.width(family, style, s, spec.size, letterSpacing);
     let cursor = 0;
+    const boldWidth = (s) => m.width(family, 'bold', s, spec.size, letterSpacing);
     const paragraphs = spec.paragraphs.map((p, i) => {
-        const text = normalizeText(p.text);
+        const styled = p.runs?.length ? normalizeRuns(p.runs) : null;
+        const text = styled ? styled.text : normalizeText(p.text);
+        const chars = Array.from(text);
         const indent = p.bullet ? rules_1.RULES.bulletIndent : 0;
         const spaceBefore = i > 0 ? spec.gap ?? 0 : 0;
         cursor += spaceBefore;
-        const lines = wrapLine(width, text, spec.frame.w - indent).map((t) => {
-            const w = width(t);
+        // A bold run widens its words: wrap as if the whole paragraph were bold, so a line never runs past the box.
+        const wrapWidth = styled && style !== 'bold' && styled.looks.some((l) => l.bold) ? boldWidth : width;
+        let at = 0;
+        const lines = wrapLine(wrapWidth, text, spec.frame.w - indent).map((t) => {
+            let segments;
+            let w = width(t);
+            if (styled) {
+                const start = text.indexOf(t, at);
+                const from = start < 0 ? at : start;
+                const end = from + Array.from(t).length;
+                at = end;
+                let x = 0;
+                segments = pieces(chars, styled.looks, from, end).map((piece) => {
+                    const sw = (piece.bold && style !== 'bold' ? boldWidth : width)(piece.text);
+                    const seg = { ...clearLook(piece), dx: (0, exports.r2)(x), width: (0, exports.r2)(sw) };
+                    x += sw;
+                    return seg;
+                });
+                w = x;
+            }
             const dx = indent + (align === 'center' ? (spec.frame.w - indent - w) / 2 : 0);
-            const line = { text: t, dx: (0, exports.r2)(dx), baseline: (0, exports.r2)(cursor + firstBaseline), width: (0, exports.r2)(w) };
+            const line = { text: t, dx: (0, exports.r2)(dx), baseline: (0, exports.r2)(cursor + firstBaseline), width: (0, exports.r2)(w), ...(segments ? { segments } : {}) };
             cursor += spec.lineHeight;
             return line;
         });
@@ -81,6 +145,7 @@ function setText(m, spec) {
             spaceBefore,
             lines,
             ...(p.link ? { link: p.link } : {}),
+            ...(styled ? { runs: pieces(chars, styled.looks, 0, chars.length).map(clearLook) } : {}),
         };
     });
     return {

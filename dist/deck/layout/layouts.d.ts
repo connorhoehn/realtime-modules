@@ -1,4 +1,4 @@
-import type { DeckSlide, DeckSource, DeckSpec, SlideLayout } from '../DeckSpec';
+import type { PlainSlide, DeckSource, DeckSpec, SlideLayout } from '../DeckSpec';
 import type { Measurer } from './metrics';
 import type { Frame, LayoutFinding, RectElement, SceneElement, TextElement } from './scene';
 import { type LayoutTheme } from './rules';
@@ -17,6 +17,15 @@ export interface LayoutContext extends FitContext {
     spec: DeckSpec;
     options: LayoutOptions;
     findings: LayoutFinding[];
+    /** Set by a layout that paints its own field: the scene background. */
+    background?: string;
+    /** Set by a layout whose footer sits on a fill: the footer text colour. */
+    footerColor?: string;
+    /** Set by a layout whose footer runs in one column: its x and width. */
+    footerFrame?: {
+        x: number;
+        w: number;
+    };
 }
 /** The generated closing slide, as a slide with its own layout name. */
 export interface SourcesSlide {
@@ -38,7 +47,8 @@ export declare function furniture(ctx: LayoutContext, slide: {
     title: TextElement;
     elements: SceneElement[];
 };
-export declare const LAYOUTS: Record<SlideLayout, LayoutFn<DeckSlide>>;
+/** The 0.152 layouts (plain furniture, no style), kept for reference; `layoutDeck` uses `RICH_LAYOUTS`. */
+export declare const PLAIN_LAYOUTS: Partial<Record<SlideLayout, LayoutFn<PlainSlide>>>;
 /** Inner geometry of the new layouts, in points, shared with `slideCapacity`. */
 export declare const NEW_LAYOUT_GEOMETRY: {
     readonly figureGap: 24;
@@ -58,7 +68,7 @@ export declare const NEW_LAYOUT_GEOMETRY: {
     readonly closingLineLines: 2;
     readonly closingGap: 24;
 };
-export declare const NEW_LAYOUTS: Record<'key-figures' | 'table' | 'comparison' | 'timeline' | 'agenda' | 'closing', LayoutFn<DeckSlide>>;
+export declare const NEW_LAYOUTS: Record<'key-figures' | 'table' | 'comparison' | 'timeline' | 'agenda' | 'closing', LayoutFn<PlainSlide>>;
 /** The Sources slide: the deck saying, on the record, what it stands on. */
 export declare const layoutSources: LayoutFn<SourcesSlide>;
 /** The logo frame for a placement: a small box above the eyebrow, or at one end of the footer row. */

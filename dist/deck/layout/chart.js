@@ -124,10 +124,9 @@ function layoutChart(ctx, theme, data, frame) {
         axis, labelEvery, legend, font, fontSize: fs, textColor: theme.muted, lineWidth: rules_1.RULES.chartLineWidth, parts,
     };
 }
-/** A table whose columns split `frame.w` by `shares`; row heights come from the wrapped cells. */
-function layoutTable(ctx, theme, rows, shares, frame, headerFill) {
-    const fs = rules_1.RULES.tableFontSize;
-    const pad = rules_1.RULES.tablePadding;
+function layoutTable(ctx, theme, rows, shares, frame, headerFill, look = {}) {
+    const fs = look.fontSize ?? rules_1.RULES.tableFontSize;
+    const pad = look.padding ?? rules_1.RULES.tablePadding;
     const columns = shares.map((s) => frame.w * s);
     const parts = [];
     const outRows = [];
@@ -144,12 +143,13 @@ function layoutTable(ctx, theme, rows, shares, frame, headerFill) {
             return box;
         });
         const height = Math.max(...boxes.map((b) => b.usedHeight)) + 2 * pad;
-        const fill = ri === 0 ? headerFill : null;
+        const fill = ri === 0 ? headerFill : look.zebra && ri % 2 === 0 ? look.zebra : null;
         if (fill)
             parts.push({ kind: 'rect', x: (0, text_1.r2)(frame.x), y: (0, text_1.r2)(y), w: (0, text_1.r2)(frame.w), h: (0, text_1.r2)(height), fill, stroke: null });
         for (const b of boxes)
             parts.push({ ...b, h: (0, text_1.r2)(height - 2 * pad) });
-        parts.push({ kind: 'line', x1: (0, text_1.r2)(frame.x), y1: (0, text_1.r2)(y + height), x2: (0, text_1.r2)(frame.x + frame.w), y2: (0, text_1.r2)(y + height), color: theme.grid, width: 0.75 });
+        const headRule = ri === 0 && look.headerRule;
+        parts.push({ kind: 'line', x1: (0, text_1.r2)(frame.x), y1: (0, text_1.r2)(y + height), x2: (0, text_1.r2)(frame.x + frame.w), y2: (0, text_1.r2)(y + height), color: headRule || theme.grid, width: headRule ? 1.5 : 0.75 });
         outRows.push({ height: (0, text_1.r2)(height), fill, cells: cells.map((c) => ({ ...c })) });
         y += height;
     });

@@ -11,6 +11,25 @@ exports.checkConstraints = checkConstraints;
 exports.describeChanges = describeChanges;
 exports.reconcileSummary = reconcileSummary;
 exports.retryInstruction = retryInstruction;
+// Measurable constraints in a composer instruction, checked against what the
+// model actually did — the `check` step of `deck-revise`.
+//
+// The model's summary is a claim ("shortened the title by one word"). On
+// 2026-09-23 a "one word shorter" edit renamed "Managing release risk" to
+// "Release risk management" (three words to three) and the summary said "one
+// word fewer"; nothing checked it. This module is the check: a small
+// deterministic parser (not the model) pulls the countable parts out of the
+// instruction — "shorter", "one word shorter", "10 words or fewer", "under 40
+// characters", "fewer bullets", "three bullets", "add a bullet", "remove a
+// bullet", "keep the title" — scoped to the slide, the field or the deck; the
+// proposal is measured before and after; and a violation is a fact, not a
+// judgement call. `reconcileSummary` then keeps the model's own claim from
+// standing where the numbers contradict it.
+//
+// Nothing here reads the instruction for meaning beyond these phrases. An
+// instruction with no measurable phrase yields no constraints, and the check
+// passes on measurements alone (the facts still go on the run).
+const DeckSpec_1 = require("./DeckSpec");
 // ---------------------------------------------------------------------------
 // Parsing
 // ---------------------------------------------------------------------------
@@ -254,7 +273,7 @@ function slideText(slide) {
     ].filter(Boolean).join('\n');
 }
 function slideBullets(slide) {
-    return [...(slide?.bullets ?? []), ...(slide?.columns?.flat() ?? [])];
+    return [...(slide?.bullets ?? []).map((b) => (0, DeckSpec_1.plainText)(b)), ...(slide?.columns?.flat() ?? [])];
 }
 /** The subject's text and count under `metric`, in `spec` at `scope`. */
 function measureSubject(spec, scope, subject, metric) {
@@ -263,7 +282,7 @@ function measureSubject(spec, scope, subject, metric) {
     let items;
     switch (subject) {
         case 'title':
-            text = slide ? slide.title : spec.title;
+            text = slide ? (0, DeckSpec_1.plainText)(slide.title) : spec.title;
             break;
         case 'subtitle':
             text = spec.subtitle ?? '';

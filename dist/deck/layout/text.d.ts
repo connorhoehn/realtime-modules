@@ -1,5 +1,5 @@
 import type { Measurer } from './metrics';
-import type { FontPair, FontStyle, Frame, LayoutFinding, TextElement, TextRole } from './scene';
+import type { FontPair, FontStyle, Frame, LayoutFinding, RunLook, TextElement, TextRole, TextRun } from './scene';
 /** Tolerance for "fits": a box that is exactly full fits. */
 export declare const EPSILON = 0.000001;
 /** Rounds to 0.01 pt (and turns -0 into 0) so scenes are stable and readable. */
@@ -24,8 +24,17 @@ export interface TextSpec {
         text: string;
         bullet?: boolean;
         link?: string;
+        runs?: TextRun[];
     }>;
 }
+/**
+ * Runs joined with whitespace collapsed exactly as `normalizeText` collapses
+ * it, as one look per character; adjacent characters in the same look merge.
+ */
+export declare function normalizeRuns(runs: readonly TextRun[]): {
+    text: string;
+    looks: RunLook[];
+};
 /**
  * Sets paragraphs in a box. The first baseline centres the font's ascent plus
  * descent in the line pitch; every next line is one pitch lower.

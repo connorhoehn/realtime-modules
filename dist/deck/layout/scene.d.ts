@@ -1,3 +1,4 @@
+import type { PathCommand } from './path';
 /** Stage width in points (13.333 in). */
 export declare const STAGE_WIDTH = 960;
 /** Stage height in points (7.5 in). */
@@ -26,6 +27,34 @@ export interface TextLine {
     baseline: number;
     /** Advance width of the line as measured, in points. */
     width: number;
+    /** Present when the paragraph has runs: the line cut into styled pieces, each placed at `dx` from the line's own start. */
+    segments?: TextSegment[];
+}
+/**
+ * How a run is drawn, resolved at layout time so painters never decide
+ * contrast. `color` replaces the element colour; `to` makes the glyph fill a
+ * left-to-right gradient from `color`; `highlight` is a band behind the text;
+ * `outline` strokes the glyphs in `color` with no fill.
+ */
+export interface RunLook {
+    emphasis?: 'highlight' | 'accent' | 'bold' | 'underline' | 'outline' | 'gradient';
+    bold?: boolean;
+    color?: string;
+    to?: string;
+    highlight?: string;
+    underline?: boolean;
+    outline?: boolean;
+}
+/** A piece of a paragraph in one look (the PowerPoint painter writes these as runs). */
+export interface TextRun extends RunLook {
+    text: string;
+}
+/** A piece of a measured line in one look. */
+export interface TextSegment extends RunLook {
+    text: string;
+    /** Offset from the line's start (the line's `dx`), in points. */
+    dx: number;
+    width: number;
 }
 /**
  * One paragraph in both forms: `text` unbroken (the PowerPoint painter writes it
@@ -44,6 +73,8 @@ export interface TextParagraph {
     lines: TextLine[];
     /** A link target; painters that cannot carry links (the inert SVG) draw the text only. */
     link?: string;
+    /** The paragraph as styled runs that join to `text`; absent for plain text. */
+    runs?: TextRun[];
 }
 export type TextRole = 'eyebrow' | 'title' | 'subtitle' | 'body' | 'quote' | 'attribution' | 'caption' | 'footer' | 'chart-label' | 'table-cell';
 export interface TextElement extends Frame {
@@ -63,6 +94,25 @@ export interface TextElement extends Frame {
     paragraphs: TextParagraph[];
     /** Height the paragraphs need, in points; may exceed `h` (that is a finding). */
     usedHeight: number;
+    /** A soft drop shadow, for text set over a photograph. */
+    shadow?: TextShadow;
+}
+export interface TextShadow {
+    color: string;
+    /** Blur radius, offsets in points; opacity 0 to 1. */
+    blur: number;
+    dx: number;
+    dy: number;
+    opacity: number;
+}
+/**
+ * A two-stop linear gradient over a filled shape: `fill` is the first stop,
+ * `to` the second. `angle` is 0 (left to right), 90 (top to bottom) or 45
+ * (top-left to bottom-right). A painter that cannot draw it paints `fill`.
+ */
+export interface Gradient {
+    to: string;
+    angle: 0 | 45 | 90;
 }
 export interface RectElement extends Frame {
     kind: 'rect';
@@ -74,6 +124,40 @@ export interface RectElement extends Frame {
         width: number;
         dash: boolean;
     } | null;
+    /** A linear gradient from `fill` to `gradient.to`. */
+    gradient?: Gradient;
+    /** Fill opacity, 0 to 1 (absent = opaque). */
+    opacity?: number;
+}
+/** An ellipse inside its frame, filled, stroked or both. */
+export interface EllipseElement extends Frame {
+    kind: 'ellipse';
+    fill: string | null;
+    stroke: {
+        color: string;
+        width: number;
+    } | null;
+    opacity?: number;
+}
+/**
+ * A vector path in stage points: move, line, cubic and close only (see
+ * `parsePath`). Icons are paths with `icon` set to the glyph name; PowerPoint
+ * gets a native custom shape, so they stay editable.
+ */
+export interface PathElement extends Frame {
+    kind: 'path';
+    commands: PathCommand[];
+    fill: string | null;
+    stroke: {
+        color: string;
+        width: number;
+    } | null;
+    /** The icon name when the path is a glyph from the bundled icon set. */
+    icon?: string;
+    /** The graphic name when the path is part of a graphic from the graphics library. */
+    graphic?: string;
+    /** Opacity of fill and stroke, 0 to 1 (absent = opaque). */
+    opacity?: number;
 }
 export interface LineElement {
     kind: 'line';
@@ -83,6 +167,8 @@ export interface LineElement {
     y2: number;
     color: string;
     width: number;
+    /** A dashed line (absent = solid). */
+    dash?: boolean;
 }
 export interface PolylineElement {
     kind: 'polyline';
@@ -103,15 +189,24 @@ export interface PolygonElement {
     points: Array<[number, number]>;
     fill: string;
 }
-/** An image frame. No bytes ride the scene; painters resolve `assetId` (none do yet). */
+/**
+ * An image frame. No bytes ride the scene: a painter is handed the bytes for
+ * `assetId` or `url` (`images` option) and draws them cropped (`cover`) or
+ * fitted (`contain`) to the frame. A layout draws an image slot's placeholder
+ * pattern underneath, so a painter without the bytes leaves that showing.
+ */
 export interface ImageElement extends Frame {
     kind: 'image';
     assetId: string | null;
+    /** An https URL the host fetched on the painter's behalf. */
+    url?: string;
     alt: string;
     fit: 'contain' | 'cover';
+    /** Corner radius of the crop, in points. */
+    radius?: number;
 }
 /** The primitives charts and tables are drawn from. */
-export type DrawnElement = TextElement | RectElement | LineElement | PolylineElement | CircleElement | PolygonElement;
+export type DrawnElement = TextElement | RectElement | LineElement | PolylineElement | CircleElement | PolygonElement | EllipseElement | PathElement;
 /**
  * A chart is data and drawing at once. PowerPoint gets a native chart from the
  * data plus every decision layout pinned (axis range and step, label skip,
@@ -168,7 +263,7 @@ export interface TableElement extends Frame {
     ruleColor: string;
     parts: DrawnElement[];
 }
-export type SceneElement = TextElement | RectElement | LineElement | PolylineElement | CircleElement | ImageElement | ChartElement | TableElement;
+export type SceneElement = TextElement | RectElement | LineElement | PolylineElement | CircleElement | EllipseElement | PathElement | ImageElement | ChartElement | TableElement;
 export interface Scene {
     /** The slide id (`sources` for the generated Sources slide). */
     id: string;
@@ -181,7 +276,8 @@ export interface Scene {
     background: string;
     elements: SceneElement[];
 }
-export type FindingKind = 'overflow' | 'title-wrapped' | 'crowded';
+/** `image-missing`: an image slot with no asset; the slide shows a placeholder pattern. */
+export type FindingKind = 'overflow' | 'title-wrapped' | 'crowded' | 'image-missing';
 export interface LayoutFinding {
     slideId: string;
     kind: FindingKind;

@@ -1,7 +1,7 @@
 "use strict";
 // The layouts, each written once: a function from a slide to elements in regions.
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.LOGO_SIZE = exports.layoutSources = exports.NEW_LAYOUTS = exports.NEW_LAYOUT_GEOMETRY = exports.LAYOUTS = void 0;
+exports.LOGO_SIZE = exports.layoutSources = exports.NEW_LAYOUTS = exports.NEW_LAYOUT_GEOMETRY = exports.PLAIN_LAYOUTS = void 0;
 exports.panel = panel;
 exports.furniture = furniture;
 exports.logoFrame = logoFrame;
@@ -76,7 +76,8 @@ const cover = (kind, withSubtitle) => (ctx, slide) => {
     elements.push(...bullets(ctx, 'standfirst', slide.bullets, { x: rules_1.MARGIN, y: standfirstY, w: rules_1.CONTENT_WIDTH, h: rules_1.RULES.standfirstHeight }));
     return elements;
 };
-exports.LAYOUTS = {
+/** The 0.152 layouts (plain furniture, no style), kept for reference; `layoutDeck` uses `RICH_LAYOUTS`. */
+exports.PLAIN_LAYOUTS = {
     'key-figures': (ctx, slide) => exports.NEW_LAYOUTS['key-figures'](ctx, slide),
     table: (ctx, slide) => exports.NEW_LAYOUTS.table(ctx, slide),
     comparison: (ctx, slide) => exports.NEW_LAYOUTS.comparison(ctx, slide),
@@ -332,7 +333,7 @@ exports.NEW_LAYOUTS = {
         if (!c)
             return elements;
         const body = rules_1.GEOMETRY.body;
-        const { title, body: bodyType, caption } = ctx.deckTheme.typeScale;
+        const { title, caption } = ctx.deckTheme.typeScale;
         const linePitch = title.size * 1.2;
         const line = boxed(ctx, 'closing line', {
             frame: { x: body.x, y: body.y, w: body.w, h: linePitch * G.closingLineLines }, role: 'subtitle', font: ctx.theme.font, style: 'regular',
@@ -406,7 +407,7 @@ function footerLine(theme, deckTitle, position, total) {
 function footerElements(ctx, text) {
     const out = [];
     const logo = ctx.deckTheme.logo;
-    let region = rules_1.GEOMETRY.footer;
+    let region = ctx.footerFrame ? { ...rules_1.GEOMETRY.footer, ...ctx.footerFrame } : rules_1.GEOMETRY.footer;
     if (logo) {
         const f = logoFrame(logo.placement);
         out.push({ kind: 'image', ...f, assetId: logo.assetId, alt: `${ctx.deckTheme.name} logo`, fit: 'contain' });
@@ -423,7 +424,7 @@ function footerElements(ctx, text) {
 /** The footer every slide carries. */
 function footer(ctx, text, region = rules_1.GEOMETRY.footer) {
     const box = (0, text_1.setText)(ctx.m, {
-        frame: frame(region), role: 'footer', font: ctx.theme.font, size: rules_1.RULES.footerSize, color: ctx.theme.muted,
+        frame: frame(region), role: 'footer', font: ctx.theme.font, size: rules_1.RULES.footerSize, color: ctx.footerColor ?? ctx.theme.muted,
         lineHeight: rules_1.GEOMETRY.footer.h, paragraphs: [{ text }],
     });
     (0, text_1.reportOverflow)(ctx, 'footer', box, 'line');

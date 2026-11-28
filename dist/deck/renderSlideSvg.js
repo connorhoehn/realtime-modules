@@ -272,7 +272,7 @@ function renderSlideSvg(spec, index) {
             footer: (0, theme_1.footerText)(spec.title, total, total),
         });
     }
-    const slide = spec.slides[index];
+    const slide = (0, DeckSpec_1.plainSlide)(spec.slides[index]);
     return frame(spec, palette, bodySvg(slide, spec, palette), {
         ...(slide.eyebrow ? { eyebrow: slide.eyebrow } : {}),
         title: slide.title,
