@@ -79,9 +79,17 @@ export interface DeckFunnelStage {
 
 /** A citation: the document the claim came from, and (optionally) where in it. */
 export interface DeckSource {
+  /** The host's reference for the document (`initiative:p-auth-migration`, `report:jobs-by-status`). */
   documentId: string;
   anchor?: string;
+  /** What the citation is: the claim's source, as a reader would name it. */
   title: string;
+  /**
+   * A human name for the document itself ("Auth migration initiative"), shown on
+   * the Sources slide in place of the raw `documentId#anchor` (which is then shown
+   * de-emphasised). Optional; at most 160 characters.
+   */
+  documentLabel?: string;
 }
 
 /** `stacked-bar` stacks the series per label; `pie` takes one series of non-negative values, one slice per label. */
@@ -321,7 +329,7 @@ const SLIDE_KEYS: ReadonlySet<string> = new Set([
   'figures', 'table', 'comparison', 'timeline', 'agenda', 'closing', 'items', 'matrix', 'people', 'funnel', 'decoration', 'notes', 'sources',
 ]);
 const THEME_REF_KEYS: ReadonlySet<string> = new Set(['ref']);
-const SOURCE_KEYS: ReadonlySet<string> = new Set(['documentId', 'anchor', 'title']);
+const SOURCE_KEYS: ReadonlySet<string> = new Set(['documentId', 'anchor', 'title', 'documentLabel']);
 const CHART_KEYS: ReadonlySet<string> = new Set(['kind', 'labels', 'series']);
 const CHART_KINDS: ReadonlySet<string> = new Set(['bar', 'line', 'stacked-bar', 'pie']);
 const SERIES_KEYS: ReadonlySet<string> = new Set(['name', 'values']);
@@ -914,12 +922,14 @@ function validateSources(raw: unknown, at: string, errors: string[]): DeckSource
     const documentId = clean(entry.documentId);
     const title = clean(entry.title);
     const anchor = clean(entry.anchor);
+    const documentLabel = clean(entry.documentLabel);
     if (!documentId) { errors.push(`${where}.documentId: required`); return; }
     if (!title) { errors.push(`${where}.title: required`); return; }
     out.push({
       documentId: documentId.slice(0, 200),
       ...(anchor ? { anchor: anchor.slice(0, 120) } : {}),
       title: title.slice(0, 160),
+      ...(documentLabel ? { documentLabel: documentLabel.slice(0, 160) } : {}),
     });
   });
   if (!out.length) errors.push(`${at}.sources: no usable source survived validation`);

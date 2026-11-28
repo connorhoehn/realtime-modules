@@ -13,6 +13,8 @@ const themes_1 = require("./themes");
 const text_1 = require("./text");
 /** Roles that never carry a title or bullet. */
 const SKIP_ROLES = new Set(['footer', 'chart-label', 'table-cell']);
+/** The spec fields that may be written as runs. */
+const RUN_FIELD = /^(title|bullets\[\d+\])$/;
 const inside = (x, y, e) => x >= e.x && x <= e.x + e.w && y >= e.y && y <= e.y + e.h;
 /**
  * The colours under a text element: the topmost filled rect, ellipse or path
@@ -91,7 +93,10 @@ function applyRuns(o) {
     o.elements.forEach((e, index) => {
         if (e.kind !== 'text' || SKIP_ROLES.has(e.role))
             return;
-        if (!e.paragraphs.some((p) => o.runs.has(p.text)))
+        // Runs belong to the fields written as runs (a title, a bullet): text that only repeats one
+        // (an agenda entry naming a slide's title) stays plain.
+        const runsOf = (p) => (RUN_FIELD.test((p.bind ?? e.bind)?.path ?? '') ? o.runs.get(p.text) : undefined);
+        if (!e.paragraphs.some((p) => runsOf(p)))
             return;
         const fills = fillsUnder(o.elements, index, o.background);
         const large = e.size >= 24 || (e.style === 'bold' && e.size >= 18.66);
@@ -101,7 +106,7 @@ function applyRuns(o) {
             lineHeight: e.lineHeight, letterSpacing: e.letterSpacing, align: e.align,
             gap: e.paragraphs[1]?.spaceBefore ?? 0,
             paragraphs: e.paragraphs.map((p) => {
-                const runs = o.runs.get(p.text);
+                const runs = runsOf(p);
                 const styled = runs?.map((r) => ({ text: r.text, ...resolveLook(r.emphasis, e.color, fills, o.theme, large) }));
                 return { text: p.text, ...(p.bullet ? { bullet: true } : {}), ...(p.link ? { link: p.link } : {}), ...(styled ? { runs: styled } : {}) };
             }),

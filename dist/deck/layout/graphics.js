@@ -4,7 +4,7 @@
 // theme. Every graphic is authored on its own view box and scaled to the frame
 // it is given; PowerPoint gets native custom geometry named `Graphic <name>`.
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.GRAPHICS_CATALOGUE = exports.isGraphicName = exports.GRAPHIC_NAMES = exports.GRAPHICS = exports.GRAPHIC_CATEGORIES = void 0;
+exports.CORNER_BLEEDS = exports.GRAPHICS_CATALOGUE = exports.isGraphicName = exports.GRAPHIC_NAMES = exports.GRAPHICS = exports.GRAPHIC_CATEGORIES = void 0;
 exports.graphicTones = graphicTones;
 exports.graphicElements = graphicElements;
 exports.defaultPlacement = defaultPlacement;
@@ -92,12 +92,14 @@ exports.GRAPHICS = {
             { d: 'M50 12L80 24V46C80 66 68 80 50 88C32 80 20 66 20 46V24Z', tone: 'accent' },
             { d: 'M36 50L46 60L66 38', tone: 'accentInk', stroke: 5 },
         ] },
+    // Milestone flags on stems over a baseline: drawn bold enough to read at the 72 pt a title decoration gets.
     'timeline': { label: 'Timeline', category: 'illustration', keywords: ['roadmap', 'schedule', 'milestones'], box: [100, 100], parts: [
             { d: circle(50, 50, 48), tone: 'soft' },
-            { d: 'M12 56H88', tone: 'ink', stroke: 3 },
-            { d: `${circle(26, 56, 7)}${circle(74, 56, 7)}`, tone: 'deep' },
-            { d: circle(50, 56, 9), tone: 'accent' },
-            { d: 'M16 30h20v10H16ZM40 70h20v10H40ZM64 30h20v10H64Z', tone: 'surface' },
+            { d: 'M14 66H86', tone: 'ink', stroke: 4 },
+            { d: 'M26 66V30M50 66V22M74 66V36', tone: 'deep', stroke: 3 },
+            { d: 'M26 30h18l-5 6 5 6H26ZM50 22h18l-5 6 5 6H50ZM74 36h14l-4 5 4 5H74Z', tone: 'accent' },
+            { d: `${circle(26, 66, 6)}${circle(74, 66, 6)}`, tone: 'deep' },
+            { d: circle(50, 66, 8), tone: 'accent' },
         ] },
     'target': { label: 'Target', category: 'illustration', keywords: ['goal', 'aim', 'objective', 'focus'], box: [100, 100], parts: [
             { d: circle(50, 50, 44), tone: 'soft' },
@@ -219,6 +221,8 @@ function defaultPlacement(name) {
         return 'corner';
     return 'title';
 }
+/** Corner shapes drawn bleeding off the slide's top-right edge; every other corner graphic stays inside the stage. */
+exports.CORNER_BLEEDS = new Set(['blob', 'blob-pair', 'corner-rings', 'corner-arcs', 'half-circle']);
 const COVER_LAYOUTS = new Set(['title', 'section', 'closing']);
 /** Layouts a photograph fills: no motif by default (a slide may still name one). */
 const PHOTO_LAYOUTS = new Set(['image', 'image-full', 'image-text']);
@@ -282,8 +286,12 @@ function placeDecoration(o) {
         // The bracket frames the corner from inside, so it must not bleed.
         else if (graphic === 'corner-bracket')
             frame = { x: W - 24 - 104, y: 8, w: 104, h: 104 };
-        else
+        // One continuous shape may bleed off the corner (it reads as cropped on purpose); scattered pieces
+        // (confetti, a squiggle) would be cut mid-piece, so they sit inside the stage.
+        else if (exports.CORNER_BLEEDS.has(graphic))
             frame = { x: W - 150, y: -34, w: 184, h: 184 };
+        else
+            frame = { x: W - 24 - 150, y: 16, w: 150, h: 150 };
     }
     else {
         const title = o.elements.find((e) => e.kind === 'text' && e.role === 'title');

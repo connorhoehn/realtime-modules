@@ -7,7 +7,7 @@ import { deckSources, plainSlide, plainText, type DeckSlide, type DeckSource, ty
 import { SOURCES_SLIDE_ID, SOURCES_SLIDE_TITLE } from '../theme';
 import { footerElements, footerLine, type LayoutContext, type LayoutOptions, type SourcesSlide } from './layouts';
 import { Measurer, type FontMetrics } from './metrics';
-import { RICH_LAYOUTS, richSources } from './rich';
+import { RICH_LAYOUTS, paginateSources, richSources } from './rich';
 import { applyRuns, collectRuns, type RunsByText } from './emphasis';
 import { decorationOf, placeDecoration } from './graphics';
 import { DECK_STYLE_PRESETS, DEFAULT_GRID } from './themes';
@@ -15,7 +15,10 @@ import { STAGE_HEIGHT, STAGE_WIDTH, type DeckLayout, type DrawnElement, type Lay
 import { layoutThemeOf, themeSpecOf, type LayoutTheme } from './rules';
 import type { DeckThemeSpec } from './themes';
 
-const citation = (s: DeckSource): string => `${s.title} — ${s.documentId}${s.anchor ? `#${s.anchor}` : ''}`;
+const citation = (s: DeckSource): string => {
+  const ref = `${s.documentId}${s.anchor ? `#${s.anchor}` : ''}`;
+  return `${s.title} — ${s.documentLabel ? `${s.documentLabel} (${ref})` : ref}`;
+};
 const sourcesNote = (sources: DeckSource[]): string => `Sources:\n${sources.map((s) => `- ${citation(s)}`).join('\n')}`;
 
 /** The notes a slide ships with: what to say, then what it stands on (as the .pptx renderer writes them). */
@@ -26,7 +29,8 @@ function notesFor(slide: DeckSlide): string {
 const isThemeSpec = (t: DeckThemeSpec | LayoutTheme): t is DeckThemeSpec => typeof (t as DeckThemeSpec).colors === 'object';
 
 /**
- * Lays out every slide of `spec`, then the Sources slide. `spec` must already
+ * Lays out every slide of `spec`, then the Sources slide (paginated into
+ * `sources`, `sources-2`, ... titled "Sources (1 of 2)" when the rows overflow one). `spec` must already
  * have passed `validateDeckSpec`, and `theme` (a `DeckThemeSpec`, or the older
  * `LayoutTheme`) `validateDeckTheme`; a deck that names its theme by `{ ref }`
  * gets the theme its host resolved. `fonts` must cover the theme's embedded
@@ -37,7 +41,10 @@ export function layoutDeck(spec: DeckSpec, themeIn: DeckThemeSpec | LayoutTheme,
   const theme = isThemeSpec(themeIn) ? layoutThemeOf(themeIn) : themeIn;
   const findings: LayoutFinding[] = [];
   const m = new Measurer(fonts);
-  const total = spec.slides.length + 1;
+  // The Sources slide paginates: as many rows as fit, then "Sources (2 of 2)".
+  const sources = deckSources(spec);
+  const pages = paginateSources({ m, theme, deckTheme, spec, options, findings: [], slideId: SOURCES_SLIDE_ID }, sources);
+  const total = spec.slides.length + pages.length;
   // Runs are keyed by their plain text, deck-wide: an agenda listing a slide's styled title styles it too.
   const runs: RunsByText = collectRuns(spec.slides.flatMap((s) => [s.title, ...(s.bullets ?? [])]));
   const motif = DECK_STYLE_PRESETS[deckTheme.style ?? 'bold'].motif;
@@ -62,9 +69,14 @@ export function layoutDeck(spec: DeckSpec, themeIn: DeckThemeSpec | LayoutTheme,
   const scenes = spec.slides.map((slide, index) =>
     scene(slide.id, index, plainText(slide.title), notesFor(slide), (ctx) => RICH_LAYOUTS[slide.layout](ctx, plainSlide(slide)), slide));
 
-  const sources = deckSources(spec);
-  const closing: SourcesSlide = { id: SOURCES_SLIDE_ID, layout: 'sources', title: SOURCES_SLIDE_TITLE, eyebrow: 'Grounded in', sources };
-  scenes.push(scene(closing.id, spec.slides.length, closing.title, sourcesNote(sources), (ctx) => richSources(ctx, closing)));
+  pages.forEach((rows, p) => {
+    const many = pages.length > 1;
+    const closing: SourcesSlide = {
+      id: p === 0 ? SOURCES_SLIDE_ID : `${SOURCES_SLIDE_ID}-${p + 1}`, layout: 'sources',
+      title: many ? `${SOURCES_SLIDE_TITLE} (${p + 1} of ${pages.length})` : SOURCES_SLIDE_TITLE, eyebrow: 'Grounded in', sources: rows,
+    };
+    scenes.push(scene(closing.id, spec.slides.length + p, closing.title, sourcesNote(rows), (ctx) => richSources(ctx, closing)));
+  });
 
   return { stage: { width: STAGE_WIDTH, height: STAGE_HEIGHT }, scenes, findings };
 }

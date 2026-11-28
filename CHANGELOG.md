@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.155.0 — 2026-11-28
+
+A polish release of the deck engine, from building the portal's sample decks. Scenes change shape on the affected layouts; no API is removed.
+
+- **Cards** stack their content from the top: the badge, then the title, then the text, together. Cards are sized to the tallest card's content (at least 55% of the body) and the row is centred, instead of a full-height card with the badge at the top and the words anchored to the foot.
+- **Key figures** keep a figure and its label together: the label sits under the number (after the short rule when there is context) and the context under the label, in every style. Tiles are sized to their content (at least 60% of the body) and centred; minimal's label is no longer pinned to the foot and playful's tiles lose the gap under each value.
+- **Corner decorations** bleed off the top-right only for one continuous shape (`CORNER_BLEEDS`: `blob`, `blob-pair`, `corner-rings`, `corner-arcs`, `half-circle`). Scattered pieces such as playful's `confetti` and the `squiggle` now sit inside the stage, so no piece is cut on title and closing slides.
+- **The Sources slide paginates.** Rows fill the body region at the table's tightest padding, then continue on `sources-2`, `sources-3`, ...; with more than one page the titles read "Sources (1 of 2)". Each page's notes list its own sources, the footer counts every page, and the pages carry no bindings (`editableRegions` returns `[]`). `paginateSources` is exported from the layout module.
+- **`DeckSource.documentLabel`** (optional, at most 160 characters): a human name for the cited document. The Sources slide's Document column shows it (as the link when `sourceLink` gives one) in place of the raw `documentId#anchor`; without one, the reference is shown in italic muted ink. Speaker notes keep both: `title — label (reference)`.
+- **Emphasis runs apply only to the fields written as runs.** A run-styled title or bullet is restyled where it is painted (`title`, `bullets[i]`), not wherever its text repeats: an agenda entry naming a slide's styled title is plain text.
+- **The `timeline` illustration** is redrawn as three milestone flags on stems over a baseline, so it reads at the 72 pt a title decoration gets instead of blurring into a blob.
+- **Line charts fit their value axis.** `axisIncludesZero(kind, values)`: bars, stacked bars and pies keep zero, because a bar's length is its value. A line reads by its shape, so when its values all sit on one side of zero and their spread is under half the largest magnitude, the axis is fitted to them, with half the spread of margin below and a quarter above (never past zero) and steps of 1, 2 or 5; a QBR line of 104 to 109 lays out on 100 to 115 instead of a flat band on 0 to 125. `niceAxis(values, { zero })` takes the option; the .pptx chart writes the same range.
+- Tests: `test/deck/polish.test.ts` covers Sources pagination in all five styles (pages fit the body, every source once in order, no bindings or regions, notes per page, footer totals), document labels and their validation, plain agenda entries, decoration bounds for every corner graphic and the gallery deck, the axis rule, and card and figure spacing. The layout and regions snapshots were recaptured.
+
 ## 0.154.0 — 2026-11-28
 
 Editable regions: every laid-out slide says where each editable field sits and which spec field it came from, so an editor can let a person click a title, a card's text, an icon or a figure on the slide and edit it in place. Painters ignore the new fields; scenes only gain `bind`.

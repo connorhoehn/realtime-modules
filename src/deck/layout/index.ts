@@ -13,7 +13,7 @@ export {
   type DeckThemeSpec, type DeckThemeColors, type DeckTypeRole, type DeckTypeStyle, type DeckFontWeight, type DeckLogoPlacement,
 } from './themes';
 export { layoutDeck, sceneFaces } from './layoutDeck';
-export { niceAxis } from './chart';
+export { niceAxis, axisIncludesZero } from './chart';
 export { slideCapacity, CAPACITY_SAMPLE, type SlideCapacity, type RegionCapacity } from './capacity';
 export { wrapLine, normalizeText } from './text';
 export type { LayoutOptions } from './layouts';
@@ -21,7 +21,7 @@ export { parsePath, transformPath, pathData, type PathCommand } from './path';
 export { ICON_NAMES, ICON_PATHS, ICON_CATALOGUE, ICON_CATEGORIES, type DeckIconName, type DeckIconCategory } from './icon-data';
 export { iconElement, isIconName } from './icons';
 export {
-  GRAPHICS, GRAPHIC_NAMES, GRAPHIC_CATEGORIES, GRAPHICS_CATALOGUE, isGraphicName, graphicElements, graphicTones, decorationOf, placeDecoration, defaultPlacement,
+  GRAPHICS, GRAPHIC_NAMES, GRAPHIC_CATEGORIES, GRAPHICS_CATALOGUE, isGraphicName, graphicElements, graphicTones, decorationOf, placeDecoration, defaultPlacement, CORNER_BLEEDS,
   type DeckGraphicName, type DeckGraphicCategory, type GraphicTone, type GraphicOptions, type DecorationPlacement,
 } from './graphics';
 export { RICH_LAYOUT_GEOMETRY, richBodyFrame, richTitleZone, fieldTextFrame } from './rich';

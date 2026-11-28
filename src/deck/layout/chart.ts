@@ -8,16 +8,36 @@ import { EPSILON, label, r2, setText, type FitContext } from './text';
 
 const clean = (v: number): number => Number(v.toPrecision(12));
 
-/** A value axis with at most five steps of 1, 2, 2.5 or 5 times a power of ten, always including zero. */
-export function niceAxis(values: number[]): { min: number; max: number; step: number } {
-  let lo = Math.min(0, ...values);
-  let hi = Math.max(0, ...values);
-  if (hi === lo) hi = lo + 1;
+/**
+ * A value axis with at most five steps of 1, 2, 2.5 or 5 times a power of ten.
+ * It includes zero unless `zero` is false (then it is fitted to the values,
+ * on steps of 1, 2 or 5 so a cut axis never labels 102.5).
+ */
+export function niceAxis(values: number[], o: { zero?: boolean } = {}): { min: number; max: number; step: number } {
+  const zero = o.zero ?? true;
+  let lo = zero ? Math.min(0, ...values) : Math.min(...values);
+  let hi = zero ? Math.max(0, ...values) : Math.max(...values);
+  if (hi === lo) { if (zero) hi = lo + 1; else { lo -= Math.max(1, Math.abs(lo) * 0.1); hi += Math.max(1, Math.abs(hi) * 0.1); } }
   const p = 10 ** Math.floor(Math.log10((hi - lo) / 5));
-  const step = [1, 2, 2.5, 5, 10].map((k) => clean(k * p)).find((s) => Math.ceil(hi / s - EPSILON) - Math.floor(lo / s + EPSILON) <= 5) ?? clean(10 * p);
+  const step = (zero ? [1, 2, 2.5, 5, 10] : [1, 2, 5, 10]).map((k) => clean(k * p)).find((s) => Math.ceil(hi / s - EPSILON) - Math.floor(lo / s + EPSILON) <= 5) ?? clean(10 * p);
   lo = clean(step * Math.floor(lo / step + EPSILON));
   hi = clean(step * Math.ceil(hi / step - EPSILON));
   return { min: lo, max: hi, step };
+}
+
+/**
+ * Whether a chart's value axis starts at zero. Bars always do: a bar's length is
+ * its value, so a cut axis misstates it. A line reads by its shape, so when
+ * every value sits on one side of zero and their spread is under half the
+ * largest magnitude, zero would flatten the line into a band; the axis is
+ * fitted to the values instead (and the tick labels show where it starts).
+ */
+export function axisIncludesZero(kind: DeckChart['kind'], values: number[]): boolean {
+  if (kind !== 'line' || !values.length) return true;
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  if (lo <= 0 && hi >= 0) return true;
+  return hi - lo >= 0.5 * Math.max(Math.abs(lo), Math.abs(hi));
 }
 
 export function layoutChart(ctx: FitContext, theme: LayoutTheme, data: DeckChart, frame: Frame): ChartElement {
@@ -38,7 +58,12 @@ export function layoutChart(ctx: FitContext, theme: LayoutTheme, data: DeckChart
       data.series.reduce((a, s) => a + Math.min(0, s.values[i]!), 0),
     ])
     : data.series.flatMap((s) => s.values);
-  const axis = niceAxis(extent);
+  const zero = axisIncludesZero(data.kind, extent);
+  // A fitted axis keeps a margin of the values' spread (half below, a quarter above, never past zero),
+  // so the line shows its shape without blowing a small change up to the full height.
+  const spread = Math.max(...extent) - Math.min(...extent);
+  const fitted = zero ? extent : [Math.min(...extent) - spread * 0.5, Math.max(...extent) + spread * 0.25].map((v) => (Math.min(...extent) > 0 ? Math.max(0, v) : Math.min(0, v)));
+  const axis = niceAxis(zero ? extent : [...extent, ...fitted], { zero });
   const steps = Math.round((axis.max - axis.min) / axis.step);
   const ticks = Array.from({ length: steps + 1 }, (_v, i) => clean(axis.min + i * axis.step));
   const tickW = Math.max(...ticks.map((t) => m.width(font.embedded, 'regular', String(t), fs)));

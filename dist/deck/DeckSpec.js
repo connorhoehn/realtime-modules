@@ -126,7 +126,7 @@ const SLIDE_KEYS = new Set([
     'figures', 'table', 'comparison', 'timeline', 'agenda', 'closing', 'items', 'matrix', 'people', 'funnel', 'decoration', 'notes', 'sources',
 ]);
 const THEME_REF_KEYS = new Set(['ref']);
-const SOURCE_KEYS = new Set(['documentId', 'anchor', 'title']);
+const SOURCE_KEYS = new Set(['documentId', 'anchor', 'title', 'documentLabel']);
 const CHART_KEYS = new Set(['kind', 'labels', 'series']);
 const CHART_KINDS = new Set(['bar', 'line', 'stacked-bar', 'pie']);
 const SERIES_KEYS = new Set(['name', 'values']);
@@ -922,6 +922,7 @@ function validateSources(raw, at, errors) {
         const documentId = clean(entry.documentId);
         const title = clean(entry.title);
         const anchor = clean(entry.anchor);
+        const documentLabel = clean(entry.documentLabel);
         if (!documentId) {
             errors.push(`${where}.documentId: required`);
             return;
@@ -934,6 +935,7 @@ function validateSources(raw, at, errors) {
             documentId: documentId.slice(0, 200),
             ...(anchor ? { anchor: anchor.slice(0, 120) } : {}),
             title: title.slice(0, 160),
+            ...(documentLabel ? { documentLabel: documentLabel.slice(0, 160) } : {}),
         });
     });
     if (!out.length)

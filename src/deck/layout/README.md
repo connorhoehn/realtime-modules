@@ -1,6 +1,6 @@
 # Deck layout: the scene model
 
-`layoutDeck(spec, theme, fonts, options?)` (`theme` a `DeckThemeSpec`, or the older `LayoutTheme`) turns a validated `DeckSpec` into one **scene** per slide (plus the Sources slide) and a list of **findings**. Four painters read the scenes: `./deck/paint-pptx`, `./deck/paint-svg`, `./deck/paint-pdf` and `./deck/paint-png`. Layout is written once; painters switch on element kind only and never on the slide layout.
+`layoutDeck(spec, theme, fonts, options?)` (`theme` a `DeckThemeSpec`, or the older `LayoutTheme`) turns a validated `DeckSpec` into one **scene** per slide (plus the Sources slide, paginated into `sources`, `sources-2`, ... titled "Sources (1 of 2)" when its rows overflow one) and a list of **findings**. Four painters read the scenes: `./deck/paint-pptx`, `./deck/paint-svg`, `./deck/paint-pdf` and `./deck/paint-png`. Layout is written once; painters switch on element kind only and never on the slide layout.
 
 ## Units and stage
 

@@ -16,7 +16,10 @@ const graphics_1 = require("./graphics");
 const themes_1 = require("./themes");
 const scene_1 = require("./scene");
 const rules_1 = require("./rules");
-const citation = (s) => `${s.title} — ${s.documentId}${s.anchor ? `#${s.anchor}` : ''}`;
+const citation = (s) => {
+    const ref = `${s.documentId}${s.anchor ? `#${s.anchor}` : ''}`;
+    return `${s.title} — ${s.documentLabel ? `${s.documentLabel} (${ref})` : ref}`;
+};
 const sourcesNote = (sources) => `Sources:\n${sources.map((s) => `- ${citation(s)}`).join('\n')}`;
 /** The notes a slide ships with: what to say, then what it stands on (as the .pptx renderer writes them). */
 function notesFor(slide) {
@@ -24,7 +27,8 @@ function notesFor(slide) {
 }
 const isThemeSpec = (t) => typeof t.colors === 'object';
 /**
- * Lays out every slide of `spec`, then the Sources slide. `spec` must already
+ * Lays out every slide of `spec`, then the Sources slide (paginated into
+ * `sources`, `sources-2`, ... titled "Sources (1 of 2)" when the rows overflow one). `spec` must already
  * have passed `validateDeckSpec`, and `theme` (a `DeckThemeSpec`, or the older
  * `LayoutTheme`) `validateDeckTheme`; a deck that names its theme by `{ ref }`
  * gets the theme its host resolved. `fonts` must cover the theme's embedded
@@ -35,7 +39,10 @@ function layoutDeck(spec, themeIn, fonts, options = {}) {
     const theme = isThemeSpec(themeIn) ? (0, rules_1.layoutThemeOf)(themeIn) : themeIn;
     const findings = [];
     const m = new metrics_1.Measurer(fonts);
-    const total = spec.slides.length + 1;
+    // The Sources slide paginates: as many rows as fit, then "Sources (2 of 2)".
+    const sources = (0, DeckSpec_1.deckSources)(spec);
+    const pages = (0, rich_1.paginateSources)({ m, theme, deckTheme, spec, options, findings: [], slideId: theme_1.SOURCES_SLIDE_ID }, sources);
+    const total = spec.slides.length + pages.length;
     // Runs are keyed by their plain text, deck-wide: an agenda listing a slide's styled title styles it too.
     const runs = (0, emphasis_1.collectRuns)(spec.slides.flatMap((s) => [s.title, ...(s.bullets ?? [])]));
     const motif = themes_1.DECK_STYLE_PRESETS[deckTheme.style ?? 'bold'].motif;
@@ -62,9 +69,14 @@ function layoutDeck(spec, themeIn, fonts, options = {}) {
         return { id, index, title, notes, background, elements };
     };
     const scenes = spec.slides.map((slide, index) => scene(slide.id, index, (0, DeckSpec_1.plainText)(slide.title), notesFor(slide), (ctx) => rich_1.RICH_LAYOUTS[slide.layout](ctx, (0, DeckSpec_1.plainSlide)(slide)), slide));
-    const sources = (0, DeckSpec_1.deckSources)(spec);
-    const closing = { id: theme_1.SOURCES_SLIDE_ID, layout: 'sources', title: theme_1.SOURCES_SLIDE_TITLE, eyebrow: 'Grounded in', sources };
-    scenes.push(scene(closing.id, spec.slides.length, closing.title, sourcesNote(sources), (ctx) => (0, rich_1.richSources)(ctx, closing)));
+    pages.forEach((rows, p) => {
+        const many = pages.length > 1;
+        const closing = {
+            id: p === 0 ? theme_1.SOURCES_SLIDE_ID : `${theme_1.SOURCES_SLIDE_ID}-${p + 1}`, layout: 'sources',
+            title: many ? `${theme_1.SOURCES_SLIDE_TITLE} (${p + 1} of ${pages.length})` : theme_1.SOURCES_SLIDE_TITLE, eyebrow: 'Grounded in', sources: rows,
+        };
+        scenes.push(scene(closing.id, spec.slides.length + p, closing.title, sourcesNote(rows), (ctx) => (0, rich_1.richSources)(ctx, closing)));
+    });
     return { stage: { width: scene_1.STAGE_WIDTH, height: scene_1.STAGE_HEIGHT }, scenes, findings };
 }
 /** Every `family|style` a scene draws text in, sorted. Painters check these against the fonts they hold. */

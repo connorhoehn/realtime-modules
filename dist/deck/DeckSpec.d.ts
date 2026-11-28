@@ -45,9 +45,17 @@ export interface DeckFunnelStage {
 }
 /** A citation: the document the claim came from, and (optionally) where in it. */
 export interface DeckSource {
+    /** The host's reference for the document (`initiative:p-auth-migration`, `report:jobs-by-status`). */
     documentId: string;
     anchor?: string;
+    /** What the citation is: the claim's source, as a reader would name it. */
     title: string;
+    /**
+     * A human name for the document itself ("Auth migration initiative"), shown on
+     * the Sources slide in place of the raw `documentId#anchor` (which is then shown
+     * de-emphasised). Optional; at most 160 characters.
+     */
+    documentLabel?: string;
 }
 /** `stacked-bar` stacks the series per label; `pie` takes one series of non-negative values, one slice per label. */
 export interface DeckChart {

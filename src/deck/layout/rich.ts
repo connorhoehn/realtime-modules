@@ -15,7 +15,7 @@ import type { DeckFigure, DeckItem, PlainSlide } from '../DeckSpec';
 import { layoutChart, layoutTable } from './chart';
 import { iconElement, isIconName } from './icons';
 import type { PathCommand } from './path';
-import type { BindKind, EllipseElement, FontPair, FontStyle, Frame, PathElement, RectElement, SceneElement, TableCell, TextElement } from './scene';
+import type { BindKind, EllipseElement, FontPair, FontStyle, Frame, PathElement, RectElement, SceneElement, TableCell, TableElement, TextElement } from './scene';
 import { STAGE_HEIGHT, STAGE_WIDTH } from './scene';
 import { GEOMETRY, RULES, mixHex } from './rules';
 import { DECK_STYLE_PRESETS, DEFAULT_GRID, DEFAULT_NUMBER_STYLE, contrastRatio, styleComposition, titleSteps, type DeckComposition, type DeckStyle, type DeckStylePreset, type DeckThemeColors, type DeckThemeSpec } from './themes';
@@ -646,15 +646,39 @@ function figureTile(ctx: LayoutContext, f: Frame, fig: DeckFigure, i: number, ba
   y += value.size * 1.1 + 8;
   const ink = inkOn(c.fill, emphasis ? [L.c.accentInk] : [L.c.text]);
   const bottom = f.y + f.h - (L.style === 'minimal' ? 0 : RG.cardPad);
-  const ctxH = fig.context ? ts.caption.size * 1.35 * 2 + 6 : 0;
-  const label = vbottom(put(ctx, `figure ${i + 1} label`, { ...inner, y, h: Math.max(ts.body.size * RG.labelPitch, bottom - y - ctxH) }, fig.label, { size: ts.body.size + 1, style: 'bold', color: ink, pitch: RG.labelPitch }), { ...inner, y, h: Math.max(ts.body.size * RG.labelPitch, bottom - y - ctxH) });
+  // The label sits under its number (after the short rule when there is context), the context under the label.
+  if (fig.context && L.style !== 'minimal') y += 14;
+  const label = put(ctx, `figure ${i + 1} label`, { ...inner, y, h: Math.max(ts.body.size * RG.labelPitch, bottom - y) }, fig.label, { size: ts.body.size + 1, style: 'bold', color: ink, pitch: RG.labelPitch });
   out.push(bound(label, `${at}.label`));
   if (fig.context && L.style !== 'minimal') out.push(hline(inner.x, inner.x + 32, label.y - 12, numColor, 2));
+  let end = label.y + needed(label);
   if (fig.context) {
-    const cy = Math.min(label.y + label.usedHeight, bottom - ctxH) + 6;
-    out.push(bound(put(ctx, `figure ${i + 1} context`, { ...inner, y: cy, h: bottom - cy }, fig.context, { size: ts.caption.size, color: inkOn(c.fill, emphasis ? [L.c.accentInk] : [L.c.muted, L.c.text]), role: 'caption', pitch: 1.35 }), `${at}.context`));
+    const cy = end + 6;
+    const box = put(ctx, `figure ${i + 1} context`, { ...inner, y: cy, h: Math.max(ts.caption.size * 1.35, bottom - cy) }, fig.context, { size: ts.caption.size, color: inkOn(c.fill, emphasis ? [L.c.accentInk] : [L.c.muted, L.c.text]), role: 'caption', pitch: 1.35 });
+    out.push(bound(box, `${at}.context`));
+    end = box.y + needed(box);
   }
+  tileEnds.set(out, end);
   return out;
+}
+
+/** Where the content of the last tile or card built ended (its foot, before the card's padding). */
+const tileEnds = new WeakMap<SceneElement[], number>();
+
+/**
+ * Lays out a row of tiles sized to their content: each tile is built once in
+ * its full column to measure it, then again at the tallest tile's height (at
+ * least `minShare` of the column), and the row is centred in the region.
+ * Measuring passes leave no findings behind.
+ */
+function contentRow(ctx: LayoutContext, cols: Frame[], build: (f: Frame, i: number) => SceneElement[] | null, footPad: number, minShare = 0): SceneElement[] {
+  const mark = ctx.findings.length;
+  const ends = cols.map((f, i) => { const els = build(f, i); return els ? (tileEnds.get(els) ?? f.y + f.h) - f.y : 0; });
+  ctx.findings.length = mark;
+  const region = cols[0]!;
+  const h = Math.min(region.h, Math.max(region.h * minShare, Math.ceil(Math.max(...ends) + footPad)));
+  const dy = (region.h - h) / 2;
+  return cols.flatMap((f, i) => build({ ...f, y: f.y + dy, h }, i) ?? []);
 }
 
 const keyFigures: LayoutFn<PlainSlide> = (ctx, slide) => {
@@ -665,7 +689,8 @@ const keyFigures: LayoutFn<PlainSlide> = (ctx, slide) => {
   const n = Math.max(1, figs.length);
   const ns = numberStyle(ctx);
   const base = n >= 4 ? Math.round(ns.size * 0.72) : n === 3 ? Math.round(ns.size * 0.86) : ns.size;
-  columns(B, n, L.gutter).forEach((f, i) => { if (figs[i]) out.push(...figureTile(ctx, f, figs[i]!, i, base, L.style === 'bold' && i === 0)); });
+  const pad = L.style === 'minimal' ? 0 : RG.cardPad;
+  out.push(...contentRow(ctx, columns(B, n, L.gutter), (f, i) => (figs[i] ? figureTile(ctx, f, figs[i]!, i, base, L.style === 'bold' && i === 0) : null), pad + 8, 0.6));
   return out;
 };
 
@@ -823,7 +848,7 @@ function itemSizes(ctx: LayoutContext, items: DeckItem[], w: number, avail: numb
   return at(growFactor((k) => h(k) <= avail && items.every((it) => wordsFit(ctx, w, it.title, at(k).title, L.head, 'bold') && (!it.text || wordsFit(ctx, w, it.text, at(k).text, L.font, 'regular'))), max, 0.8));
 }
 
-/** Cards of items with icons: the badge at the top, the title and text anchored to the card's foot. */
+/** Cards of items with icons: the badge, the title and the text stacked together from the card's top. */
 function itemCard(ctx: LayoutContext, f: Frame, item: DeckItem, region: string, z: { title: number; text: number }, emphasis = false, at = ''): SceneElement[] {
   const L = lookOf(ctx);
   const k = card(ctx, f, emphasis);
@@ -834,16 +859,18 @@ function itemCard(ctx: LayoutContext, f: Frame, item: DeckItem, region: string, 
   const hasIcon = !!item.icon && isIconName(item.icon);
   if (hasIcon) out.push(...boundAll(badge(ctx, item.icon, f.x + pad, top, RG.badge + 8, k.fill), `${at}.icon`, 'icon'));
   const tw = f.w - 2 * pad;
-  const textH = item.text ? textHeight(ctx, tw, item.text, z.text, L.font, 'regular', 1.45) : 0;
   const titleH = textHeight(ctx, tw, item.title, z.title, L.head, 'bold', 1.2);
-  const floor = top + (hasIcon ? RG.badge + 8 + 18 : 0);
-  const y = Math.max(floor, bottom - textH - (item.text ? 10 : 0) - titleH);
+  const y = top + (hasIcon ? RG.badge + 8 + 16 : 0);
   const title = put(ctx, `${region} title`, { x: f.x + pad, y, w: tw, h: Math.max(titleH, z.title * 1.2) }, item.title, { size: z.title, font: L.head, style: 'bold', color: inkOn(k.fill, emphasis ? [L.c.accentInk] : [L.c.text]), pitch: 1.2, role: 'subtitle' });
   out.push(bound(title, `${at}.title`));
+  let end = title.y + needed(title);
   if (item.text) {
-    const ty = title.y + needed(title) + 10;
-    out.push(bound(put(ctx, `${region} text`, { x: f.x + pad, y: ty, w: tw, h: Math.max(z.text * 1.45, bottom - ty) }, item.text, { size: z.text, color: inkOn(k.fill, emphasis ? [L.c.accentInk] : [L.c.muted, L.c.text]), pitch: 1.45 }), `${at}.text`));
+    const ty = end + 10;
+    const text = put(ctx, `${region} text`, { x: f.x + pad, y: ty, w: tw, h: Math.max(z.text * 1.45, bottom - ty) }, item.text, { size: z.text, color: inkOn(k.fill, emphasis ? [L.c.accentInk] : [L.c.muted, L.c.text]), pitch: 1.45 });
+    out.push(bound(text, `${at}.text`));
+    end = text.y + needed(text);
   }
+  tileEnds.set(out, end);
   return out;
 }
 
@@ -854,10 +881,11 @@ const cards: LayoutFn<PlainSlide> = (ctx, slide) => {
   const cols = columns(bodyRegion(ctx), Math.max(1, items.length), L.gutter);
   if (!items.length) return out;
   const pad = L.style === 'minimal' ? 0 : RG.cardPad;
-  const z = itemSizes(ctx, items, cols[0]!.w - 2 * pad, cols[0]!.h - 2 * RG.cardPad - RG.badge - 26);
-  cols.forEach((f, i) => { if (items[i]) out.push(...itemCard(ctx, f, items[i]!, `card ${i + 1}`, z, false, `items[${i}]`)); });
+  // Text grows to fill most of the card, but leaves room so the cards keep a little air under the text.
+  const z = itemSizes(ctx, items, cols[0]!.w - 2 * pad, (cols[0]!.h - 2 * RG.cardPad - RG.badge - 26) * 0.85);
+  out.push(...contentRow(ctx, cols, (f, i) => (items[i] ? itemCard(ctx, f, items[i]!, `card ${i + 1}`, z, false, `items[${i}]`) : null), pad + 12, 0.55));
   return out;
-};
+}
 
 const processLayout: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
@@ -1161,19 +1189,46 @@ export const RICH_LAYOUTS: Record<PlainSlide['layout'], LayoutFn<PlainSlide>> = 
   kpi,
 };
 
+function sourceRows(ctx: LayoutContext, L: Look, sources: SourcesSlide['sources']): TableCell[][] {
+  return [
+    [{ text: 'Source', style: 'bold', color: L.c.text }, { text: 'Document', style: 'bold', color: L.c.text }],
+    ...sources.map((s): TableCell[] => {
+      const link = ctx.options.sourceLink?.(s);
+      const ref = `${s.documentId}${s.anchor ? `#${s.anchor}` : ''}`;
+      // A document's human label reads as the link; a bare reference is shown, quieter, for the record.
+      const doc: TableCell = s.documentLabel
+        ? { text: normalizeText(s.documentLabel), style: 'regular', color: link ? inkOn(L.c.background, [L.c.accent, L.c.text]) : L.c.text }
+        : { text: normalizeText(ref), style: 'italic', color: inkOn(L.c.background, [L.c.muted, L.c.text]) };
+      return [{ text: normalizeText(s.title), style: 'regular', color: L.c.text }, { ...doc, ...(link ? { link } : {}) }];
+    }),
+  ];
+}
+
+const SOURCE_SHARES = [0.58, 0.42];
+
+/**
+ * Splits the deck's sources into Sources pages: as many rows as fit the body
+ * region once the table's padding has tightened to its floor, in order.
+ */
+export function paginateSources(ctx: LayoutContext, sources: SourcesSlide['sources']): Array<SourcesSlide['sources']> {
+  const L = lookOf(ctx);
+  const B = bodyRegion(ctx);
+  const mark = ctx.findings.length;
+  const pages: Array<SourcesSlide['sources']> = [];
+  let page: SourcesSlide['sources'] = [];
+  for (const s of sources) {
+    const next = [...page, s];
+    const table = themedTable(ctx, L, sourceRows(ctx, L, next), SOURCE_SHARES, B) as TableElement;
+    if (page.length && table.h > B.h + 0.01) { pages.push(page); page = [s]; } else page = next;
+  }
+  pages.push(page);
+  ctx.findings.length = mark;
+  return pages;
+}
+
 export const richSources: LayoutFn<SourcesSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const out = heading(ctx, slide);
-  const rows: TableCell[][] = [
-    [{ text: 'Source', style: 'bold', color: L.c.text }, { text: 'Document', style: 'bold', color: L.c.text }],
-    ...slide.sources.map((s): TableCell[] => {
-      const link = ctx.options.sourceLink?.(s);
-      return [
-        { text: normalizeText(s.title), style: 'regular', color: L.c.text },
-        { text: normalizeText(`${s.documentId}${s.anchor ? `#${s.anchor}` : ''}`), style: 'regular', color: inkOn(L.c.background, [L.c.accent, L.c.text]), ...(link ? { link } : {}) },
-      ];
-    }),
-  ];
-  out.push(themedTable(ctx, L, rows, [0.62, 0.38], bodyRegion(ctx)));
+  out.push(themedTable(ctx, L, sourceRows(ctx, L, slide.sources), SOURCE_SHARES, bodyRegion(ctx)));
   return out;
 };

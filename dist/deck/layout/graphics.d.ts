@@ -371,18 +371,22 @@ export declare const GRAPHICS: {
             readonly d: string;
             readonly tone: "soft";
         }, {
-            readonly d: "M12 56H88";
+            readonly d: "M14 66H86";
             readonly tone: "ink";
+            readonly stroke: 4;
+        }, {
+            readonly d: "M26 66V30M50 66V22M74 66V36";
+            readonly tone: "deep";
             readonly stroke: 3;
+        }, {
+            readonly d: "M26 30h18l-5 6 5 6H26ZM50 22h18l-5 6 5 6H50ZM74 36h14l-4 5 4 5H74Z";
+            readonly tone: "accent";
         }, {
             readonly d: string;
             readonly tone: "deep";
         }, {
             readonly d: string;
             readonly tone: "accent";
-        }, {
-            readonly d: "M16 30h20v10H16ZM40 70h20v10H40ZM64 30h20v10H64Z";
-            readonly tone: "surface";
         }];
     };
     readonly target: {
@@ -500,6 +504,8 @@ export declare function graphicElements(name: DeckGraphicName, frame: Frame, col
 export type DecorationPlacement = 'corner' | 'background' | 'title';
 /** Where a graphic goes when the slide names it without a placement. */
 export declare function defaultPlacement(name: DeckGraphicName): DecorationPlacement;
+/** Corner shapes drawn bleeding off the slide's top-right edge; every other corner graphic stays inside the stage. */
+export declare const CORNER_BLEEDS: ReadonlySet<DeckGraphicName>;
 /** The decoration a slide gets: its own, none, or its style's motif for its kind of slide. */
 export declare function decorationOf(slide: {
     layout: string;

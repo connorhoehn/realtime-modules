@@ -90,5 +90,10 @@ export declare function heading(ctx: LayoutContext, slide: {
 }, zone?: Frame, on?: string): SceneElement[];
 /** Every layout key, designed. */
 export declare const RICH_LAYOUTS: Record<PlainSlide['layout'], LayoutFn<PlainSlide>>;
+/**
+ * Splits the deck's sources into Sources pages: as many rows as fit the body
+ * region once the table's padding has tightened to its floor, in order.
+ */
+export declare function paginateSources(ctx: LayoutContext, sources: SourcesSlide['sources']): Array<SourcesSlide['sources']>;
 export declare const richSources: LayoutFn<SourcesSlide>;
 //# sourceMappingURL=rich.d.ts.map
