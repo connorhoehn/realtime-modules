@@ -29,6 +29,8 @@ type PptxGenJS = InstanceType<PptxGenJSClass>;
 import {
   deckSources,
   type DeckSlide,
+  type PlainSlide,
+  plainSlide,
   type DeckSpec,
 } from './DeckSpec';
 import {
@@ -115,7 +117,7 @@ function addBullets(
   );
 }
 
-function addSlideBody(pptx: PptxGenJS, slide: PptxGenJS.Slide, palette: DeckPalette, spec: DeckSlide): void {
+function addSlideBody(pptx: PptxGenJS, slide: PptxGenJS.Slide, palette: DeckPalette, spec: PlainSlide): void {
   const box = { x: MARGIN_IN, y: BODY_Y_IN, w: CONTENT_WIDTH_IN, h: BODY_HEIGHT_IN };
   switch (spec.layout) {
     case 'title':
@@ -211,7 +213,7 @@ export async function renderPptx(spec: DeckSpec): Promise<Buffer> {
 
   const total = spec.slides.length + 1;
 
-  spec.slides.forEach((slideSpec, index) => {
+  spec.slides.map(plainSlide).forEach((slideSpec, index) => {
     const slide = pptx.addSlide({ masterName: MASTER_NAME });
     addFurniture(slide, palette, {
       ...(slideSpec.eyebrow ? { eyebrow: slideSpec.eyebrow } : {}),

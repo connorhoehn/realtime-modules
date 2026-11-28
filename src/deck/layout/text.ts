@@ -1,7 +1,7 @@
 // Setting text with real metrics: wrapping, the title rule and the body rule.
 
 import type { Measurer } from './metrics';
-import type { FontPair, FontStyle, Frame, LayoutFinding, TextElement, TextLine, TextParagraph, TextRole } from './scene';
+import type { FontPair, FontStyle, Frame, LayoutFinding, RunLook, TextElement, TextLine, TextParagraph, TextRole, TextRun, TextSegment } from './scene';
 import { RULES } from './rules';
 
 /** Tolerance for "fits": a box that is exactly full fits. */
@@ -49,8 +49,44 @@ export interface TextSpec {
   align?: 'left' | 'center';
   /** Space between paragraphs. */
   gap?: number;
-  paragraphs: Array<{ text: string; bullet?: boolean; link?: string }>;
+  paragraphs: Array<{ text: string; bullet?: boolean; link?: string; runs?: TextRun[] }>;
 }
+
+/**
+ * Runs joined with whitespace collapsed exactly as `normalizeText` collapses
+ * it, as one look per character; adjacent characters in the same look merge.
+ */
+export function normalizeRuns(runs: readonly TextRun[]): { text: string; looks: RunLook[] } {
+  const chars: string[] = [];
+  const looks: RunLook[] = [];
+  let pendingSpace: RunLook | null = null;
+  for (const run of runs) {
+    const { text, ...look } = run;
+    for (const ch of Array.from(text)) {
+      if (/\s/.test(ch)) { if (chars.length) pendingSpace = pendingSpace ?? look; continue; }
+      if (pendingSpace) { chars.push(' '); looks.push(pendingSpace); pendingSpace = null; }
+      chars.push(ch); looks.push(look);
+    }
+  }
+  return { text: chars.join(''), looks };
+}
+
+const sameLook = (a: RunLook, b: RunLook): boolean =>
+  a.emphasis === b.emphasis && a.bold === b.bold && a.color === b.color && a.to === b.to
+  && a.highlight === b.highlight && a.underline === b.underline && a.outline === b.outline;
+
+/** Cuts characters `[start, end)` into pieces of one look. */
+function pieces(chars: string[], looks: RunLook[], start: number, end: number): TextRun[] {
+  const out: TextRun[] = [];
+  for (let i = start; i < end; i += 1) {
+    const last = out[out.length - 1];
+    if (last && sameLook(last, looks[i]!)) last.text += chars[i]!;
+    else out.push({ ...looks[i]!, text: chars[i]! });
+  }
+  return out;
+}
+
+const clearLook = (r: TextRun): TextRun => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined && v !== false)) as unknown as TextRun;
 
 /**
  * Sets paragraphs in a box. The first baseline centres the font's ascent plus
@@ -65,15 +101,36 @@ export function setText(m: Measurer, spec: TextSpec): TextElement {
   const firstBaseline = (spec.lineHeight - (ascent + descent)) / 2 + ascent;
   const width = (s: string): number => m.width(family, style, s, spec.size, letterSpacing);
   let cursor = 0;
+  const boldWidth = (s: string): number => m.width(family, 'bold', s, spec.size, letterSpacing);
   const paragraphs: TextParagraph[] = spec.paragraphs.map((p, i) => {
-    const text = normalizeText(p.text);
+    const styled = p.runs?.length ? normalizeRuns(p.runs) : null;
+    const text = styled ? styled.text : normalizeText(p.text);
+    const chars = Array.from(text);
     const indent = p.bullet ? RULES.bulletIndent : 0;
     const spaceBefore = i > 0 ? spec.gap ?? 0 : 0;
     cursor += spaceBefore;
-    const lines: TextLine[] = wrapLine(width, text, spec.frame.w - indent).map((t) => {
-      const w = width(t);
+    // A bold run widens its words: wrap as if the whole paragraph were bold, so a line never runs past the box.
+    const wrapWidth = styled && style !== 'bold' && styled.looks.some((l) => l.bold) ? boldWidth : width;
+    let at = 0;
+    const lines: TextLine[] = wrapLine(wrapWidth, text, spec.frame.w - indent).map((t) => {
+      let segments: TextSegment[] | undefined;
+      let w = width(t);
+      if (styled) {
+        const start = text.indexOf(t, at);
+        const from = start < 0 ? at : start;
+        const end = from + Array.from(t).length;
+        at = end;
+        let x = 0;
+        segments = pieces(chars, styled.looks, from, end).map((piece) => {
+          const sw = (piece.bold && style !== 'bold' ? boldWidth : width)(piece.text);
+          const seg = { ...clearLook(piece), dx: r2(x), width: r2(sw) };
+          x += sw;
+          return seg;
+        });
+        w = x;
+      }
       const dx = indent + (align === 'center' ? (spec.frame.w - indent - w) / 2 : 0);
-      const line = { text: t, dx: r2(dx), baseline: r2(cursor + firstBaseline), width: r2(w) };
+      const line: TextLine = { text: t, dx: r2(dx), baseline: r2(cursor + firstBaseline), width: r2(w), ...(segments ? { segments } : {}) };
       cursor += spec.lineHeight;
       return line;
     });
@@ -83,6 +140,7 @@ export function setText(m: Measurer, spec: TextSpec): TextElement {
       spaceBefore,
       lines,
       ...(p.link ? { link: p.link } : {}),
+      ...(styled ? { runs: pieces(chars, styled.looks, 0, chars.length).map(clearLook) } : {}),
     };
   });
   return {

@@ -21,7 +21,7 @@
 // instruction with no measurable phrase yields no constraints, and the check
 // passes on measurements alone (the facts still go on the run).
 
-import type { DeckReviseTarget, DeckSlide, DeckSpec } from './DeckSpec';
+import { plainText, type DeckReviseTarget, type DeckSlide, type DeckSpec } from './DeckSpec';
 
 export type ConstraintMetric = 'words' | 'chars' | 'bullets' | 'slides';
 
@@ -341,7 +341,7 @@ function slideText(slide: DeckSlide | undefined): string {
 }
 
 function slideBullets(slide: DeckSlide | undefined): string[] {
-  return [...(slide?.bullets ?? []), ...(slide?.columns?.flat() ?? [])];
+  return [...(slide?.bullets ?? []).map((b) => plainText(b)), ...(slide?.columns?.flat() ?? [])];
 }
 
 /** The subject's text and count under `metric`, in `spec` at `scope`. */
@@ -350,7 +350,7 @@ function measureSubject(spec: DeckSpec, scope: ConstraintScope, subject: Constra
   let text = '';
   let items: string[] | undefined;
   switch (subject) {
-    case 'title': text = slide ? slide.title : spec.title; break;
+    case 'title': text = slide ? plainText(slide.title) : spec.title; break;
     case 'subtitle': text = spec.subtitle ?? ''; break;
     case 'notes': text = slide?.notes ?? ''; break;
     case 'bullet': {

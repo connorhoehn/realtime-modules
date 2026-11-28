@@ -30,7 +30,7 @@ const n = (v: number): string => String(Math.round(v * 100) / 100 || 0);
 const attr = (v: string): string => escapeXml(v);
 const WEIGHT = { regular: 400, bold: 700, italic: 400 } as const;
 
-function text(t: TextElement): string {
+function text(t: TextElement, doc: Doc): string {
   const font = [
     `font-family="${attr(t.font.embedded)}"`,
     `font-size="${n(t.size)}"`,
@@ -42,12 +42,39 @@ function text(t: TextElement): string {
   const out: string[] = [];
   for (const p of t.paragraphs) {
     p.lines.forEach((l, i) => {
-      const y = n(t.y + l.baseline);
+      const baseline = t.y + l.baseline;
+      const y = n(baseline);
       if (i === 0 && p.bullet) out.push(`<text x="${n(t.x)}" y="${y}" ${font}>${escapeXml(p.bullet.char)}</text>`);
-      out.push(`<text x="${n(t.x + l.dx)}" y="${y}" ${font} xml:space="preserve">${escapeXml(l.text)}</text>`);
+      if (!l.segments) {
+        out.push(`<text x="${n(t.x + l.dx)}" y="${y}" ${font} xml:space="preserve">${escapeXml(l.text)}</text>`);
+        return;
+      }
+      const spans: string[] = [];
+      for (const s of l.segments) {
+        const x = t.x + l.dx + s.dx;
+        if (s.highlight) out.push(`<rect x="${n(x - 2)}" y="${n(baseline - t.size * 0.86)}" width="${n(s.width + 4)}" height="${n(t.size * 1.12)}" rx="${n(t.size * 0.12)}" fill="${attr(s.highlight)}"/>`);
+        const color = s.color ?? t.color;
+        let paint = attr(color);
+        if (s.to) {
+          const id = `g${doc.next++}`;
+          doc.defs.push(`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${n(x)}" y1="0" x2="${n(x + s.width)}" y2="0"><stop offset="0" stop-color="${attr(color)}"/><stop offset="1" stop-color="${attr(s.to)}"/></linearGradient>`);
+          paint = `url(#${id})`;
+        }
+        const look = [
+          s.bold ? 'font-weight="700"' : '',
+          s.outline ? `fill="none" stroke="${paint}" stroke-width="${n(Math.max(1, t.size * 0.035))}"` : (s.color || s.to ? `fill="${paint}"` : ''),
+        ].filter(Boolean).join(' ');
+        spans.push(`<tspan x="${n(x)}"${look ? ` ${look}` : ''}>${escapeXml(s.text)}</tspan>`);
+        if (s.underline) out.push(`<line x1="${n(x)}" y1="${n(baseline + t.size * 0.12)}" x2="${n(x + s.width)}" y2="${n(baseline + t.size * 0.12)}" stroke="${attr(color)}" stroke-width="${n(Math.max(1, t.size * 0.06))}"/>`);
+      }
+      out.push(`<text y="${y}" ${font} xml:space="preserve">${spans.join('')}</text>`);
     });
   }
-  return out.join('');
+  if (!t.shadow) return out.join('');
+  const id = `s${doc.next++}`;
+  const sh = t.shadow;
+  doc.defs.push(`<filter id="${id}" x="-10%" y="-30%" width="120%" height="160%"><feDropShadow dx="${n(sh.dx)}" dy="${n(sh.dy)}" stdDeviation="${n(sh.blur / 2)}" flood-color="${attr(sh.color)}" flood-opacity="${n(sh.opacity)}"/></filter>`);
+  return `<g filter="url(#${id})">${out.join('')}</g>`;
 }
 
 function gradientFill(doc: Doc, from: string, g: { to: string; angle: 0 | 45 | 90 }): string {
@@ -69,7 +96,7 @@ function image(doc: Doc, e: ImageElement): string {
 
 function element(e: SceneElement | DrawnElement, doc: Doc): string {
   switch (e.kind) {
-    case 'text': return text(e);
+    case 'text': return text(e, doc);
     case 'rect': {
       const paint = e.fill && e.gradient ? gradientFill(doc, e.fill, e.gradient) : e.fill;
       const fill = (paint ? `fill="${attr(paint)}"` : 'fill="none"') + (e.opacity !== undefined && e.opacity < 1 ? ` fill-opacity="${n(e.opacity)}"` : '');

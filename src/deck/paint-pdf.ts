@@ -74,15 +74,51 @@ function loadPdfkit(): PdfDocCtor {
 
 const fontName = (family: string, style: string): string => `${family}-${style}`;
 
-function drawText(doc: PdfDoc, t: TextElement): void {
-  doc.font(fontName(t.font.embedded, t.style)).fontSize(t.size).fillColor(t.color);
+function drawLines(doc: PdfDoc, t: TextElement, dx: number, dy: number, shadow: boolean): void {
+  const base = fontName(t.font.embedded, t.style);
   for (const p of t.paragraphs) {
     p.lines.forEach((l, i) => {
+      const y = t.y + l.baseline + dy;
       const opts: Record<string, unknown> = { lineBreak: false, baseline: 'alphabetic', characterSpacing: t.letterSpacing };
-      if (i === 0 && p.bullet) doc.text(p.bullet.char, t.x, t.y + l.baseline, opts);
-      doc.text(l.text, t.x + l.dx, t.y + l.baseline, p.link ? { ...opts, link: p.link } : opts);
+      doc.font(base).fontSize(t.size).fillColor(shadow ? t.shadow!.color : t.color);
+      if (i === 0 && p.bullet) doc.text(p.bullet.char, t.x + dx, y, opts);
+      if (!l.segments) {
+        doc.text(l.text, t.x + l.dx + dx, y, p.link && !shadow ? { ...opts, link: p.link } : opts);
+        return;
+      }
+      for (const s of l.segments) {
+        const x = t.x + l.dx + s.dx + dx;
+        const color = shadow ? t.shadow!.color : s.color ?? t.color;
+        if (s.highlight && !shadow) doc.rect(x - 2, y - t.size * 0.86, s.width + 4, t.size * 1.12).fill(s.highlight);
+        doc.font(s.bold ? fontName(t.font.embedded, 'bold') : base).fontSize(t.size);
+        let paint: unknown = color;
+        if (s.to && !shadow) {
+          const g = doc.linearGradient(x, 0, x + s.width, 0);
+          g.stop(0, color); g.stop(1, s.to);
+          paint = g;
+        }
+        if (s.outline && !shadow) {
+          doc.lineWidth(Math.max(1, t.size * 0.035)).strokeColor(color);
+          doc.text(s.text, x, y, { ...opts, stroke: true, fill: false });
+        } else {
+          (doc.fillColor as (c: unknown) => PdfDoc)(paint);
+          doc.text(s.text, x, y, opts);
+        }
+        if (s.underline && !shadow) doc.rect(x, y + t.size * 0.09, s.width, Math.max(1, t.size * 0.06)).fill(color);
+      }
     });
   }
+}
+
+function drawText(doc: PdfDoc, t: TextElement): void {
+  if (t.shadow) {
+    // PDF has no blur: a soft offset copy at the shadow's opacity.
+    doc.save();
+    doc.fillOpacity(t.shadow.opacity * 0.8);
+    drawLines(doc, t, t.shadow.dx, t.shadow.dy, true);
+    doc.restore();
+  }
+  drawLines(doc, t, 0, 0, false);
 }
 
 function tracePath(doc: PdfDoc, cmds: readonly PathCommand[]): PdfDoc {

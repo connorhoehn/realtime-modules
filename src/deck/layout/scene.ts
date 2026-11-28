@@ -42,6 +42,37 @@ export interface TextLine {
   baseline: number;
   /** Advance width of the line as measured, in points. */
   width: number;
+  /** Present when the paragraph has runs: the line cut into styled pieces, each placed at `dx` from the line's own start. */
+  segments?: TextSegment[];
+}
+
+/**
+ * How a run is drawn, resolved at layout time so painters never decide
+ * contrast. `color` replaces the element colour; `to` makes the glyph fill a
+ * left-to-right gradient from `color`; `highlight` is a band behind the text;
+ * `outline` strokes the glyphs in `color` with no fill.
+ */
+export interface RunLook {
+  emphasis?: 'highlight' | 'accent' | 'bold' | 'underline' | 'outline' | 'gradient';
+  bold?: boolean;
+  color?: string;
+  to?: string;
+  highlight?: string;
+  underline?: boolean;
+  outline?: boolean;
+}
+
+/** A piece of a paragraph in one look (the PowerPoint painter writes these as runs). */
+export interface TextRun extends RunLook {
+  text: string;
+}
+
+/** A piece of a measured line in one look. */
+export interface TextSegment extends RunLook {
+  text: string;
+  /** Offset from the line's start (the line's `dx`), in points. */
+  dx: number;
+  width: number;
 }
 
 /**
@@ -58,6 +89,8 @@ export interface TextParagraph {
   lines: TextLine[];
   /** A link target; painters that cannot carry links (the inert SVG) draw the text only. */
   link?: string;
+  /** The paragraph as styled runs that join to `text`; absent for plain text. */
+  runs?: TextRun[];
 }
 
 export type TextRole =
@@ -81,6 +114,17 @@ export interface TextElement extends Frame {
   paragraphs: TextParagraph[];
   /** Height the paragraphs need, in points; may exceed `h` (that is a finding). */
   usedHeight: number;
+  /** A soft drop shadow, for text set over a photograph. */
+  shadow?: TextShadow;
+}
+
+export interface TextShadow {
+  color: string;
+  /** Blur radius, offsets in points; opacity 0 to 1. */
+  blur: number;
+  dx: number;
+  dy: number;
+  opacity: number;
 }
 
 /**

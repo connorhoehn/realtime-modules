@@ -3,11 +3,12 @@
 // Pure and deterministic: no file system, network, clock or randomness, so the
 // same spec, theme and metrics give deep-equal scenes, in Node or a browser.
 
-import { deckSources, type DeckSlide, type DeckSource, type DeckSpec } from '../DeckSpec';
+import { deckSources, plainSlide, plainText, type DeckSlide, type DeckSource, type DeckSpec } from '../DeckSpec';
 import { SOURCES_SLIDE_ID, SOURCES_SLIDE_TITLE } from '../theme';
 import { footerElements, footerLine, type LayoutContext, type LayoutOptions, type SourcesSlide } from './layouts';
 import { Measurer, type FontMetrics } from './metrics';
 import { RICH_LAYOUTS, richSources } from './rich';
+import { applyRuns, collectRuns, type RunsByText } from './emphasis';
 import { STAGE_HEIGHT, STAGE_WIDTH, type DeckLayout, type DrawnElement, type LayoutFinding, type Scene, type SceneElement } from './scene';
 import { layoutThemeOf, themeSpecOf, type LayoutTheme } from './rules';
 import type { DeckThemeSpec } from './themes';
@@ -35,15 +36,19 @@ export function layoutDeck(spec: DeckSpec, themeIn: DeckThemeSpec | LayoutTheme,
   const findings: LayoutFinding[] = [];
   const m = new Measurer(fonts);
   const total = spec.slides.length + 1;
+  // Runs are keyed by their plain text, deck-wide: an agenda listing a slide's styled title styles it too.
+  const runs: RunsByText = collectRuns(spec.slides.flatMap((s) => [s.title, ...(s.bullets ?? [])]));
   const scene = (id: string, index: number, title: string, notes: string, build: (ctx: LayoutContext) => SceneElement[]): Scene => {
     const ctx: LayoutContext = { m, theme, deckTheme, spec, options, findings, slideId: id };
     const elements = build(ctx);
+    const background = ctx.background ?? theme.background;
+    applyRuns({ m, elements, background, theme: deckTheme, runs, findings, slideId: id });
     elements.push(...footerElements(ctx, footerLine(deckTheme, spec.title, index + 1, total)));
-    return { id, index, title, notes, background: ctx.background ?? theme.background, elements };
+    return { id, index, title, notes, background, elements };
   };
 
   const scenes = spec.slides.map((slide, index) =>
-    scene(slide.id, index, slide.title, notesFor(slide), (ctx) => RICH_LAYOUTS[slide.layout](ctx, slide)));
+    scene(slide.id, index, plainText(slide.title), notesFor(slide), (ctx) => RICH_LAYOUTS[slide.layout](ctx, plainSlide(slide))));
 
   const sources = deckSources(spec);
   const closing: SourcesSlide = { id: SOURCES_SLIDE_ID, layout: 'sources', title: SOURCES_SLIDE_TITLE, eyebrow: 'Grounded in', sources };
@@ -56,7 +61,10 @@ export function layoutDeck(spec: DeckSpec, themeIn: DeckThemeSpec | LayoutTheme,
 export function sceneFaces(scene: Scene): string[] {
   const faces = new Set<string>();
   const visit = (e: SceneElement | DrawnElement): void => {
-    if (e.kind === 'text') faces.add(`${e.font.embedded}|${e.style}`);
+    if (e.kind === 'text') {
+      faces.add(`${e.font.embedded}|${e.style}`);
+      if (e.paragraphs.some((p) => p.lines.some((l) => l.segments?.some((s) => s.bold)))) faces.add(`${e.font.embedded}|bold`);
+    }
     else if (e.kind === 'chart') { for (const p of e.parts) visit(p); }
     else if (e.kind === 'table') { for (const p of e.parts) visit(p); }
   };

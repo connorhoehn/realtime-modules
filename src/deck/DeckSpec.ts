@@ -159,12 +159,42 @@ export interface DeckClosing {
   contact?: string;
 }
 
+/**
+ * How a run of text stands out. `highlight` paints a tinted band behind it,
+ * `accent` sets it in the accent colour, `gradient` in an accent gradient,
+ * `outline` draws it as an outline; a colour that would fail contrast on its
+ * fill falls back to the text colour set in bold.
+ */
+export type DeckEmphasis = 'highlight' | 'accent' | 'bold' | 'underline' | 'outline' | 'gradient';
+export const DECK_EMPHASES: readonly DeckEmphasis[] = ['highlight', 'accent', 'bold', 'underline', 'outline', 'gradient'];
+
+/** A piece of a title or bullet, with an optional emphasis. Runs join with no separator, so spaces belong in the text. */
+export interface DeckRun {
+  text: string;
+  emphasis?: DeckEmphasis;
+}
+
+/** A title or bullet: plain text, or runs. */
+export type DeckText = string | DeckRun[];
+
+/** The text a reader sees: runs joined, whitespace collapsed. */
+export function plainText(t: DeckText | undefined): string {
+  if (t === undefined) return '';
+  const raw = typeof t === 'string' ? t : t.map((r) => r.text).join('');
+  return raw.replace(/\s+/g, ' ').trim();
+}
+
+/** The runs of a text, or undefined when it is a plain string. */
+export function textRuns(t: DeckText | undefined): DeckRun[] | undefined {
+  return Array.isArray(t) ? t : undefined;
+}
+
 export interface DeckSlide {
   id: string;
   layout: SlideLayout;
-  title: string;
+  title: DeckText;
   eyebrow?: string;
-  bullets?: string[];
+  bullets?: DeckText[];
   columns?: [string[], string[]];
   chart?: DeckChart;
   quote?: DeckQuote;
@@ -182,6 +212,15 @@ export interface DeckSlide {
   funnel?: DeckFunnelStage[];
   notes?: string;
   sources: DeckSource[];
+}
+
+/** A slide with its title and bullets as plain strings: what the layouts set. */
+export type PlainSlide = Omit<DeckSlide, 'title' | 'bullets'> & { title: string; bullets?: string[] };
+
+/** The slide with runs flattened to plain text (layout, notes, capacity and older renderers read this). */
+export function plainSlide(slide: DeckSlide): PlainSlide {
+  const { title, bullets, ...rest } = slide;
+  return { ...rest, title: plainText(title), ...(bullets ? { bullets: bullets.map((b) => plainText(b)) } : {}) };
 }
 
 export interface DeckSpec {
@@ -404,9 +443,8 @@ function validateSlide(raw: unknown, index: number, seenIds: Set<string>, errors
   const layout = typeof raw.layout === 'string' ? raw.layout : '';
   if (!LAYOUTS.has(layout)) errors.push(`${at}.layout: must be one of ${[...LAYOUTS].join(', ')}`);
 
-  const title = clean(raw.title);
-  if (!title) errors.push(`${at}.title: required`);
-  else if (title.length > MAX_TITLE_CHARS) errors.push(`${at}.title: longer than ${MAX_TITLE_CHARS} characters`);
+  const title = raw.title === undefined ? undefined : validateText(raw.title, `${at}.title`, MAX_TITLE_CHARS, errors);
+  if (raw.title === undefined) errors.push(`${at}.title: required`);
 
   const eyebrow = clean(raw.eyebrow);
   if (raw.eyebrow !== undefined && !eyebrow) errors.push(`${at}.eyebrow: must be a non-empty string when present`);
@@ -415,7 +453,7 @@ function validateSlide(raw: unknown, index: number, seenIds: Set<string>, errors
   const notes = cleanMultiline(raw.notes);
   if (notes && notes.length > MAX_NOTES_CHARS) errors.push(`${at}.notes: longer than ${MAX_NOTES_CHARS} characters`);
 
-  const bullets = raw.bullets === undefined ? undefined : validateBullets(raw.bullets, `${at}.bullets`, errors);
+  const bullets = raw.bullets === undefined ? undefined : validateTextList(raw.bullets, `${at}.bullets`, errors);
   const columns = raw.columns === undefined ? undefined : validateColumns(raw.columns, at, errors);
   const chart = raw.chart === undefined ? undefined : validateChart(raw.chart, `${at}.chart`, errors);
   const quote = raw.quote === undefined ? undefined : validateQuote(raw.quote, `${at}.quote`, errors);
@@ -490,6 +528,50 @@ function validateSlide(raw: unknown, index: number, seenIds: Set<string>, errors
     ...(notes ? { notes } : {}),
     sources,
   };
+}
+
+const RUN_KEYS: ReadonlySet<string> = new Set(['text', 'emphasis']);
+
+/**
+ * A title or bullet: a string, or an array of runs. Caps apply to the joined
+ * plain text. Runs keep their spaces (only line breaks and tabs become
+ * spaces), so "Grow " + "faster" reads "Grow faster".
+ */
+function validateText(raw: unknown, at: string, maxChars: number, errors: string[]): DeckText | undefined {
+  if (typeof raw === 'string') {
+    const text = clean(raw);
+    if (!text) { errors.push(`${at}: must be a non-empty string`); return undefined; }
+    if (text.length > maxChars) { errors.push(`${at}: longer than ${maxChars} characters`); return undefined; }
+    return text;
+  }
+  if (!Array.isArray(raw)) { errors.push(`${at}: expected a string or an array of runs`); return undefined; }
+  if (!raw.length) { errors.push(`${at}: an array of runs must not be empty`); return undefined; }
+  const runs: DeckRun[] = [];
+  let ok = true;
+  raw.forEach((r, i) => {
+    if (!isObject(r)) { errors.push(`${at}[${i}]: expected a run { text, emphasis? }`); ok = false; return; }
+    for (const key of unknownKeys(r, RUN_KEYS)) { errors.push(`${at}[${i}]: unknown field '${key}'`); ok = false; }
+    if (typeof r.text !== 'string' || !r.text.trim()) { errors.push(`${at}[${i}].text: must be a non-empty string`); ok = false; return; }
+    if (r.emphasis !== undefined && !(DECK_EMPHASES as readonly unknown[]).includes(r.emphasis)) {
+      errors.push(`${at}[${i}].emphasis: must be one of ${DECK_EMPHASES.join(', ')}`); ok = false; return;
+    }
+    runs.push({ text: r.text.replace(/[\t\r\n]+/g, ' '), ...(r.emphasis ? { emphasis: r.emphasis as DeckEmphasis } : {}) });
+  });
+  if (!ok) return undefined;
+  const plain = plainText(runs);
+  if (plain.length > maxChars) { errors.push(`${at}: longer than ${maxChars} characters`); return undefined; }
+  return runs;
+}
+
+function validateTextList(raw: unknown, at: string, errors: string[]): DeckText[] {
+  if (!Array.isArray(raw)) { errors.push(`${at}: expected an array of strings or runs`); return []; }
+  if (raw.length > MAX_BULLETS_PER_SLIDE) errors.push(`${at}: ${raw.length} bullets, the cap is ${MAX_BULLETS_PER_SLIDE}`);
+  const out: DeckText[] = [];
+  raw.slice(0, MAX_BULLETS_PER_SLIDE).forEach((item, index) => {
+    const t = validateText(item, `${at}[${index}]`, MAX_BULLET_CHARS, errors);
+    if (t !== undefined) out.push(t);
+  });
+  return out;
 }
 
 function validateBullets(raw: unknown, at: string, errors: string[]): string[] {

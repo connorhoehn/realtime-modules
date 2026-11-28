@@ -1,6 +1,6 @@
 // The layouts, each written once: a function from a slide to elements in regions.
 
-import type { DeckSlide, DeckSource, DeckSpec, SlideLayout } from '../DeckSpec';
+import type { PlainSlide, DeckSource, DeckSpec, SlideLayout } from '../DeckSpec';
 import { layoutChart, layoutTable } from './chart';
 import type { Measurer } from './metrics';
 import type { Frame, LayoutFinding, RectElement, SceneElement, TableCell, TextElement } from './scene';
@@ -94,7 +94,7 @@ function centreIn(box: TextElement, region: Frame): TextElement {
   return { ...box, y: r2(region.y + (region.h - box.usedHeight) / 2), h: box.usedHeight };
 }
 
-const cover = (kind: TitleKind, withSubtitle: boolean): LayoutFn<DeckSlide> => (ctx, slide) => {
+const cover = (kind: TitleKind, withSubtitle: boolean): LayoutFn<PlainSlide> => (ctx, slide) => {
   const { elements } = furniture(ctx, slide, kind);
   let standfirstY = GEOMETRY.body.y;
   if (withSubtitle && ctx.spec.subtitle) {
@@ -113,7 +113,7 @@ const cover = (kind: TitleKind, withSubtitle: boolean): LayoutFn<DeckSlide> => (
 };
 
 /** The 0.152 layouts (plain furniture, no style), kept for reference; `layoutDeck` uses `RICH_LAYOUTS`. */
-export const PLAIN_LAYOUTS: Partial<Record<SlideLayout, LayoutFn<DeckSlide>>> = {
+export const PLAIN_LAYOUTS: Partial<Record<SlideLayout, LayoutFn<PlainSlide>>> = {
   'key-figures': (ctx, slide) => NEW_LAYOUTS['key-figures'](ctx, slide),
   table: (ctx, slide) => NEW_LAYOUTS.table(ctx, slide),
   comparison: (ctx, slide) => NEW_LAYOUTS.comparison(ctx, slide),
@@ -226,7 +226,7 @@ function tableShares(ctx: LayoutContext, rows: string[][]): number[] {
   return widths.map((w) => w / total);
 }
 
-export const NEW_LAYOUTS: Record<'key-figures' | 'table' | 'comparison' | 'timeline' | 'agenda' | 'closing', LayoutFn<DeckSlide>> = {
+export const NEW_LAYOUTS: Record<'key-figures' | 'table' | 'comparison' | 'timeline' | 'agenda' | 'closing', LayoutFn<PlainSlide>> = {
   'key-figures'(ctx, slide) {
     const { elements } = furniture(ctx, slide, 'content');
     const figures = slide.figures ?? [];

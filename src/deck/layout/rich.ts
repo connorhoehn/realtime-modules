@@ -11,7 +11,7 @@
 // - body text never shrinks; hero numbers and titles step down to fit, and
 //   anything still too big is an overflow finding.
 
-import type { DeckFigure, DeckItem, DeckSlide } from '../DeckSpec';
+import type { DeckFigure, DeckItem, PlainSlide } from '../DeckSpec';
 import { layoutChart, layoutTable } from './chart';
 import { iconElement, isIconName } from './icons';
 import type { PathCommand } from './path';
@@ -402,7 +402,7 @@ function panelGlyph(ctx: LayoutContext, icon: string): SceneElement[] {
   return [iconElement(icon, r2(W - panelW / 2 - g / 2 + 4), r2(STAGE_HEIGHT / 2 - g / 2), g, inkOn(panel, [L.c.accent, L.c.background], true))];
 }
 
-const cover: LayoutFn<DeckSlide> = (ctx, slide) => {
+const cover: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const F = field(ctx, 'cover');
   const ts = ctx.deckTheme.typeScale;
@@ -428,7 +428,7 @@ const cover: LayoutFn<DeckSlide> = (ctx, slide) => {
   return out;
 };
 
-const divider: LayoutFn<DeckSlide> = (ctx, slide) => {
+const divider: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const F = field(ctx, 'divider');
   const ts = ctx.deckTheme.typeScale;
@@ -446,7 +446,7 @@ const divider: LayoutFn<DeckSlide> = (ctx, slide) => {
   return out;
 };
 
-const closing: LayoutFn<DeckSlide> = (ctx, slide) => {
+const closing: LayoutFn<PlainSlide> = (ctx, slide) => {
   const c = slide.closing;
   const L = lookOf(ctx);
   const F = field(ctx, 'closing');
@@ -479,7 +479,7 @@ const closing: LayoutFn<DeckSlide> = (ctx, slide) => {
   return out;
 };
 
-const bigQuote: LayoutFn<DeckSlide> = (ctx, slide) => {
+const bigQuote: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const F = field(ctx, 'quote');
   const q = slide.quote;
@@ -513,7 +513,7 @@ function bulletRows(ctx: LayoutContext, region: string, items: string[], f: Fram
   return [fill(ctx, region, f, items, { size: base, max: Math.max(base, ts.subtitle.size + 6), maxGap: 48, color: inkOn(on, [L.c.text]), bullets: true, gap: RG.bulletGap, pitch: RG.bulletPitch }, 'bullet')];
 }
 
-const bulletsLayout: LayoutFn<DeckSlide> = (ctx, slide) => {
+const bulletsLayout: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const out = heading(ctx, slide);
   const B = bodyRegion(ctx);
@@ -532,7 +532,7 @@ const bulletsLayout: LayoutFn<DeckSlide> = (ctx, slide) => {
   return out;
 };
 
-const twoColumn: LayoutFn<DeckSlide> = (ctx, slide) => {
+const twoColumn: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const out = heading(ctx, slide);
   const B = bodyRegion(ctx);
@@ -546,7 +546,7 @@ const twoColumn: LayoutFn<DeckSlide> = (ctx, slide) => {
   return out;
 };
 
-const chartLayout: LayoutFn<DeckSlide> = (ctx, slide) => {
+const chartLayout: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const out = heading(ctx, slide);
   const B = bodyRegion(ctx);
@@ -572,7 +572,7 @@ const chartLayout: LayoutFn<DeckSlide> = (ctx, slide) => {
   return out;
 };
 
-const quoteLayout: LayoutFn<DeckSlide> = (ctx, slide) => {
+const quoteLayout: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const out = heading(ctx, slide);
   const B = bodyRegion(ctx);
@@ -593,7 +593,7 @@ const quoteLayout: LayoutFn<DeckSlide> = (ctx, slide) => {
   return out;
 };
 
-const imageLayout: LayoutFn<DeckSlide> = (ctx, slide) => {
+const imageLayout: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const out = heading(ctx, slide);
   const B = bodyRegion(ctx);
@@ -640,7 +640,7 @@ function figureTile(ctx: LayoutContext, f: Frame, fig: DeckFigure, i: number, ba
   return out;
 }
 
-const keyFigures: LayoutFn<DeckSlide> = (ctx, slide) => {
+const keyFigures: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const out = heading(ctx, slide);
   const B = bodyRegion(ctx);
@@ -652,7 +652,7 @@ const keyFigures: LayoutFn<DeckSlide> = (ctx, slide) => {
   return out;
 };
 
-const tableLayout: LayoutFn<DeckSlide> = (ctx, slide) => {
+const tableLayout: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const out = heading(ctx, slide);
   if (!slide.table) return out;
@@ -680,7 +680,7 @@ function themedTable(ctx: LayoutContext, L: Look, rows: TableCell[][], colShares
   return layoutTable(ctx, ctx.theme, inked, colShares, f2(f), band, { zebra: L.style === 'minimal' ? null : zebra, headerRule: L.style === 'minimal' ? L.c.text : null, fontSize: fs, padding });
 }
 
-const comparison: LayoutFn<DeckSlide> = (ctx, slide) => {
+const comparison: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const out = heading(ctx, slide);
   const c = slide.comparison;
@@ -714,7 +714,7 @@ const comparison: LayoutFn<DeckSlide> = (ctx, slide) => {
   return out;
 };
 
-const timeline: LayoutFn<DeckSlide> = (ctx, slide) => {
+const timeline: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const out = heading(ctx, slide);
   const steps = slide.timeline ?? [];
@@ -763,7 +763,7 @@ const timeline: LayoutFn<DeckSlide> = (ctx, slide) => {
   return out;
 };
 
-const agenda: LayoutFn<DeckSlide> = (ctx, slide) => {
+const agenda: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const out = heading(ctx, slide);
   const a = slide.agenda;
@@ -830,7 +830,7 @@ function itemCard(ctx: LayoutContext, f: Frame, item: DeckItem, region: string, 
   return out;
 }
 
-const cards: LayoutFn<DeckSlide> = (ctx, slide) => {
+const cards: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const out = heading(ctx, slide);
   const items = slide.items ?? [];
@@ -842,7 +842,7 @@ const cards: LayoutFn<DeckSlide> = (ctx, slide) => {
   return out;
 };
 
-const processLayout: LayoutFn<DeckSlide> = (ctx, slide) => {
+const processLayout: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const out = heading(ctx, slide);
   const items = slide.items ?? [];
@@ -887,7 +887,7 @@ const processLayout: LayoutFn<DeckSlide> = (ctx, slide) => {
   return out;
 };
 
-const matrix: LayoutFn<DeckSlide> = (ctx, slide) => {
+const matrix: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const out = heading(ctx, slide);
   const m = slide.matrix;
@@ -928,7 +928,7 @@ const matrix: LayoutFn<DeckSlide> = (ctx, slide) => {
   return out;
 };
 
-const bigNumber: LayoutFn<DeckSlide> = (ctx, slide) => {
+const bigNumber: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const out = heading(ctx, slide);
   const B = bodyRegion(ctx);
@@ -959,7 +959,7 @@ const bigNumber: LayoutFn<DeckSlide> = (ctx, slide) => {
   return out;
 };
 
-const imageText: LayoutFn<DeckSlide> = (ctx, slide) => {
+const imageText: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const side = slide.image?.side ?? 'left';
   const W = STAGE_WIDTH;
@@ -977,7 +977,7 @@ const imageText: LayoutFn<DeckSlide> = (ctx, slide) => {
   return out;
 };
 
-const imageFull: LayoutFn<DeckSlide> = (ctx, slide) => {
+const imageFull: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const ts = ctx.deckTheme.typeScale;
   const out = imageSlot(ctx, { x: 0, y: 0, w: STAGE_WIDTH, h: STAGE_HEIGHT }, slide.image, 'image');
@@ -989,6 +989,7 @@ const imageFull: LayoutFn<DeckSlide> = (ctx, slide) => {
   // The ink is checked against the worst case: the scrim over a white or black picture.
   const worst = [mixHex(scrim, '#FFFFFF', 0.14), mixHex(scrim, '#000000', 0.14)];
   const ink = [L.c.background, '#FFFFFF', '#111111'].find((c) => worst.every((w) => contrastRatio(c, w) >= 4.5)) ?? '#FFFFFF';
+  const first = out.length;
   if (slide.eyebrow) out.push(put(ctx, 'eyebrow', { x: L.margin, y: bandY + 54, w: STAGE_WIDTH - 2 * L.margin, h: 16 }, slide.eyebrow.toUpperCase(), { size: 12, style: 'bold', color: ink, letterSpacing: 2, role: 'eyebrow', pitch: 16 / 12 }));
   const tb = fitTitle(ctx, { frame: f2({ x: L.margin, y: bandY + 78, w: STAGE_WIDTH * 0.78, h: ts.display.size * 1.1 * 2 }), role: 'title', font: L.head, style: ts.display.weight, color: ink }, slide.title, titleSteps(ts).section);
   out.push(tb);
@@ -996,11 +997,14 @@ const imageFull: LayoutFn<DeckSlide> = (ctx, slide) => {
     const y = tb.y + tb.usedHeight + 10;
     out.push(put(ctx, 'standfirst', { x: L.margin, y, w: STAGE_WIDTH * 0.78, h: RG.bodyBottom + 4 - y }, slide.bullets[0]!, { size: ts.subtitle.size, color: ink, pitch: 1.3 }));
   }
+  // A soft shadow lifts the words off the photograph wherever the scrim thins.
+  const shadow = { color: L.dark ? '#000000' : mixHex(scrim, '#000000', 0.5), blur: 8, dx: 0, dy: 2, opacity: 0.45 };
+  for (let i = first; i < out.length; i += 1) { const e = out[i]!; if (e.kind === 'text') out[i] = { ...e, shadow }; }
   ctx.footerColor = ink;
   return out;
 };
 
-const people: LayoutFn<DeckSlide> = (ctx, slide) => {
+const people: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const out = heading(ctx, slide);
   const list = slide.people ?? [];
@@ -1051,7 +1055,7 @@ const people: LayoutFn<DeckSlide> = (ctx, slide) => {
   return out;
 };
 
-const funnel: LayoutFn<DeckSlide> = (ctx, slide) => {
+const funnel: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const out = heading(ctx, slide);
   const stages = slide.funnel ?? [];
@@ -1082,7 +1086,7 @@ const funnel: LayoutFn<DeckSlide> = (ctx, slide) => {
   return out;
 };
 
-const kpi: LayoutFn<DeckSlide> = (ctx, slide) => {
+const kpi: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const out = heading(ctx, slide);
   const B = bodyRegion(ctx);
@@ -1112,7 +1116,7 @@ const kpi: LayoutFn<DeckSlide> = (ctx, slide) => {
 };
 
 /** Every layout key, designed. */
-export const RICH_LAYOUTS: Record<DeckSlide['layout'], LayoutFn<DeckSlide>> = {
+export const RICH_LAYOUTS: Record<PlainSlide['layout'], LayoutFn<PlainSlide>> = {
   title: cover,
   section: divider,
   bullets: bulletsLayout,

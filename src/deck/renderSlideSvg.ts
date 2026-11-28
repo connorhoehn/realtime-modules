@@ -18,6 +18,8 @@
 import {
   deckSources,
   type DeckSlide,
+  type PlainSlide,
+  plainSlide,
   type DeckSpec,
 } from './DeckSpec';
 import {
@@ -190,7 +192,7 @@ function chartSvg(chart: NonNullable<DeckSlide['chart']>, palette: DeckPalette, 
   return parts.join('');
 }
 
-function bodySvg(slide: DeckSlide, spec: DeckSpec, palette: DeckPalette): string {
+function bodySvg(slide: PlainSlide, spec: DeckSpec, palette: DeckPalette): string {
   const box = { x: MARGIN, y: px(BODY_Y_IN) + 18, w: CONTENT_WIDTH, h: px(BODY_HEIGHT_IN) };
   switch (slide.layout) {
     case 'title':
@@ -294,7 +296,7 @@ export function renderSlideSvg(spec: DeckSpec, index: number): string {
     });
   }
 
-  const slide = spec.slides[index]!;
+  const slide = plainSlide(spec.slides[index]!);
   return frame(spec, palette, bodySvg(slide, spec, palette), {
     ...(slide.eyebrow ? { eyebrow: slide.eyebrow } : {}),
     title: slide.title,

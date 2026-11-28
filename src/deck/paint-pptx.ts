@@ -22,7 +22,7 @@
 // with a cover crop (srcRect), from the bytes the host passes in `images`.
 
 import * as PptxGenJSModule from 'pptxgenjs';
-import type { ChartElement, DeckLayout, ImageElement, PathElement, SceneElement, TableElement, TextElement } from './layout/scene';
+import type { ChartElement, DeckLayout, ImageElement, PathElement, SceneElement, TableElement, TextElement, TextRun } from './layout/scene';
 import { base64, imageFor, imageSize, type DeckImageSet } from './paint-images';
 
 // Resolve the pptxgenjs class under both CommonJS and NodeNext typings (as renderPptx does).
@@ -45,17 +45,33 @@ export interface PaintPptxOptions {
 const inch = (pt: number): number => pt / 72;
 const bare = (color: string): string => color.replace('#', '').toUpperCase();
 
+/** pptxgenjs run options for a styled piece; gradient and outline-only carry a `lang` sentinel that applyRunEffects rewrites. */
+function runOptions(r: TextRun): Record<string, unknown> {
+  return {
+    ...(r.bold ? { bold: true } : {}),
+    ...(r.color ? { color: bare(r.color) } : {}),
+    ...(r.underline ? { underline: { style: 'sng' } } : {}),
+    ...(r.highlight ? { highlight: bare(r.highlight) } : {}),
+    ...(r.outline ? { outline: { size: 1, color: bare(r.color ?? '#000000') }, lang: 'x-outline' } : {}),
+    ...(r.to && r.color ? { lang: `x-grad-${bare(r.color)}-${bare(r.to)}` } : {}),
+  };
+}
+
 function addText(slide: Slide, t: TextElement): void {
   const last = t.paragraphs.length - 1;
-  const runs = t.paragraphs.map((p, i) => ({
-    text: p.text,
-    options: {
-      breakLine: i < last,
+  const runs = t.paragraphs.flatMap((p, i) => {
+    const para = {
       ...(p.bullet ? { bullet: { code: '2022', indent: p.bullet.indent } } : {}),
       ...(p.spaceBefore ? { paraSpaceBefore: p.spaceBefore } : {}),
       ...(p.link ? { hyperlink: { url: p.link } } : {}),
-    },
-  }));
+    };
+    const pieces = p.runs?.length ? p.runs : [{ text: p.text }];
+    return pieces.map((r, j) => ({
+      text: r.text,
+      options: { ...para, ...runOptions(r), breakLine: i < last && j === pieces.length - 1 },
+    }));
+  });
+  const sh = t.shadow;
   slide.addText(runs, {
     x: inch(t.x), y: inch(t.y), w: inch(t.w), h: inch(t.h),
     fontFace: t.font.office, fontSize: t.size,
@@ -64,7 +80,25 @@ function addText(slide: Slide, t: TextElement): void {
     margin: 0, valign: 'top', align: t.align,
     lineSpacing: t.lineHeight,
     ...(t.letterSpacing ? { charSpacing: t.letterSpacing } : {}),
+    ...(sh ? { shadow: { type: 'outer', blur: sh.blur, offset: Math.hypot(sh.dx, sh.dy), angle: Math.round((Math.atan2(sh.dy, sh.dx) * 180) / Math.PI), color: bare(sh.color), opacity: sh.opacity } } : {}),
     fit: 'shrink',
+  });
+}
+
+/**
+ * Turns the run sentinels into native DrawingML: `x-grad-FROM-TO` swaps the
+ * run's solid fill for a gradient, `x-outline` swaps it for no fill (the
+ * outline stays). Both restore lang="en-US".
+ */
+export function applyRunEffects(xml: string): string {
+  return xml.replace(/<a:rPr\b[^>]*lang="x-(grad-([0-9A-F]{6})-([0-9A-F]{6})|outline)"[^>]*>(?:(?!<\/a:rPr>)[\s\S])*<\/a:rPr>/g, (rpr, _k: string, from?: string, to?: string) => {
+    const fill = from && to
+      ? `<a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="${from}"/></a:gs><a:gs pos="100000"><a:srgbClr val="${to}"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/></a:gradFill>`
+      : '<a:noFill/>';
+    const out = rpr.replace(/lang="x-[^"]*"(?: altLang="en-US")?/, 'lang="en-US"');
+    // The glyph fill follows the outline's <a:ln>, which has a fill of its own.
+    const cut = out.includes('</a:ln>') ? out.indexOf('</a:ln>') + '</a:ln>'.length : 0;
+    return out.slice(0, cut) + out.slice(cut).replace(/<a:solidFill>(?:(?!<\/a:solidFill>)[\s\S])*<\/a:solidFill>/, fill);
   });
 }
 
@@ -234,7 +268,7 @@ async function applyKerningPolicy(bytes: Buffer): Promise<Buffer> {
   const zip = await JSZip.loadAsync(bytes);
   for (const name of Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort()) {
     const xml = await zip.file(name)!.async('string');
-    zip.file(name, applyGradients(xml.replace(/<a:rPr\b(?![^>]*\bkern=)/g, '<a:rPr kern="100"')));
+    zip.file(name, applyRunEffects(applyGradients(xml.replace(/<a:rPr\b(?![^>]*\bkern=)/g, '<a:rPr kern="100"'))));
   }
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 }
