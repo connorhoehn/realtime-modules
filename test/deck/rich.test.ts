@@ -5,7 +5,7 @@ import JSZip from 'jszip';
 import { validateDeckSpec, type DeckSpec } from '../../src/deck/DeckSpec';
 import { loadBundledFonts } from '../../src/deck/fonts';
 import {
-  DECK_STYLES, STAGE_HEIGHT, STAGE_WIDTH, builtinTheme, deckThemeFromTokens, iconElement, isIconName, layoutDeck, parsePath, pathData,
+  DECK_STYLES, ICON_CATALOGUE, ICON_CATEGORIES, ICON_NAMES, STAGE_HEIGHT, STAGE_WIDTH, builtinTheme, deckThemeFromTokens, iconElement, isIconName, layoutDeck, parsePath, pathData,
   slideCapacity, styledTheme, transformPath, validateDeckTheme, type DeckThemeSpec, type SceneElement,
 } from '../../src/deck/layout';
 import { paintPptx } from '../../src/deck/paint-pptx';
@@ -59,6 +59,22 @@ describe('icons', () => {
     const e = iconElement('rocket', 10, 20, 48, '#123456');
     expect(e).toMatchObject({ kind: 'path', x: 10, y: 20, w: 48, h: 48, icon: 'rocket', fill: null, stroke: { color: '#123456' } });
     expect(e.commands.length).toBeGreaterThan(2);
+  });
+
+  it('the catalogue has one row per bundled icon, about 120 business icons, each labelled, categorised and searchable', () => {
+    expect(ICON_NAMES.length).toBeGreaterThanOrEqual(120);
+    expect(ICON_CATALOGUE.map((r) => r.name).sort()).toEqual([...ICON_NAMES].sort());
+    for (const row of ICON_CATALOGUE) {
+      expect(row.label).toMatch(/^[A-Z]/);
+      expect(ICON_CATEGORIES).toContain(row.category);
+      expect(row.keywords.length).toBeGreaterThan(0);
+    }
+    expect(ICON_CATALOGUE.filter((r) => r.keywords.includes('growth')).map((r) => r.name)).toEqual(expect.arrayContaining(['trending-up', 'rocket']));
+    // Every glyph parses and stays inside its 24-unit box.
+    for (const name of ICON_NAMES) {
+      const e = iconElement(name, 0, 0, 24, '#000000');
+      for (const c of e.commands) if (c.op !== 'Z') { expect(c.x).toBeGreaterThanOrEqual(-0.5); expect(c.x).toBeLessThanOrEqual(24.5); }
+    }
   });
 });
 

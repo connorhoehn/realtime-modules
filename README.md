@@ -199,3 +199,5 @@ The hooks exported from `./client`. Hooks that take a channel subscribe and unsu
 ## License
 
 MIT. See [LICENSE](./LICENSE).
+
+The deck engine bundles icons from [Lucide](https://lucide.dev) 0.460.0 (ISC licence, with portions from Feather under MIT; see [assets/icons/LUCIDE-LICENSE](./assets/icons/LUCIDE-LICENSE)), redrawn as path data in `src/deck/layout/icon-data.ts`, and the Gelasio, Carlito and Liberation fonts under their own licences in `assets/fonts`.
