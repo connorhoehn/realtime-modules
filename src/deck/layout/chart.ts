@@ -2,7 +2,6 @@
 // for SVG and PDF, from the same decisions.
 
 import type { DeckChart } from '../DeckSpec';
-import type { Measurer } from './metrics';
 import type { ChartElement, DrawnElement, Frame, TableCell, TableElement } from './scene';
 import { RULES, type LayoutTheme } from './rules';
 import { EPSILON, label, r2, setText, type FitContext } from './text';

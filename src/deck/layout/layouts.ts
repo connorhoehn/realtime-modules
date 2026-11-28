@@ -376,7 +376,7 @@ export const NEW_LAYOUTS: Record<'key-figures' | 'table' | 'comparison' | 'timel
     const c = slide.closing;
     if (!c) return elements;
     const body = GEOMETRY.body;
-    const { title, body: bodyType, caption } = ctx.deckTheme.typeScale;
+    const { title, caption } = ctx.deckTheme.typeScale;
     const linePitch = title.size * 1.2;
     const line = boxed(ctx, 'closing line', {
       frame: { x: body.x, y: body.y, w: body.w, h: linePitch * G.closingLineLines }, role: 'subtitle', font: ctx.theme.font, style: 'regular',

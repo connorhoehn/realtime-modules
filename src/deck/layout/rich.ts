@@ -84,7 +84,6 @@ export function inkOn(fill: string, prefs: string[], large = false): string {
 }
 
 const f2 = (f: Frame): Frame => ({ x: r2(f.x), y: r2(f.y), w: r2(f.w), h: r2(f.h) });
-const content = (L: Look) => STAGE_WIDTH - 2 * L.margin;
 
 /** The title zone of a content slide under `theme`: two title lines tall, on the grid's margins. */
 export function richTitleZone(theme: DeckThemeSpec): Frame {
@@ -849,7 +848,6 @@ const processLayout: LayoutFn<DeckSlide> = (ctx, slide) => {
   const items = slide.items ?? [];
   if (!items.length) return out;
   const B = bodyRegion(ctx);
-  const ts = ctx.deckTheme.typeScale;
   const n = items.length;
   const chevH = 64;
   const tip = 22;

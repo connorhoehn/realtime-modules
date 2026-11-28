@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Deck layouts size to their content. Short text grows above the type scale's base size (never below it) and lists open their gaps to fill the region; timeline, process and people blocks are sized to their tallest card and centred; item cards anchor their title and text to the card's foot; a short quote sits in a card sized to it. Narrow timeline and card text steps down to 80% rather than break inside a word. A pull-quote mark is drawn as two filled paths, so it is native geometry in every painter.
+- `slideCapacity` reads the designed layouts' grid (`richBodyFrame`, `richTitleZone`, `fieldTextFrame`, all exported) and answers for all 23 layouts at their base sizes.
+- The .pptx is native, checked by unzipping the gallery deck (product theme, bold style): every icon is an `<a:custGeom>` shape named `Icon <name>` (19 icon shapes over 8 slides, plus the drawn arrows, chevrons and quote marks as custom geometry), every gradient is an `<a:gradFill>` (covers, dividers, the emphasised cards and the closing slide), and both charts are native chart parts (`ppt/charts/chart1.xml`, `chart2.xml`, referenced by `<c:chart>`), not pictures; the deck holds no `<p:pic>` until an image slot is given bytes. `test/deck/rich.test.ts` asserts the same.
+
 ## 0.152.0 — 2026-11-28
 
 A deck layout model and four painters over it. Additive: `./deck` (`renderPptx`, `renderSlideSvg`, `renderDeckPreview`, the validator and the limits) is unchanged, and nothing switches to the new model yet.
