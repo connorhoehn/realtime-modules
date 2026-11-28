@@ -20,4 +20,4 @@ export type { LayoutOptions } from './layouts';
 export { parsePath, transformPath, pathData, type PathCommand } from './path';
 export { ICON_NAMES, ICON_PATHS, type DeckIconName } from './icon-data';
 export { iconElement, isIconName } from './icons';
-export { RICH_LAYOUT_GEOMETRY } from './rich';
+export { RICH_LAYOUT_GEOMETRY, richBodyFrame, richTitleZone, fieldTextFrame } from './rich';

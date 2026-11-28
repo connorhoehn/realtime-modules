@@ -3,7 +3,7 @@
 import { validateDeckSpec, type DeckSpec } from '../../src/deck/DeckSpec';
 import { loadBundledFonts } from '../../src/deck/fonts';
 import {
-  GEOMETRY, STAGE_HEIGHT, STAGE_WIDTH, layoutDeck, layoutTheme, metricsFromTables, niceAxis, sceneFaces,
+  GEOMETRY, STAGE_HEIGHT, STAGE_WIDTH, builtinTheme, layoutDeck, richBodyFrame, richTitleZone, layoutTheme, metricsFromTables, niceAxis, sceneFaces,
   type DrawnElement, type FontMetrics, type Frame, type SceneElement, type TextElement,
 } from '../../src/deck/layout';
 import { Measurer } from '../../src/deck/layout/metrics';
@@ -66,7 +66,8 @@ describe('layoutDeck', () => {
       const foot = s.elements.at(-1) as TextElement;
       expect(foot.role).toBe('footer');
       expect(foot.paragraphs[0]!.text).toBe(`Platform review · ${s.index + 1} / ${scenes.length}`);
-      expect(s.background).toBe('#FFFFFF');
+      // The cover and the section divider are colour fields in the accent; every other slide is on the background.
+      expect(s.background).toBe(s.id === 's1' || s.id === 's5' ? '#6D4AFF' : '#FFFFFF');
       expect(s.notes).toContain('Sources:\n- ');
     }
     expect(scenes[5]!.notes.startsWith('Read the quote, then pause.\n\nSources:')).toBe(true);
@@ -74,19 +75,27 @@ describe('layoutDeck', () => {
 
   it('the short deck has no findings, and every element stays inside the stage and its region', () => {
     const { scenes, findings } = lay(shortDeck);
-    expect(findings).toEqual([]);
+    // The image slide has no asset: a placeholder is drawn and that is reported.
+    expect(findings).toEqual([expect.objectContaining({ slideId: 's7', kind: 'image-missing', region: 'image' })]);
+    const theme = layoutTheme('product');
+    const body = richBodyFrame(builtinTheme('product'));
+    const zone = richTitleZone(builtinTheme('product'));
+    const head = { ...zone, y: zone.y - 30, h: zone.h + 30 };
+    const fields = new Set(['s1', 's5']);
+    expect(theme.font.embedded).toBe('Carlito');
     const kinds = new Set<string>();
     for (const s of scenes) {
       for (const e of s.elements) {
         kinds.add(e.kind);
-        expect({ slide: s.id, kind: e.kind, inStage: inside(frameOf(e), STAGE) }).toEqual({ slide: s.id, kind: e.kind, inStage: true });
+        // The colour fields' decorative discs run off the edge on purpose; the painters clip to the stage.
+        if (!(fields.has(s.id) && e.kind === 'ellipse')) expect({ slide: s.id, kind: e.kind, inStage: inside(frameOf(e), STAGE) }).toEqual({ slide: s.id, kind: e.kind, inStage: true });
         if (e.kind === 'text') {
           expect({ slide: s.id, role: e.role, fits: textFits(e) }).toEqual({ slide: s.id, role: e.role, fits: true });
-          const region = e.role === 'title' ? GEOMETRY.title : e.role === 'eyebrow' ? GEOMETRY.eyebrow : e.role === 'footer' ? GEOMETRY.footer : e.role === 'subtitle' ? STAGE : GEOMETRY.body;
-          if (e.role !== 'subtitle') expect({ slide: s.id, role: e.role, inRegion: inside(e, region) }).toEqual({ slide: s.id, role: e.role, inRegion: true });
+          const region = e.role === 'title' || e.role === 'eyebrow' ? head : e.role === 'footer' ? GEOMETRY.footer : body;
+          if (!fields.has(s.id) && e.role !== 'subtitle') expect({ slide: s.id, role: e.role, inRegion: inside(e, region) }).toEqual({ slide: s.id, role: e.role, inRegion: true });
         }
         if (e.kind === 'chart' || e.kind === 'table') {
-          expect(inside(e, GEOMETRY.body)).toBe(true);
+          expect(inside(e, body)).toBe(true);
           for (const p of e.parts) {
             expect({ slide: s.id, part: p.kind, inParent: inside(frameOf(p), e) }).toEqual({ slide: s.id, part: p.kind, inParent: true });
             if (p.kind === 'text') expect(textFits(p)).toBe(true);
@@ -94,7 +103,7 @@ describe('layoutDeck', () => {
         }
       }
     }
-    expect([...kinds].sort()).toEqual(['chart', 'image', 'rect', 'table', 'text']);
+    expect([...kinds].sort()).toEqual(['chart', 'ellipse', 'image', 'line', 'path', 'rect', 'table', 'text']);
   });
 
   it('uses the theme font pair on every text element', () => {
@@ -108,20 +117,17 @@ describe('layoutDeck', () => {
 
   it('reports the long-text deck honestly: titles wrapped, bodies overflowing, nothing shrunk', () => {
     const { findings, scenes } = lay(longDeck);
-    expect(findings.map((f) => [f.slideId, f.kind, f.region])).toEqual([
-      ['l1', 'title-wrapped', 'title'],
-      ['l2', 'title-wrapped', 'title'],
-      ['l2', 'overflow', 'body'],
-      ['l3', 'title-wrapped', 'title'],
-      ['l3', 'overflow', 'left column'],
-      ['l3', 'overflow', 'right column'],
-      ['l5', 'title-wrapped', 'title'],
-      ['l5', 'overflow', 'chart caption'],
-    ]);
-    for (const f of findings.filter((x) => x.kind === 'overflow')) expect(f.byPoints).toBeGreaterThan(0);
+    // Region names with their numbers folded: each overflowing body is named, none is cut or shrunk.
+    const where = new Set(findings.map((f) => `${f.slideId} ${f.kind} ${f.region.replace(/\d+/g, 'n')}`));
+    expect([...where]).toEqual(expect.arrayContaining([
+      'l2 overflow bullet n', 'l3 overflow left column', 'l3 overflow right column', 'l5 overflow chart caption',
+    ]));
+    expect(findings.some((f) => f.kind === 'title-wrapped')).toBe(true);
+    // A title past its line limit is an overflow by lines; every other overflow says by how many points.
+    for (const f of findings.filter((x) => x.kind === 'overflow' && x.region !== 'title')) expect(f.byPoints).toBeGreaterThan(0);
     expect(findings).toMatchSnapshot();
-    // Body text keeps its size even when it overflows.
-    for (const s of scenes) for (const e of s.elements) if (e.kind === 'text' && e.role === 'body') expect(e.size).toBe(18);
+    // Body text keeps at least its size even when it overflows.
+    for (const s of scenes) for (const e of s.elements) if (e.kind === 'text' && e.role === 'body') expect(e.size).toBeGreaterThanOrEqual(builtinTheme('product').typeScale.body.size);
   });
 
   it('thins crowded chart labels and passes the same skip to the chart element', () => {

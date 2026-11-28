@@ -3,7 +3,7 @@
 
 import JSZip from 'jszip';
 import { bundledFontFiles, loadBundledFonts } from '../../src/deck/fonts';
-import { layoutDeck, layoutTheme, type DeckLayout, type DrawnElement, type Scene, type SceneElement } from '../../src/deck/layout';
+import { layoutDeck, layoutTheme, type DeckLayout, type DrawnElement, type Scene, type SceneElement, type TextElement } from '../../src/deck/layout';
 import { paintPdf } from '../../src/deck/paint-pdf';
 import { paintPptx } from '../../src/deck/paint-pptx';
 import { paintSceneSvg, paintSvg } from '../../src/deck/paint-svg';
@@ -38,7 +38,11 @@ describe('paintPptx', () => {
     const zip = await JSZip.loadAsync(await paintPptx(layout, { title: shortDeck.title }));
     const slides = Object.keys(zip.files).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n));
     expect(slides).toHaveLength(layout.scenes.length);
-    const xml = await zip.file('ppt/slides/slide2.xml')!.async('string');
+    const xml = await zip.file('ppt/slides/slide3.xml')!.async('string');
+    // The two-column slide: bulleted columns, sizes as the layout set them (short content grows above the body size).
+    const texts = layout.scenes[2]!.elements.filter((e): e is TextElement => e.kind === 'text');
+    const col = texts.find((e) => e.paragraphs.some((p) => p.bullet))!;
+    const title = texts.find((e) => e.role === 'title')!;
     // Every run names its size and the office face; the embedded face never appears.
     const runs = xml.match(/<a:rPr\b[^>]*>/g) ?? [];
     expect(runs.length).toBeGreaterThan(0);
@@ -49,16 +53,17 @@ describe('paintPptx', () => {
     expect(xml).toContain('typeface="Calibri"');
     expect(xml).not.toContain('Carlito');
     expect(xml).toMatch(/lIns="0" tIns="0" rIns="0" bIns="0"/);
-    // Bullets: 18 pt at a 25.2 pt exact pitch, hanging indent, space before.
-    expect(xml).toContain('sz="1800"');
-    expect(xml).toContain('<a:spcPts val="2520"/>');
-    expect(xml).toContain('<a:spcBef><a:spcPts val="1000"/></a:spcBef>');
+    // Bullets: the layout's size at its exact pitch, hanging indent, space before.
+    expect(xml).toContain(`sz="${Math.round(col.size * 100)}"`);
+    expect(xml).toContain(`<a:spcPts val="${Math.round(col.lineHeight * 100)}"/>`);
+    expect(xml).toMatch(/<a:spcBef><a:spcPts val="\d+"\/><\/a:spcBef>/);
     expect(xml).toMatch(/marL="254000" indent="-254000"/);
     // The title at its first step, bold, and the shrink safety net.
-    expect(xml).toMatch(/<a:rPr[^>]*\bb="1"[^>]*sz="2800"|<a:rPr[^>]*sz="2800"[^>]*\bb="1"/);
+    const tsz = Math.round(title.size * 100);
+    expect(xml).toMatch(new RegExp(`<a:rPr[^>]*\\bb="1"[^>]*sz="${tsz}"|<a:rPr[^>]*sz="${tsz}"[^>]*\\bb="1"`));
     expect(xml).toContain('<a:normAutofit');
     // The paragraph is written unbroken.
-    expect(xml).toContain('Cost per deploy fell 18%');
+    expect(xml).toContain('Manual approvals');
   });
 
   it('charts and the Sources table are native, carrying the pinned decisions', async () => {
@@ -112,8 +117,9 @@ describe('paintSvg', () => {
       expect([...families]).toEqual(['Carlito']);
     }
     expect(svgs[0]).toContain('Quoted &lt;img src&#61;x onerror&#61;&quot;alert(1)&quot;&gt; stays text');
-    // A 28 pt title is 28 user units: no pixel rescaling.
-    expect(svgs[0]).toContain('font-size="28" font-weight="700"');
+    // A title of n pt is n user units: no pixel rescaling.
+    const t0 = layout.scenes[0]!.elements.find((e): e is TextElement => e.kind === 'text' && e.role === 'title')!;
+    expect(svgs[0]).toContain(`font-size="${t0.size}" font-weight="700"`);
   });
 
   it('draws every scene string in order', () => {

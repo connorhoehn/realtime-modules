@@ -3,7 +3,7 @@
 import { validateDeckSpec, type DeckSlide, type DeckSpec } from '../../src/deck/DeckSpec';
 import { loadBundledFonts } from '../../src/deck/fonts';
 import {
-  GEOMETRY, STAGE_HEIGHT, STAGE_WIDTH, builtinTheme, deckThemeFromTokens, layoutDeck,
+  STAGE_HEIGHT, STAGE_WIDTH, builtinTheme, richBodyFrame, deckThemeFromTokens, layoutDeck,
   type DrawnElement, type Frame, type SceneElement, type TextElement,
 } from '../../src/deck/layout';
 import { layoutsDeck, sentence } from './fixtures/decks';
@@ -36,7 +36,7 @@ describe('validation of the new layouts', () => {
   it('accepts the fixture deck, and keeps each payload on its own layout', () => {
     expect(errorsOf(layoutsDeck)).toEqual([]);
     expect(errorsOf(deckOf({ layout: 'bullets', bullets: ['a'], figures: [{ value: '1', label: 'a' }, { value: '2', label: 'b' }] })))
-      .toEqual(["slides[0].figures: only a 'key-figures' slide may carry figures"]);
+      .toEqual(["slides[0].figures: only 'key-figures', 'big-number', 'kpi' slides may carry figures"]);
     for (const [layout, field] of [['key-figures', 'figures'], ['table', 'table'], ['comparison', 'comparison'], ['timeline', 'timeline'], ['agenda', 'agenda'], ['closing', 'closing']] as const) {
       expect(errorsOf(deckOf({ layout }))).toEqual([`slides[0]: a '${layout}' slide needs ${field}`]);
     }
@@ -116,14 +116,20 @@ describe('layout of the new layouts', () => {
   };
 
   it.each(Object.keys(themes))('the fixture deck lays out with no findings and everything inside the stage and the body (%s)', (name) => {
-    const { scenes, findings } = layoutDeck(layoutsDeck, themes[name as keyof typeof themes], metrics);
+    const theme = themes[name as keyof typeof themes];
+    const { scenes, findings } = layoutDeck(layoutsDeck, theme, metrics);
     expect(findings).toEqual([]);
+    const body = richBodyFrame(theme);
+    // Colour fields and full-bleed images compose on the whole stage, not the body region.
+    const fullBleed = new Set(['title', 'section', 'closing', 'big-quote', 'image-text', 'image-full']);
     for (const s of scenes) {
+      const bleed = fullBleed.has(layoutsDeck.slides.find((x) => x.id === s.id)?.layout ?? '');
       for (const e of s.elements) {
-        expect({ slide: s.id, kind: e.kind, inStage: inside(frameOf(e), STAGE) }).toEqual({ slide: s.id, kind: e.kind, inStage: true });
+        // The colour fields' decorative discs run off the edge on purpose; the painters clip to the stage.
+        if (!(bleed && e.kind === 'ellipse')) expect({ slide: s.id, kind: e.kind, inStage: inside(frameOf(e), STAGE) }).toEqual({ slide: s.id, kind: e.kind, inStage: true });
         if (e.kind === 'text') expect({ slide: s.id, role: e.role, fits: textFits(e) }).toEqual({ slide: s.id, role: e.role, fits: true });
-        const furniture = e.kind === 'image' || (e.kind === 'text' && ['title', 'eyebrow', 'footer'].includes(e.role) && e.y < GEOMETRY.body.y) || (e.kind === 'text' && e.role === 'footer') || (e.kind === 'rect' && e.y < GEOMETRY.body.y);
-        if (!furniture) expect({ slide: s.id, kind: e.kind, inBody: inside(frameOf(e), GEOMETRY.body) }).toEqual({ slide: s.id, kind: e.kind, inBody: true });
+        const furniture = bleed || e.kind === 'image' || (e.kind === 'text' && ['title', 'eyebrow', 'footer'].includes(e.role) && e.y < body.y) || (e.kind === 'text' && e.role === 'footer') || (e.kind === 'rect' && e.y < body.y);
+        if (!furniture) expect({ slide: s.id, kind: e.kind, inBody: inside(frameOf(e), body) }).toEqual({ slide: s.id, kind: e.kind, inBody: true });
         if (e.kind === 'chart' || e.kind === 'table') for (const p of e.parts) expect(inside(frameOf(p), e)).toBe(true);
       }
     }
@@ -138,7 +144,9 @@ describe('layout of the new layouts', () => {
   it('the table is native data with a header row; the charts carry their kind and pie colours', () => {
     const { scenes } = layoutDeck(layoutsDeck, builtinTheme(), metrics);
     const table = scenes[2]!.elements.find((e) => e.kind === 'table');
-    expect(table).toMatchObject({ kind: 'table', rows: expect.arrayContaining([expect.objectContaining({ fill: '#F3F1FF' })]) });
+    // A header band in the accent, then zebra rows in the accent's tint.
+    expect(table && table.kind === 'table' && table.rows[0]!.fill).toBe('#6D4AFF');
+    expect(table && table.kind === 'table' && new Set(table.rows.slice(1).map((r) => r.fill)).size).toBe(2);
     expect(table && table.kind === 'table' && table.rows).toHaveLength(7);
     const stacked = scenes[5]!.elements.find((e) => e.kind === 'chart');
     expect(stacked).toMatchObject({ chartKind: 'stacked-bar', axis: { min: 0, max: 1250, step: 250 } });
@@ -157,9 +165,12 @@ describe('layout of the new layouts', () => {
     ));
     const { findings, scenes } = layoutDeck(spec, builtinTheme(), metrics);
     const where = new Set(findings.filter((f) => f.kind === 'overflow').map((f) => `${f.slideId}:${f.region.replace(/\d+/g, 'n')}`));
-    expect([...where].sort()).toEqual(expect.arrayContaining(['x0:figure n value', 'x1:table', 'x2:left points', 'x3:step n label']));
+    // Hero numbers step down to 52% and timeline labels to 80% before they are findings, so these two now fit.
+    expect([...where].sort()).toEqual(expect.arrayContaining(['x1:table', 'x2:left points', 'x2:verdict', 'x5:closing line']));
     for (const f of findings.filter((x) => x.kind === 'overflow')) expect(f.byPoints).toBeGreaterThan(0);
-    // Nothing shrinks: body text keeps the theme's body size.
-    for (const s of scenes) for (const e of s.elements) if (e.kind === 'text' && e.role === 'body') expect(e.size).toBe(18);
+    // Nothing shrinks below the floor: body text keeps at least the theme's body size, except narrow
+    // timeline cards, which step down to 80% rather than break a word.
+    const floor = builtinTheme().typeScale.body.size;
+    for (const s of scenes) for (const e of s.elements) if (e.kind === 'text' && e.role === 'body') expect(e.size).toBeGreaterThanOrEqual(s.id === 'x3' ? Math.round(floor * 0.8) : floor);
   });
 });

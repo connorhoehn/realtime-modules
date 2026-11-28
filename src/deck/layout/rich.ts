@@ -18,7 +18,7 @@ import type { PathCommand } from './path';
 import type { EllipseElement, FontPair, FontStyle, Frame, PathElement, RectElement, SceneElement, TableCell, TextElement } from './scene';
 import { STAGE_HEIGHT, STAGE_WIDTH } from './scene';
 import { GEOMETRY, RULES, mixHex } from './rules';
-import { DEFAULT_GRID, DEFAULT_NUMBER_STYLE, contrastRatio, titleSteps, type DeckStyle, type DeckThemeColors } from './themes';
+import { DEFAULT_GRID, DEFAULT_NUMBER_STYLE, contrastRatio, titleSteps, type DeckStyle, type DeckThemeColors, type DeckThemeSpec } from './themes';
 import { EPSILON, fitTitle, normalizeText, r2, reportOverflow, setText } from './text';
 import type { LayoutContext, LayoutFn, SourcesSlide } from './layouts';
 
@@ -86,18 +86,32 @@ export function inkOn(fill: string, prefs: string[], large = false): string {
 const f2 = (f: Frame): Frame => ({ x: r2(f.x), y: r2(f.y), w: r2(f.w), h: r2(f.h) });
 const content = (L: Look) => STAGE_WIDTH - 2 * L.margin;
 
-function titleZone(ctx: LayoutContext): Frame {
-  const L = lookOf(ctx);
-  const t = ctx.deckTheme.typeScale.title.size;
-  return { x: L.margin, y: RG.titleTop, w: content(L), h: 2 * t * RULES.titlePitch };
+/** The title zone of a content slide under `theme`: two title lines tall, on the grid's margins. */
+export function richTitleZone(theme: DeckThemeSpec): Frame {
+  const margin = theme.grid?.margin ?? DEFAULT_GRID.margin;
+  return { x: margin, y: RG.titleTop, w: STAGE_WIDTH - 2 * margin, h: 2 * theme.typeScale.title.size * RULES.titlePitch };
 }
 
-/** The body region of a content slide. */
-export function bodyRegion(ctx: LayoutContext): Frame {
-  const z = titleZone(ctx);
+/** The body region of a content slide under `theme`: from under the title zone to above the footer. */
+export function richBodyFrame(theme: DeckThemeSpec): Frame {
+  const z = richTitleZone(theme);
   const y = z.y + z.h + RG.titleGap;
   return { x: z.x, y, w: z.w, h: RG.bodyBottom - y };
 }
+
+/** Where the words go on a colour-field slide (cover, divider, closing) in each style. */
+export function fieldTextFrame(style: DeckStyle, margin: number): Frame {
+  const W = STAGE_WIDTH;
+  const h = STAGE_HEIGHT - 96 - 70;
+  if (style === 'bold') return { x: margin, y: 96, w: W * 0.66 - margin, h };
+  if (style === 'editorial') return { x: margin, y: 96, w: W - Math.round(W * 0.36) - 2 * margin, h };
+  return { x: margin + 16, y: 96, w: W * 0.72 - margin, h };
+}
+
+function titleZone(ctx: LayoutContext): Frame { return richTitleZone(ctx.deckTheme); }
+
+/** The body region of a content slide. */
+export function bodyRegion(ctx: LayoutContext): Frame { return richBodyFrame(ctx.deckTheme); }
 
 // ---------------------------------------------------------------------------
 // Drawing helpers
@@ -323,8 +337,9 @@ function hero(ctx: LayoutContext, region: string, f: Frame, text: string, base: 
   const steps = [1, 0.86, 0.74, 0.62, 0.52].map((k) => Math.round(base * k));
   const size = steps.find((s) => ctx.m.width(font.embedded, style, text, s) <= f.w + EPSILON) ?? steps[steps.length - 1]!;
   const box = setText(ctx.m, { frame: f2({ ...f, h: size * 1.1 }), role: 'title', font, style, size, color, lineHeight: size * 1.1, align, paragraphs: [{ text }] });
-  if (ctx.m.width(font.embedded, style, normalizeText(text), size) > f.w + EPSILON) {
-    ctx.findings.push({ slideId: ctx.slideId, kind: 'overflow', region, detail: `${region}: '${text}' does not fit ${r2(f.w)}pt on one line at ${size}pt` });
+  const wide = ctx.m.width(font.embedded, style, normalizeText(text), size);
+  if (wide > f.w + EPSILON) {
+    ctx.findings.push({ slideId: ctx.slideId, kind: 'overflow', region, byPoints: r2(wide - f.w), detail: `${region}: '${text}' does not fit ${r2(f.w)}pt on one line at ${size}pt` });
   }
   return box;
 }
@@ -360,7 +375,7 @@ function field(ctx: LayoutContext, kind: 'cover' | 'divider' | 'closing' | 'quot
       ellipse(W - 10, H - 30, 170, ink, null, 0.06),
     ];
     if (kind === 'divider') els.push(rect({ x: M, y: 170, w: 72, h: 6 }, ink, { radius: 3 }));
-    return { elements: els, on: mid, text: { x: M, y: 96, w: W * 0.66 - M, h: H - 96 - 70 } };
+    return { elements: els, on: mid, text: fieldTextFrame('bold', M) };
   }
   if (L.style === 'editorial') {
     const panelW = kind === 'quote' ? 0 : Math.round(W * 0.36);
@@ -371,10 +386,10 @@ function field(ctx: LayoutContext, kind: 'cover' | 'divider' | 'closing' | 'quot
       els.push(rect({ x: W - panelW, y: 0, w: 8, h: H }, L.c.accent));
     }
     els.push(hline(M, W - panelW - M, 64, L.c.text, 0.75));
-    return { elements: els, on: L.c.background, text: { x: M, y: 96, w: W - panelW - 2 * M, h: H - 96 - 70 } };
+    return { elements: els, on: L.c.background, text: kind === 'quote' ? { x: M, y: 96, w: W - 2 * M, h: H - 96 - 70 } : fieldTextFrame('editorial', M) };
   }
   const els: SceneElement[] = [rect({ x: 0, y: 0, w: 14, h: H }, L.c.accent)];
-  return { elements: els, on: L.c.background, text: { x: M + 16, y: 96, w: W * 0.72 - M, h: H - 96 - 70 } };
+  return { elements: els, on: L.c.background, text: fieldTextFrame('minimal', M) };
 }
 
 /** Panel decoration in the editorial style: a large glyph or the deck's section mark on the dark panel. */
@@ -552,7 +567,7 @@ const chartLayout: LayoutFn<DeckSlide> = (ctx, slide) => {
     out.push(lead);
     if (rest.length) {
       const y = lead.y + Math.min(lead.usedHeight, lead.h) + 16;
-      out.push(put(ctx, 'chart caption', { x: f.x + pad, y, w: f.w - 2 * pad, h: f.y + f.h - RG.cardPad - y }, rest, { size: ctx.deckTheme.typeScale.caption.size + 1, color: ink, gap: 8, pitch: 1.35 }, 'bullet'));
+      out.push(put(ctx, 'chart caption', { x: f.x + pad, y, w: f.w - 2 * pad, h: f.y + f.h - RG.cardPad - y }, rest, { size: ctx.deckTheme.typeScale.caption.size + 1, color: ink, gap: 8, pitch: 1.35, role: 'caption' }, 'bullet'));
     }
   }
   return out;

@@ -17,40 +17,42 @@ describe('slideCapacity', () => {
   it.each(['product', 'plain'] as const)('bullets (%s): the reported one-line items fit and one more overflows', (name) => {
     const theme = builtinTheme(name);
     const body = slideCapacity('bullets', theme, metrics).regions[0]!;
-    expect(body.region).toBe('body');
+    expect(body.region).toBe('bullet n');
     const lay = (n: number) => layoutDeck(deck({ layout: 'bullets', bullets: Array.from({ length: n }, () => 'Short point') }), theme, metrics).findings;
     expect(lay(body.items!)).toEqual([]);
-    expect(lay(body.items! + 1)).toEqual([expect.objectContaining({ kind: 'overflow', region: 'body' })]);
-    // The spike's arithmetic: 8 bullets of 200 characters can never fit.
-    expect(body.items).toBeLessThan(8 * 2);
-    expect(body.lines).toBeLessThan(16);
+    expect(lay(body.items! + 1)).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'overflow', region: expect.stringMatching(/^bullet \d+$/) })]));
+    expect(body.items).toBeLessThan(16);
   });
 
   it('characters per line: a line of 90% of that many characters of prose stays on one line', () => {
     const theme = builtinTheme('product');
     const body = slideCapacity('bullets', theme, metrics).regions[0]!;
-    const { scenes } = layoutDeck(deck({ layout: 'bullets', bullets: [words(Math.floor(body.charsPerLine * 0.9))] }), theme, metrics);
+    // At the region's base size: enough items that no row has room to grow.
+    const { scenes } = layoutDeck(deck({ layout: 'bullets', bullets: Array.from({ length: body.items! }, () => words(Math.floor(body.charsPerLine * 0.9))) }), theme, metrics);
     const text = scenes[0]!.elements.find((e) => e.kind === 'text' && e.role === 'body');
     expect(text && text.kind === 'text' && text.paragraphs[0]!.lines).toHaveLength(1);
-    expect(body.charsPerLine).toBeGreaterThan(60);
+    expect(body.charsPerLine).toBeGreaterThan(50);
   });
 
-  it('the advisory numbers match the new layouts at their limits', () => {
+  it('the advisory numbers match the layouts at their limits', () => {
     const theme = builtinTheme('product');
     const table = slideCapacity('table', theme, metrics).regions[0]!;
-    expect(table.items).toBeGreaterThanOrEqual(8);
+    expect(table.items).toBeGreaterThanOrEqual(6);
     const agenda = slideCapacity('agenda', theme, metrics).regions[0]!;
     expect(agenda.items).toBe(6);
     const comparison = slideCapacity('comparison', theme, metrics).regions.find((r) => r.region === 'left points')!;
     const lay = (n: number) => layoutDeck(deck({ layout: 'comparison', comparison: { left: { title: 'L', points: Array.from({ length: n }, () => 'Short point') }, right: { title: 'R', points: ['a'] }, verdict: 'v' } }), theme, metrics).findings;
     expect(lay(Math.min(5, comparison.items!))).toEqual([]);
+    expect(lay(comparison.items! + 2)).toEqual(expect.arrayContaining([expect.objectContaining({ kind: 'overflow', region: 'left points' })]));
   });
 
   it('covers every layout with at least one region, sizes from the theme', () => {
-    const layouts: SlideLayout[] = ['title', 'section', 'bullets', 'two-column', 'chart', 'quote', 'image', 'key-figures', 'table', 'comparison', 'timeline', 'agenda', 'closing'];
+    const layouts: SlideLayout[] = ['title', 'section', 'bullets', 'two-column', 'chart', 'quote', 'image', 'key-figures', 'table', 'comparison', 'timeline', 'agenda', 'closing',
+      'big-quote', 'process', 'cards', 'matrix', 'big-number', 'image-text', 'image-full', 'people', 'funnel', 'kpi'];
     const big = { ...builtinTheme('product'), typeScale: { ...builtinTheme('product').typeScale, body: { size: 24, weight: 'regular' as const } } };
     for (const l of layouts) {
       const c = slideCapacity(l, builtinTheme('product'), metrics);
+      expect(c.layout).toBe(l);
       expect(c.regions.length).toBeGreaterThan(0);
       for (const r of c.regions) expect(r.lines).toBeGreaterThan(0);
     }

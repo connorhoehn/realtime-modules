@@ -20,8 +20,8 @@ describe('built-in themes', () => {
     expect(validateDeckTheme(t)).toEqual([]);
   });
 
-  it('derives the old title steps from the type scale', () => {
-    expect(titleSteps(BUILTIN_THEMES.product.typeScale)).toEqual({ title: [40, 36, 32, 28], section: [34, 32, 30, 28], content: [28, 26, 24] });
+  it('derives the title steps from the type scale (display 48, title 34)', () => {
+    expect(titleSteps(BUILTIN_THEMES.product.typeScale)).toEqual({ title: [48, 44, 40, 36, 34], section: [41, 39, 37, 35, 34], content: [34, 32, 30] });
   });
 
   it('layoutDeck gives the same scenes from the theme object as from the old LayoutTheme', () => {
@@ -38,7 +38,8 @@ describe('theme options in layout', () => {
   it('a logo is an image element with its asset id, and footer placements make room in the footer row', () => {
     for (const placement of ['top-left', 'top-right', 'footer-left', 'footer-right'] as const) {
       const { scenes, findings } = layoutDeck(shortDeck, custom({ logo: { assetId: 'asset-123', placement } }), metrics);
-      expect(findings).toEqual([]);
+      // The short deck's image slide has no asset: that is its own finding, not the logo's.
+      expect(findings.filter((f) => f.kind !== 'image-missing')).toEqual([]);
       for (const s of scenes) {
         const logo = s.elements.find((e) => e.kind === 'image' && e.assetId === 'asset-123');
         expect(logo).toBeDefined();
@@ -61,12 +62,20 @@ describe('theme options in layout', () => {
   });
 
   it('corner radius rounds panels, rule weight sets the accent rule, the type scale sets body text', () => {
-    const t = custom({ cornerRadius: 8, ruleWeight: 2, typeScale: { ...builtinTheme().typeScale, body: { size: 16, weight: 'regular' } } });
-    const { scenes } = layoutDeck(shortDeck, t, metrics);
-    const all = scenes.flatMap((s) => s.elements);
+    const at = (body: number) => {
+      const t = custom({ cornerRadius: 8, ruleWeight: 4, typeScale: { ...builtinTheme().typeScale, body: { size: body, weight: 'regular' } } });
+      return layoutDeck(shortDeck, t, metrics).scenes.flatMap((s) => s.elements);
+    };
+    const all = at(16);
     expect(all.some((e) => e.kind === 'rect' && e.radius === 8)).toBe(true);
-    expect(all.filter((e) => e.kind === 'rect' && e.y === GEOMETRY.accent.y).every((e) => e.kind === 'rect' && e.h === 2)).toBe(true);
-    expect(all.filter((e): e is TextElement => e.kind === 'text' && e.role === 'body').every((e) => e.size === 16)).toBe(true);
+    // The bold style's accent rule under each title: 56 wide, as thick as the rule weight.
+    const rules = all.filter((e) => e.kind === 'rect' && e.w === 56 && e.h < 10);
+    expect(rules.length).toBeGreaterThan(0);
+    expect(rules.every((e) => e.kind === 'rect' && e.h === 4)).toBe(true);
+    // Body text never goes below the scale's body size; short content grows above it.
+    const bodies = (els: typeof all) => els.filter((e): e is TextElement => e.kind === 'text' && e.role === 'body').map((e) => e.size);
+    expect(Math.min(...bodies(all))).toBeGreaterThanOrEqual(16);
+    expect(Math.min(...bodies(at(20)))).toBeGreaterThanOrEqual(20);
   });
 });
 
@@ -117,7 +126,7 @@ describe('validateDeckTheme', () => {
       'theme.colors.series: 1 colours, expected 6 to 8',
       'theme.typeScale.body.size: must be 12 to 28 pt',
       "theme.typeScale.body.weight: must be 'regular' or 'bold'",
-      'theme.font: must be one of the bundled pairs (Calibri/Carlito, Arial/Liberation Sans)',
+      'theme.font: must be one of the bundled pairs (Calibri/Carlito, Arial/Liberation Sans, Georgia/Gelasio)',
       'theme.logo.assetId: must be a non-empty string of at most 200 characters',
       'theme.logo.placement: must be one of top-left, top-right, footer-left, footer-right',
       'theme.ruleWeight: must be 0 to 12 pt',
@@ -173,7 +182,9 @@ describe('a deck names its theme by reference', () => {
     expect(layoutTheme({ ref: 'acme' })).toEqual(layoutTheme('product'));
     const resolved = { ...builtinTheme('engineering'), id: 'acme', name: 'Acme' };
     const { scenes } = layoutDeck({ ...shortDeck, theme: { ref: 'acme' } }, resolved, metrics);
-    expect(scenes[0]!.background).toBe('#0F1117');
+    // The cover is a colour field in the accent; a content slide takes the theme's background.
+    expect(scenes[0]!.background).toBe('#32D3A6');
+    expect(scenes[1]!.background).toBe('#0F1117');
   });
 
   it('tells a model it may only pick among the ids it is given', () => {
