@@ -66,11 +66,15 @@ Charts also take `stacked-bar` (the axis holds each label's positive and negativ
 
 `slideCapacity(layout, theme, fonts)` reports, per text region of a layout and for its worst case (four figures, six steps, a comparison with a verdict), the lines it holds, the one-line items of a list (gaps counted) and the characters of ordinary prose per line (`CAPACITY_SAMPLE`'s mean advance). It reads the same geometry and rules as the layouts, and tests hold it to them (the reported items fit; one more overflows). It is advice for a prompt: the stored-deck caps are unchanged (8 bullets of 200 characters still validate and still overflow), and `layoutDeck`'s findings remain the measured truth.
 
+## Editable regions
+
+Every element that paints a spec field carries `bind: { path, kind }`; a list element (bullets, a column's points, a figure's label and context) binds each paragraph instead, and a bound table yields one region per cell. Decorative shapes carry none, the decoration's elements bind to `decoration`, and the Sources slide has none. `editableRegions(scene, { slide, spec, pad })` returns one `{ path, kind, box, value }` per field in reading order, boxes in stage points padded by 4. Paths follow the grammar in `regions.ts` (`title`, `bullets[2]`, `items[1].icon`, `matrix.quadrants[3].text`, `deck.subtitle`); `EDITABLE_PATHS` lists each layout's, and `getAtPath`, `setAtPath` and `setInDeck` read and write them.
+
 ## Adding a layout
 
 1. Add the layout name and payload to `DeckSpec` and its validator.
 2. Write one `LayoutFn` in `layouts.ts`: start from `furniture(ctx, slide, 'content')`, build elements from regions in `GEOMETRY`, take sizes from `ctx.deckTheme.typeScale` and colours from `ctx.theme`, set text with `setText`, `fitTitle` or `fitBody`, and report anything that does not fit with `reportOverflow`.
-3. Add its regions to `slideCapacity` (`capacity.ts`).
+3. Add its regions to `slideCapacity` (`capacity.ts`), bind every element that shows spec content, and list its paths in `EDITABLE_PATHS` (`regions.ts`).
 4. Add a slide using it to the test fixtures; the region and determinism tests then cover it, and the snapshots show it. No painter changes unless the layout needs a new element kind.
 
 ## Known limits

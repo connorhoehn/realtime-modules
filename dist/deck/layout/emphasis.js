@@ -116,7 +116,10 @@ function applyRuns(o) {
         if (grown > 0.01 && set.usedHeight > e.h + 0.01) {
             o.findings.push({ slideId: o.slideId, kind: 'overflow', region: e.role, detail: `${e.role}: emphasis made the text ${(0, text_1.r2)(set.usedHeight)}pt in a ${(0, text_1.r2)(e.h)}pt region`, byPoints: (0, text_1.r2)(set.usedHeight - e.h) });
         }
-        o.elements[index] = { ...set, ...(e.shadow ? { shadow: e.shadow } : {}) };
+        // Bindings ride through the re-set: the element's and each paragraph's.
+        set.paragraphs.forEach((p, i) => { const b = e.paragraphs[i]?.bind; if (b)
+            p.bind = b; });
+        o.elements[index] = { ...set, ...(e.shadow ? { shadow: e.shadow } : {}), ...(e.bind ? { bind: e.bind } : {}) };
     });
 }
 //# sourceMappingURL=emphasis.js.map

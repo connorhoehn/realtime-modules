@@ -15,7 +15,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ICON_PATHS = exports.ICON_NAMES = exports.pathData = exports.transformPath = exports.parsePath = exports.normalizeText = exports.wrapLine = exports.CAPACITY_SAMPLE = exports.slideCapacity = exports.niceAxis = exports.sceneFaces = exports.layoutDeck = exports.GRID_BOUNDS = exports.NUMBER_SIZE_BOUNDS = exports.DEFAULT_NUMBER_STYLE = exports.DEFAULT_GRID = exports.styleComposition = exports.DECK_STYLE_PRESETS = exports.DECK_STYLES = exports.styledTheme = exports.CONTRAST_STEP = exports.normalizeHex = exports.adjustForContrast = exports.deckThemeFromTokens = exports.MAX_CORNER_RADIUS = exports.MAX_RULE_WEIGHT = exports.TYPE_SIZE_BOUNDS = exports.MAX_SERIES_COLORS = exports.MIN_SERIES_COLORS = exports.THEME_ID_PATTERN = exports.assertDeckTheme = exports.validateDeckTheme = exports.HEX_COLOR = exports.CONTRAST_PAIRS = exports.requiredContrast = exports.contrastRatio = exports.relativeLuminance = exports.titleSteps = exports.builtinTheme = exports.PLAIN_THEME = exports.ENGINEERING_THEME = exports.PRODUCT_THEME = exports.BUILTIN_THEMES = exports.mixHex = exports.themeSpecOf = exports.layoutThemeOf = exports.layoutTheme = exports.FONT_PAIRS = exports.GEOMETRY = exports.RULES = void 0;
-exports.fieldTextFrame = exports.richTitleZone = exports.richBodyFrame = exports.RICH_LAYOUT_GEOMETRY = exports.defaultPlacement = exports.placeDecoration = exports.decorationOf = exports.graphicTones = exports.graphicElements = exports.isGraphicName = exports.GRAPHICS_CATALOGUE = exports.GRAPHIC_CATEGORIES = exports.GRAPHIC_NAMES = exports.GRAPHICS = exports.isIconName = exports.iconElement = exports.ICON_CATEGORIES = exports.ICON_CATALOGUE = void 0;
+exports.REGION_PAD = exports.EDITABLE_PATHS = exports.regionText = exports.pathKind = exports.parseFieldPath = exports.isEditablePath = exports.setInDeck = exports.setAtPath = exports.getAtPath = exports.editableRegions = exports.fieldTextFrame = exports.richTitleZone = exports.richBodyFrame = exports.RICH_LAYOUT_GEOMETRY = exports.defaultPlacement = exports.placeDecoration = exports.decorationOf = exports.graphicTones = exports.graphicElements = exports.isGraphicName = exports.GRAPHICS_CATALOGUE = exports.GRAPHIC_CATEGORIES = exports.GRAPHIC_NAMES = exports.GRAPHICS = exports.isIconName = exports.iconElement = exports.ICON_CATEGORIES = exports.ICON_CATALOGUE = void 0;
 // `./deck/layout`: the scene model and layoutDeck. Browser-safe: no Node
 // builtins, no font files; metrics come from the caller.
 __exportStar(require("./scene"), exports);
@@ -99,4 +99,15 @@ Object.defineProperty(exports, "RICH_LAYOUT_GEOMETRY", { enumerable: true, get: 
 Object.defineProperty(exports, "richBodyFrame", { enumerable: true, get: function () { return rich_1.richBodyFrame; } });
 Object.defineProperty(exports, "richTitleZone", { enumerable: true, get: function () { return rich_1.richTitleZone; } });
 Object.defineProperty(exports, "fieldTextFrame", { enumerable: true, get: function () { return rich_1.fieldTextFrame; } });
+var regions_1 = require("./regions");
+Object.defineProperty(exports, "editableRegions", { enumerable: true, get: function () { return regions_1.editableRegions; } });
+Object.defineProperty(exports, "getAtPath", { enumerable: true, get: function () { return regions_1.getAtPath; } });
+Object.defineProperty(exports, "setAtPath", { enumerable: true, get: function () { return regions_1.setAtPath; } });
+Object.defineProperty(exports, "setInDeck", { enumerable: true, get: function () { return regions_1.setInDeck; } });
+Object.defineProperty(exports, "isEditablePath", { enumerable: true, get: function () { return regions_1.isEditablePath; } });
+Object.defineProperty(exports, "parseFieldPath", { enumerable: true, get: function () { return regions_1.parseFieldPath; } });
+Object.defineProperty(exports, "pathKind", { enumerable: true, get: function () { return regions_1.pathKind; } });
+Object.defineProperty(exports, "regionText", { enumerable: true, get: function () { return regions_1.regionText; } });
+Object.defineProperty(exports, "EDITABLE_PATHS", { enumerable: true, get: function () { return regions_1.EDITABLE_PATHS; } });
+Object.defineProperty(exports, "REGION_PAD", { enumerable: true, get: function () { return regions_1.REGION_PAD; } });
 //# sourceMappingURL=index.js.map

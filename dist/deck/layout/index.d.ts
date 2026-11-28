@@ -12,4 +12,5 @@ export { ICON_NAMES, ICON_PATHS, ICON_CATALOGUE, ICON_CATEGORIES, type DeckIconN
 export { iconElement, isIconName } from './icons';
 export { GRAPHICS, GRAPHIC_NAMES, GRAPHIC_CATEGORIES, GRAPHICS_CATALOGUE, isGraphicName, graphicElements, graphicTones, decorationOf, placeDecoration, defaultPlacement, type DeckGraphicName, type DeckGraphicCategory, type GraphicTone, type GraphicOptions, type DecorationPlacement, } from './graphics';
 export { RICH_LAYOUT_GEOMETRY, richBodyFrame, richTitleZone, fieldTextFrame } from './rich';
+export { editableRegions, getAtPath, setAtPath, setInDeck, isEditablePath, parseFieldPath, pathKind, regionText, EDITABLE_PATHS, REGION_PAD, type EditableRegion, type EditableRegionOptions, } from './regions';
 //# sourceMappingURL=index.d.ts.map

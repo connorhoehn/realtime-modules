@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.154.0 — 2026-11-28
+
+Editable regions: every laid-out slide says where each editable field sits and which spec field it came from, so an editor can let a person click a title, a card's text, an icon or a figure on the slide and edit it in place. Painters ignore the new fields; scenes only gain `bind`.
+
+- **Bindings.** Scene elements carry an optional `bind: { path, kind }` (`Bind`, `BindKind`: `text`, `runs`, `icon`, `graphic`, `chart`, `image`, `figure`), and `TextParagraph` an optional `bind` where one element paints a list of fields. All 23 layouts bind every element that shows spec content; decorative shapes, generated labels (row numbers, `STEP n`, `THE TAKEAWAY`, initials) and the Sources slide have none, and the slide's decoration binds to `decoration`. Emphasis runs keep the bindings.
+- **Path grammar.** `name ( '.' name | '[' index ']' )*` over the DeckSpec slide: `title`, `eyebrow`, `bullets[2]`, `columns[1][0]`, `items[1].title`, `items[1].icon`, `figures[0].value`, `matrix.quadrants[3].text`, `matrix.x[0]`, `people[2].name`, `funnel[1].value`, `table.rows[0][2]`, `comparison.left.points[1]`, `closing.nextSteps[0]`, `quote.by`, `chart`, `image`, `decoration`; `deck.subtitle` is the deck's subtitle on the cover; `notes` is never a path. `EDITABLE_PATHS` lists each layout's paths (`[]` for any index); `isEditablePath`, `parseFieldPath` and `pathKind` check them.
+- **`editableRegions(scene, { slide?, spec?, pad? })`** returns `EditableRegion[]` (`{ path, kind, box: { x, y, w, h }, value? }`): one region per path, boxes merged when a field paints as several elements (a badge's disc and glyph, an image slot), in reading order (rows top to bottom, left to right, a card's fields together), padded by `REGION_PAD` (4 pt) and clamped to the stage, in the stage's points (960 x 540, as `DeckLayout.stage`). With the slide, `value` is the spec value (runs stay runs); without it, the painted text. `regionText(region)` gives it as a plain string.
+- **`getAtPath(slide, path, spec?)`, `setAtPath(slide, path, value)` and `setInDeck(spec, slideId, path, value)`** read and write a field immutably; `setAtPath` throws on a malformed path, a path the slide's layout does not paint, `deck.subtitle` (use `setInDeck`), an index past the end, or a value of the wrong shape (a string, runs, an icon name). Re-run `validateDeckSpec` before laying the result out.
+- On a `kpi` tile the delta and context share one line, which binds to the context when there is one.
+- Tests: for every layout in all five styles, each bound path is a field the layout paints and resolves to the painted text, no painted spec text is unbound, regions within a card do not overlap unless nested, and the order is stable; a snapshot of the gallery deck's regions; the path helpers' reads, writes and refusals.
+
 ## 0.153.0 — 2026-11-28
 
 The deck engine's design overhaul: designed layouts in five styles, rich text, icons and a graphics library. `./deck` (`renderPptx`, `renderSlideSvg`, the preview) keeps working on every deck; the new fields only change what `./deck/layout` and its painters draw.

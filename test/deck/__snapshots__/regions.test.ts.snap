@@ -1,0 +1,2513 @@
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
+
+exports[`editable regions snapshot: the gallery deck regions (bold) 1`] = `
+{
+  "agenda agenda": [
+    {
+      "box": {
+        "h": 45.4,
+        "w": 278.16,
+        "x": 44,
+        "y": 77.8,
+      },
+      "kind": "runs",
+      "path": "title",
+    },
+    {
+      "box": {
+        "h": 154,
+        "w": 154,
+        "x": 806,
+        "y": 0,
+      },
+      "kind": "graphic",
+      "path": "decoration",
+    },
+    {
+      "box": {
+        "h": 31.4,
+        "w": 247.6,
+        "x": 132,
+        "y": 180.23,
+      },
+      "kind": "text",
+      "path": "agenda.items[0]",
+    },
+    {
+      "box": {
+        "h": 31.4,
+        "w": 264.12,
+        "x": 576,
+        "y": 180.23,
+      },
+      "kind": "text",
+      "path": "agenda.items[3]",
+    },
+    {
+      "box": {
+        "h": 31.4,
+        "w": 210.98,
+        "x": 132,
+        "y": 290.23,
+      },
+      "kind": "text",
+      "path": "agenda.items[1]",
+    },
+    {
+      "box": {
+        "h": 31.4,
+        "w": 238.38,
+        "x": 576,
+        "y": 290.23,
+      },
+      "kind": "text",
+      "path": "agenda.items[4]",
+    },
+    {
+      "box": {
+        "h": 31.4,
+        "w": 176.68,
+        "x": 132,
+        "y": 400.23,
+      },
+      "kind": "text",
+      "path": "agenda.items[2]",
+    },
+    {
+      "box": {
+        "h": 31.4,
+        "w": 260.64,
+        "x": 576,
+        "y": 400.23,
+      },
+      "kind": "text",
+      "path": "agenda.items[5]",
+    },
+  ],
+  "bignum big-number": [
+    {
+      "box": {
+        "h": 24,
+        "w": 87.58,
+        "x": 44,
+        "y": 54.36,
+      },
+      "kind": "text",
+      "path": "eyebrow",
+    },
+    {
+      "box": {
+        "h": 45.4,
+        "w": 578.33,
+        "x": 44,
+        "y": 77.8,
+      },
+      "kind": "runs",
+      "path": "title",
+    },
+    {
+      "box": {
+        "h": 154,
+        "w": 154,
+        "x": 806,
+        "y": 0,
+      },
+      "kind": "graphic",
+      "path": "decoration",
+    },
+    {
+      "box": {
+        "h": 38,
+        "w": 189.78,
+        "x": 495,
+        "y": 152,
+      },
+      "kind": "text",
+      "path": "figures[0].delta",
+    },
+    {
+      "box": {
+        "h": 134.5,
+        "w": 329.08,
+        "x": 72,
+        "y": 207.54,
+      },
+      "kind": "figure",
+      "path": "figures[0].value",
+    },
+    {
+      "box": {
+        "h": 31.4,
+        "w": 268.66,
+        "x": 72,
+        "y": 369.19,
+      },
+      "kind": "text",
+      "path": "figures[0].label",
+    },
+    {
+      "box": {
+        "h": 31.4,
+        "w": 145.65,
+        "x": 72,
+        "y": 396.59,
+      },
+      "kind": "text",
+      "path": "figures[0].context",
+    },
+    {
+      "box": {
+        "h": 80.8,
+        "w": 388.42,
+        "x": 495,
+        "y": 224.77,
+      },
+      "kind": "runs",
+      "path": "bullets[0]",
+    },
+    {
+      "box": {
+        "h": 80.8,
+        "w": 386.95,
+        "x": 495,
+        "y": 312.83,
+      },
+      "kind": "runs",
+      "path": "bullets[1]",
+    },
+    {
+      "box": {
+        "h": 80.8,
+        "w": 414.58,
+        "x": 495,
+        "y": 400.89,
+      },
+      "kind": "runs",
+      "path": "bullets[2]",
+    },
+  ],
+  "bullets bullets": [
+    {
+      "box": {
+        "h": 24,
+        "w": 57.79,
+        "x": 44,
+        "y": 54.36,
+      },
+      "kind": "text",
+      "path": "eyebrow",
+    },
+    {
+      "box": {
+        "h": 45.4,
+        "w": 429.46,
+        "x": 44,
+        "y": 77.8,
+      },
+      "kind": "runs",
+      "path": "title",
+    },
+    {
+      "box": {
+        "h": 154,
+        "w": 154,
+        "x": 806,
+        "y": 0,
+      },
+      "kind": "graphic",
+      "path": "decoration",
+    },
+    {
+      "box": {
+        "h": 44.4,
+        "w": 771.78,
+        "x": 100,
+        "y": 153.45,
+      },
+      "kind": "runs",
+      "path": "bullets[0]",
+    },
+    {
+      "box": {
+        "h": 44.4,
+        "w": 728.79,
+        "x": 100,
+        "y": 265.26,
+      },
+      "kind": "runs",
+      "path": "bullets[1]",
+    },
+    {
+      "box": {
+        "h": 44.4,
+        "w": 735.73,
+        "x": 100,
+        "y": 377.08,
+      },
+      "kind": "runs",
+      "path": "bullets[2]",
+    },
+  ],
+  "cards cards": [
+    {
+      "box": {
+        "h": 24,
+        "w": 104.96,
+        "x": 44,
+        "y": 54.36,
+      },
+      "kind": "text",
+      "path": "eyebrow",
+    },
+    {
+      "box": {
+        "h": 45.4,
+        "w": 512.74,
+        "x": 44,
+        "y": 77.8,
+      },
+      "kind": "runs",
+      "path": "title",
+    },
+    {
+      "box": {
+        "h": 154,
+        "w": 154,
+        "x": 806,
+        "y": 0,
+      },
+      "kind": "graphic",
+      "path": "decoration",
+    },
+    {
+      "box": {
+        "h": 60,
+        "w": 60,
+        "x": 64,
+        "y": 164.8,
+      },
+      "kind": "icon",
+      "path": "items[0].icon",
+    },
+    {
+      "box": {
+        "h": 42.8,
+        "w": 226.77,
+        "x": 64,
+        "y": 275.71,
+      },
+      "kind": "text",
+      "path": "items[0].title",
+    },
+    {
+      "box": {
+        "h": 147.2,
+        "w": 233,
+        "x": 64,
+        "y": 318.8,
+      },
+      "kind": "text",
+      "path": "items[0].text",
+    },
+    {
+      "box": {
+        "h": 60,
+        "w": 60,
+        "x": 360,
+        "y": 164.8,
+      },
+      "kind": "icon",
+      "path": "items[1].icon",
+    },
+    {
+      "box": {
+        "h": 42.8,
+        "w": 166.92,
+        "x": 360,
+        "y": 275.71,
+      },
+      "kind": "text",
+      "path": "items[1].title",
+    },
+    {
+      "box": {
+        "h": 147.2,
+        "w": 219.28,
+        "x": 360,
+        "y": 318.8,
+      },
+      "kind": "text",
+      "path": "items[1].text",
+    },
+    {
+      "box": {
+        "h": 60,
+        "w": 60,
+        "x": 656,
+        "y": 164.8,
+      },
+      "kind": "icon",
+      "path": "items[2].icon",
+    },
+    {
+      "box": {
+        "h": 77.6,
+        "w": 187.88,
+        "x": 656,
+        "y": 275.71,
+      },
+      "kind": "text",
+      "path": "items[2].title",
+    },
+    {
+      "box": {
+        "h": 112.4,
+        "w": 222.28,
+        "x": 656,
+        "y": 353.6,
+      },
+      "kind": "text",
+      "path": "items[2].text",
+    },
+  ],
+  "chart chart": [
+    {
+      "box": {
+        "h": 24,
+        "w": 87.92,
+        "x": 44,
+        "y": 54.36,
+      },
+      "kind": "text",
+      "path": "eyebrow",
+    },
+    {
+      "box": {
+        "h": 45.4,
+        "w": 575.42,
+        "x": 44,
+        "y": 77.8,
+      },
+      "kind": "runs",
+      "path": "title",
+    },
+    {
+      "box": {
+        "h": 154,
+        "w": 154,
+        "x": 806,
+        "y": 0,
+      },
+      "kind": "graphic",
+      "path": "decoration",
+    },
+    {
+      "box": {
+        "h": 343.44,
+        "w": 572,
+        "x": 44,
+        "y": 144.8,
+      },
+      "kind": "chart",
+      "path": "chart",
+    },
+    {
+      "box": {
+        "h": 118,
+        "w": 226.55,
+        "x": 652,
+        "y": 192.07,
+      },
+      "kind": "runs",
+      "path": "bullets[0]",
+    },
+    {
+      "box": {
+        "h": 45.8,
+        "w": 239.1,
+        "x": 652,
+        "y": 317.92,
+      },
+      "kind": "runs",
+      "path": "bullets[1]",
+    },
+    {
+      "box": {
+        "h": 26.9,
+        "w": 196.73,
+        "x": 652,
+        "y": 363.72,
+      },
+      "kind": "runs",
+      "path": "bullets[2]",
+    },
+  ],
+  "closing closing": [
+    {
+      "box": {
+        "h": 24,
+        "w": 125.61,
+        "x": 44,
+        "y": 99.3,
+      },
+      "kind": "runs",
+      "path": "title",
+    },
+    {
+      "box": {
+        "h": 90.8,
+        "w": 580.77,
+        "x": 44,
+        "y": 127.88,
+      },
+      "kind": "text",
+      "path": "closing.line",
+    },
+    {
+      "box": {
+        "h": 30.1,
+        "w": 291.94,
+        "x": 88,
+        "y": 269.98,
+      },
+      "kind": "text",
+      "path": "closing.nextSteps[0]",
+    },
+    {
+      "box": {
+        "h": 30.1,
+        "w": 240.55,
+        "x": 88,
+        "y": 321.98,
+      },
+      "kind": "text",
+      "path": "closing.nextSteps[1]",
+    },
+    {
+      "box": {
+        "h": 30.1,
+        "w": 311.31,
+        "x": 88,
+        "y": 373.98,
+      },
+      "kind": "text",
+      "path": "closing.nextSteps[2]",
+    },
+    {
+      "box": {
+        "h": 27.5,
+        "w": 272.77,
+        "x": 44,
+        "y": 445.09,
+      },
+      "kind": "text",
+      "path": "closing.contact",
+    },
+  ],
+  "columns two-column": [
+    {
+      "box": {
+        "h": 24,
+        "w": 35.8,
+        "x": 44,
+        "y": 54.36,
+      },
+      "kind": "text",
+      "path": "eyebrow",
+    },
+    {
+      "box": {
+        "h": 45.4,
+        "w": 439.52,
+        "x": 44,
+        "y": 77.8,
+      },
+      "kind": "runs",
+      "path": "title",
+    },
+    {
+      "box": {
+        "h": 154,
+        "w": 154,
+        "x": 806,
+        "y": 0,
+      },
+      "kind": "graphic",
+      "path": "decoration",
+    },
+    {
+      "box": {
+        "h": 44.4,
+        "w": 368.5,
+        "x": 64,
+        "y": 168.77,
+      },
+      "kind": "text",
+      "path": "columns[0][0]",
+    },
+    {
+      "box": {
+        "h": 80.8,
+        "w": 336.04,
+        "x": 64,
+        "y": 253.17,
+      },
+      "kind": "text",
+      "path": "columns[0][1]",
+    },
+    {
+      "box": {
+        "h": 44.4,
+        "w": 339.81,
+        "x": 64,
+        "y": 373.97,
+      },
+      "kind": "text",
+      "path": "columns[0][2]",
+    },
+    {
+      "box": {
+        "h": 44.4,
+        "w": 305.06,
+        "x": 508,
+        "y": 168.77,
+      },
+      "kind": "text",
+      "path": "columns[1][0]",
+    },
+    {
+      "box": {
+        "h": 80.8,
+        "w": 359.46,
+        "x": 508,
+        "y": 245.77,
+      },
+      "kind": "text",
+      "path": "columns[1][1]",
+    },
+    {
+      "box": {
+        "h": 80.8,
+        "w": 366.42,
+        "x": 508,
+        "y": 359.17,
+      },
+      "kind": "text",
+      "path": "columns[1][2]",
+    },
+  ],
+  "comparison comparison": [
+    {
+      "box": {
+        "h": 24,
+        "w": 117.11,
+        "x": 44,
+        "y": 54.36,
+      },
+      "kind": "text",
+      "path": "eyebrow",
+    },
+    {
+      "box": {
+        "h": 45.4,
+        "w": 380.95,
+        "x": 44,
+        "y": 77.8,
+      },
+      "kind": "runs",
+      "path": "title",
+    },
+    {
+      "box": {
+        "h": 154,
+        "w": 154,
+        "x": 806,
+        "y": 0,
+      },
+      "kind": "graphic",
+      "path": "decoration",
+    },
+    {
+      "box": {
+        "h": 48,
+        "w": 48,
+        "x": 64,
+        "y": 164.8,
+      },
+      "kind": "icon",
+      "path": "comparison.left.icon",
+    },
+    {
+      "box": {
+        "h": 33.3,
+        "w": 248.27,
+        "x": 118,
+        "y": 172.08,
+      },
+      "kind": "text",
+      "path": "comparison.left.title",
+    },
+    {
+      "box": {
+        "h": 41.6,
+        "w": 380.79,
+        "x": 64,
+        "y": 220.92,
+      },
+      "kind": "text",
+      "path": "comparison.left.points[0]",
+    },
+    {
+      "box": {
+        "h": 41.6,
+        "w": 385.56,
+        "x": 64,
+        "y": 280.15,
+      },
+      "kind": "text",
+      "path": "comparison.left.points[1]",
+    },
+    {
+      "box": {
+        "h": 41.6,
+        "w": 221.99,
+        "x": 64,
+        "y": 339.37,
+      },
+      "kind": "text",
+      "path": "comparison.left.points[2]",
+    },
+    {
+      "box": {
+        "h": 48,
+        "w": 48,
+        "x": 508,
+        "y": 164.8,
+      },
+      "kind": "icon",
+      "path": "comparison.right.icon",
+    },
+    {
+      "box": {
+        "h": 33.3,
+        "w": 208.94,
+        "x": 562,
+        "y": 172.08,
+      },
+      "kind": "text",
+      "path": "comparison.right.title",
+    },
+    {
+      "box": {
+        "h": 43,
+        "w": 347.81,
+        "x": 508,
+        "y": 220.84,
+      },
+      "kind": "text",
+      "path": "comparison.right.points[0]",
+    },
+    {
+      "box": {
+        "h": 43,
+        "w": 319.32,
+        "x": 508,
+        "y": 267.75,
+      },
+      "kind": "text",
+      "path": "comparison.right.points[1]",
+    },
+    {
+      "box": {
+        "h": 78,
+        "w": 371.37,
+        "x": 508,
+        "y": 314.65,
+      },
+      "kind": "text",
+      "path": "comparison.right.points[2]",
+    },
+    {
+      "box": {
+        "h": 31.4,
+        "w": 570.05,
+        "x": 66,
+        "y": 439.67,
+      },
+      "kind": "text",
+      "path": "comparison.verdict",
+    },
+  ],
+  "cover title": [
+    {
+      "box": {
+        "h": 24,
+        "w": 179.57,
+        "x": 44,
+        "y": 155.3,
+      },
+      "kind": "text",
+      "path": "eyebrow",
+    },
+    {
+      "box": {
+        "h": 60.8,
+        "w": 592.13,
+        "x": 44,
+        "y": 188.57,
+      },
+      "kind": "runs",
+      "path": "title",
+    },
+    {
+      "box": {
+        "h": 36.6,
+        "w": 520.38,
+        "x": 44,
+        "y": 257.74,
+      },
+      "kind": "text",
+      "path": "deck.subtitle",
+    },
+    {
+      "box": {
+        "h": 53.9,
+        "w": 585.87,
+        "x": 44,
+        "y": 320.33,
+      },
+      "kind": "runs",
+      "path": "bullets[0]",
+    },
+  ],
+  "divider section": [
+    {
+      "box": {
+        "h": 38,
+        "w": 86.54,
+        "x": 44,
+        "y": 119.79,
+      },
+      "kind": "text",
+      "path": "eyebrow",
+    },
+    {
+      "box": {
+        "h": 60.8,
+        "w": 549.29,
+        "x": 44,
+        "y": 192.57,
+      },
+      "kind": "runs",
+      "path": "title",
+    },
+    {
+      "box": {
+        "h": 35,
+        "w": 516.03,
+        "x": 44,
+        "y": 263.54,
+      },
+      "kind": "runs",
+      "path": "bullets[0]",
+    },
+  ],
+  "figures key-figures": [
+    {
+      "box": {
+        "h": 24,
+        "w": 93.84,
+        "x": 44,
+        "y": 54.36,
+      },
+      "kind": "text",
+      "path": "eyebrow",
+    },
+    {
+      "box": {
+        "h": 45.4,
+        "w": 495.46,
+        "x": 44,
+        "y": 77.8,
+      },
+      "kind": "runs",
+      "path": "title",
+    },
+    {
+      "box": {
+        "h": 154,
+        "w": 154,
+        "x": 806,
+        "y": 0,
+      },
+      "kind": "graphic",
+      "path": "decoration",
+    },
+    {
+      "box": {
+        "h": 44,
+        "w": 44,
+        "x": 64,
+        "y": 164.8,
+      },
+      "kind": "icon",
+      "path": "figures[0].icon",
+    },
+    {
+      "box": {
+        "h": 32,
+        "w": 64.19,
+        "x": 239.81,
+        "y": 170.8,
+      },
+      "kind": "text",
+      "path": "figures[0].delta",
+    },
+    {
+      "box": {
+        "h": 76.2,
+        "w": 116.05,
+        "x": 64,
+        "y": 217.53,
+      },
+      "kind": "figure",
+      "path": "figures[0].value",
+    },
+    {
+      "box": {
+        "h": 31.4,
+        "w": 196.46,
+        "x": 64,
+        "y": 394.87,
+      },
+      "kind": "text",
+      "path": "figures[0].label",
+    },
+    {
+      "box": {
+        "h": 25.55,
+        "w": 162.09,
+        "x": 64,
+        "y": 424.32,
+      },
+      "kind": "text",
+      "path": "figures[0].context",
+    },
+    {
+      "box": {
+        "h": 44,
+        "w": 44,
+        "x": 360,
+        "y": 164.8,
+      },
+      "kind": "icon",
+      "path": "figures[1].icon",
+    },
+    {
+      "box": {
+        "h": 32,
+        "w": 54.89,
+        "x": 545.11,
+        "y": 170.8,
+      },
+      "kind": "text",
+      "path": "figures[1].delta",
+    },
+    {
+      "box": {
+        "h": 76.2,
+        "w": 120.68,
+        "x": 360,
+        "y": 217.53,
+      },
+      "kind": "figure",
+      "path": "figures[1].value",
+    },
+    {
+      "box": {
+        "h": 31.4,
+        "w": 145.67,
+        "x": 360,
+        "y": 394.87,
+      },
+      "kind": "text",
+      "path": "figures[1].label",
+    },
+    {
+      "box": {
+        "h": 25.55,
+        "w": 163.25,
+        "x": 360,
+        "y": 424.32,
+      },
+      "kind": "text",
+      "path": "figures[1].context",
+    },
+    {
+      "box": {
+        "h": 44,
+        "w": 44,
+        "x": 656,
+        "y": 164.8,
+      },
+      "kind": "icon",
+      "path": "figures[2].icon",
+    },
+    {
+      "box": {
+        "h": 76.2,
+        "w": 173.02,
+        "x": 656,
+        "y": 217.53,
+      },
+      "kind": "figure",
+      "path": "figures[2].value",
+    },
+    {
+      "box": {
+        "h": 31.4,
+        "w": 195.29,
+        "x": 656,
+        "y": 394.87,
+      },
+      "kind": "text",
+      "path": "figures[2].label",
+    },
+    {
+      "box": {
+        "h": 25.55,
+        "w": 199.86,
+        "x": 656,
+        "y": 424.32,
+      },
+      "kind": "text",
+      "path": "figures[2].context",
+    },
+  ],
+  "funnel funnel": [
+    {
+      "box": {
+        "h": 24,
+        "w": 134.12,
+        "x": 44,
+        "y": 54.36,
+      },
+      "kind": "text",
+      "path": "eyebrow",
+    },
+    {
+      "box": {
+        "h": 45.4,
+        "w": 518.83,
+        "x": 44,
+        "y": 77.8,
+      },
+      "kind": "runs",
+      "path": "title",
+    },
+    {
+      "box": {
+        "h": 154,
+        "w": 154,
+        "x": 806,
+        "y": 0,
+      },
+      "kind": "graphic",
+      "path": "decoration",
+    },
+    {
+      "box": {
+        "h": 41,
+        "w": 91.76,
+        "x": 218.12,
+        "y": 168.33,
+      },
+      "kind": "text",
+      "path": "funnel[0].value",
+    },
+    {
+      "box": {
+        "h": 29.25,
+        "w": 119.3,
+        "x": 516,
+        "y": 161.67,
+      },
+      "kind": "text",
+      "path": "funnel[0].label",
+    },
+    {
+      "box": {
+        "h": 29.25,
+        "w": 159.76,
+        "x": 516,
+        "y": 184.92,
+      },
+      "kind": "text",
+      "path": "funnel[0].detail",
+    },
+    {
+      "box": {
+        "h": 41,
+        "w": 91.76,
+        "x": 218.12,
+        "y": 253.69,
+      },
+      "kind": "text",
+      "path": "funnel[1].value",
+    },
+    {
+      "box": {
+        "h": 29.25,
+        "w": 155.18,
+        "x": 516,
+        "y": 247.03,
+      },
+      "kind": "text",
+      "path": "funnel[1].label",
+    },
+    {
+      "box": {
+        "h": 29.25,
+        "w": 196.94,
+        "x": 516,
+        "y": 270.28,
+      },
+      "kind": "text",
+      "path": "funnel[1].detail",
+    },
+    {
+      "box": {
+        "h": 41,
+        "w": 91.76,
+        "x": 218.12,
+        "y": 339.05,
+      },
+      "kind": "text",
+      "path": "funnel[2].value",
+    },
+    {
+      "box": {
+        "h": 29.25,
+        "w": 124.22,
+        "x": 516,
+        "y": 344.02,
+      },
+      "kind": "text",
+      "path": "funnel[2].label",
+    },
+    {
+      "box": {
+        "h": 41,
+        "w": 91.76,
+        "x": 218.12,
+        "y": 424.41,
+      },
+      "kind": "text",
+      "path": "funnel[3].value",
+    },
+    {
+      "box": {
+        "h": 29.25,
+        "w": 135.77,
+        "x": 516,
+        "y": 417.75,
+      },
+      "kind": "text",
+      "path": "funnel[3].label",
+    },
+    {
+      "box": {
+        "h": 29.25,
+        "w": 226.29,
+        "x": 516,
+        "y": 441,
+      },
+      "kind": "text",
+      "path": "funnel[3].detail",
+    },
+  ],
+  "image image": [
+    {
+      "box": {
+        "h": 24,
+        "w": 51.79,
+        "x": 44,
+        "y": 54.36,
+      },
+      "kind": "text",
+      "path": "eyebrow",
+    },
+    {
+      "box": {
+        "h": 45.4,
+        "w": 468.38,
+        "x": 44,
+        "y": 77.8,
+      },
+      "kind": "runs",
+      "path": "title",
+    },
+    {
+      "box": {
+        "h": 313.44,
+        "w": 872,
+        "x": 44,
+        "y": 144.8,
+      },
+      "kind": "image",
+      "path": "image",
+    },
+    {
+      "box": {
+        "h": 28,
+        "w": 418.8,
+        "x": 44,
+        "y": 458.68,
+      },
+      "kind": "text",
+      "path": "image.alt",
+    },
+  ],
+  "imagefull image-full": [
+    {
+      "box": {
+        "h": 540,
+        "w": 960,
+        "x": 0,
+        "y": 0,
+      },
+      "kind": "image",
+      "path": "image",
+    },
+    {
+      "box": {
+        "h": 24,
+        "w": 149.44,
+        "x": 44,
+        "y": 349.3,
+      },
+      "kind": "text",
+      "path": "eyebrow",
+    },
+    {
+      "box": {
+        "h": 53.1,
+        "w": 566.18,
+        "x": 44,
+        "y": 374.48,
+      },
+      "kind": "runs",
+      "path": "title",
+    },
+    {
+      "box": {
+        "h": 34,
+        "w": 409.7,
+        "x": 44,
+        "y": 428.14,
+      },
+      "kind": "runs",
+      "path": "bullets[0]",
+    },
+  ],
+  "imagetext image-text": [
+    {
+      "box": {
+        "h": 540,
+        "w": 426,
+        "x": 0,
+        "y": 0,
+      },
+      "kind": "image",
+      "path": "image",
+    },
+    {
+      "box": {
+        "h": 24,
+        "w": 53.72,
+        "x": 466,
+        "y": 84.36,
+      },
+      "kind": "text",
+      "path": "eyebrow",
+    },
+    {
+      "box": {
+        "h": 45.4,
+        "w": 399.5,
+        "x": 466,
+        "y": 107.8,
+      },
+      "kind": "runs",
+      "path": "title",
+    },
+    {
+      "box": {
+        "h": 44.4,
+        "w": 435.44,
+        "x": 466,
+        "y": 178.77,
+      },
+      "kind": "runs",
+      "path": "bullets[0]",
+    },
+    {
+      "box": {
+        "h": 80.8,
+        "w": 397.99,
+        "x": 466,
+        "y": 263.17,
+      },
+      "kind": "runs",
+      "path": "bullets[1]",
+    },
+    {
+      "box": {
+        "h": 44.4,
+        "w": 357.16,
+        "x": 466,
+        "y": 383.97,
+      },
+      "kind": "runs",
+      "path": "bullets[2]",
+    },
+  ],
+  "kpi kpi": [
+    {
+      "box": {
+        "h": 24,
+        "w": 113.89,
+        "x": 44,
+        "y": 54.36,
+      },
+      "kind": "text",
+      "path": "eyebrow",
+    },
+    {
+      "box": {
+        "h": 45.4,
+        "w": 371.96,
+        "x": 44,
+        "y": 77.8,
+      },
+      "kind": "runs",
+      "path": "title",
+    },
+    {
+      "box": {
+        "h": 154,
+        "w": 154,
+        "x": 806,
+        "y": 0,
+      },
+      "kind": "graphic",
+      "path": "decoration",
+    },
+    {
+      "box": {
+        "h": 26,
+        "w": 91.44,
+        "x": 60,
+        "y": 157.16,
+      },
+      "kind": "text",
+      "path": "figures[0].label",
+    },
+    {
+      "box": {
+        "h": 55.3,
+        "w": 82.94,
+        "x": 60,
+        "y": 183.31,
+      },
+      "kind": "figure",
+      "path": "figures[0].value",
+    },
+    {
+      "box": {
+        "h": 28,
+        "w": 40.21,
+        "x": 60,
+        "y": 237.24,
+      },
+      "kind": "text",
+      "path": "figures[0].delta",
+    },
+    {
+      "box": {
+        "h": 26,
+        "w": 92.74,
+        "x": 282,
+        "y": 157.16,
+      },
+      "kind": "text",
+      "path": "figures[1].label",
+    },
+    {
+      "box": {
+        "h": 55.3,
+        "w": 116.21,
+        "x": 282,
+        "y": 183.31,
+      },
+      "kind": "figure",
+      "path": "figures[1].value",
+    },
+    {
+      "box": {
+        "h": 28,
+        "w": 25.34,
+        "x": 282,
+        "y": 237.24,
+      },
+      "kind": "text",
+      "path": "figures[1].context",
+    },
+    {
+      "box": {
+        "h": 26,
+        "w": 57.34,
+        "x": 504,
+        "y": 157.16,
+      },
+      "kind": "text",
+      "path": "figures[2].label",
+    },
+    {
+      "box": {
+        "h": 55.3,
+        "w": 105.51,
+        "x": 504,
+        "y": 183.31,
+      },
+      "kind": "figure",
+      "path": "figures[2].value",
+    },
+    {
+      "box": {
+        "h": 28,
+        "w": 30.36,
+        "x": 504,
+        "y": 237.24,
+      },
+      "kind": "text",
+      "path": "figures[2].delta",
+    },
+    {
+      "box": {
+        "h": 26,
+        "w": 115.7,
+        "x": 726,
+        "y": 157.16,
+      },
+      "kind": "text",
+      "path": "figures[3].label",
+    },
+    {
+      "box": {
+        "h": 55.3,
+        "w": 63.07,
+        "x": 726,
+        "y": 183.31,
+      },
+      "kind": "figure",
+      "path": "figures[3].value",
+    },
+    {
+      "box": {
+        "h": 28,
+        "w": 79.32,
+        "x": 726,
+        "y": 237.24,
+      },
+      "kind": "text",
+      "path": "figures[3].context",
+    },
+    {
+      "box": {
+        "h": 171.44,
+        "w": 840,
+        "x": 60,
+        "y": 308.8,
+      },
+      "kind": "chart",
+      "path": "chart",
+    },
+  ],
+  "matrix matrix": [
+    {
+      "box": {
+        "h": 24,
+        "w": 39.86,
+        "x": 44,
+        "y": 54.36,
+      },
+      "kind": "text",
+      "path": "eyebrow",
+    },
+    {
+      "box": {
+        "h": 45.4,
+        "w": 373.15,
+        "x": 44,
+        "y": 77.8,
+      },
+      "kind": "runs",
+      "path": "title",
+    },
+    {
+      "box": {
+        "h": 154,
+        "w": 154,
+        "x": 806,
+        "y": 0,
+      },
+      "kind": "graphic",
+      "path": "decoration",
+    },
+    {
+      "box": {
+        "h": 40.5,
+        "w": 45.11,
+        "x": 44,
+        "y": 144.37,
+      },
+      "kind": "text",
+      "path": "matrix.y[1]",
+    },
+    {
+      "box": {
+        "h": 42,
+        "w": 42,
+        "x": 158,
+        "y": 160.8,
+      },
+      "kind": "icon",
+      "path": "matrix.quadrants[0].icon",
+    },
+    {
+      "box": {
+        "h": 31,
+        "w": 225.88,
+        "x": 204,
+        "y": 166.24,
+      },
+      "kind": "text",
+      "path": "matrix.quadrants[0].title",
+    },
+    {
+      "box": {
+        "h": 26.9,
+        "w": 269.78,
+        "x": 158,
+        "y": 203.92,
+      },
+      "kind": "text",
+      "path": "matrix.quadrants[0].text",
+    },
+    {
+      "box": {
+        "h": 42,
+        "w": 42,
+        "x": 548,
+        "y": 160.8,
+      },
+      "kind": "icon",
+      "path": "matrix.quadrants[1].icon",
+    },
+    {
+      "box": {
+        "h": 31,
+        "w": 182.81,
+        "x": 594,
+        "y": 166.24,
+      },
+      "kind": "text",
+      "path": "matrix.quadrants[1].title",
+    },
+    {
+      "box": {
+        "h": 26.9,
+        "w": 298.02,
+        "x": 548,
+        "y": 203.92,
+      },
+      "kind": "text",
+      "path": "matrix.quadrants[1].text",
+    },
+    {
+      "box": {
+        "h": 42,
+        "w": 42,
+        "x": 158,
+        "y": 321.52,
+      },
+      "kind": "icon",
+      "path": "matrix.quadrants[2].icon",
+    },
+    {
+      "box": {
+        "h": 31,
+        "w": 202.67,
+        "x": 204,
+        "y": 326.96,
+      },
+      "kind": "text",
+      "path": "matrix.quadrants[2].title",
+    },
+    {
+      "box": {
+        "h": 26.9,
+        "w": 237.69,
+        "x": 158,
+        "y": 364.64,
+      },
+      "kind": "text",
+      "path": "matrix.quadrants[2].text",
+    },
+    {
+      "box": {
+        "h": 42,
+        "w": 42,
+        "x": 548,
+        "y": 321.52,
+      },
+      "kind": "icon",
+      "path": "matrix.quadrants[3].icon",
+    },
+    {
+      "box": {
+        "h": 31,
+        "w": 197,
+        "x": 594,
+        "y": 326.96,
+      },
+      "kind": "text",
+      "path": "matrix.quadrants[3].title",
+    },
+    {
+      "box": {
+        "h": 26.9,
+        "w": 309.12,
+        "x": 548,
+        "y": 364.64,
+      },
+      "kind": "text",
+      "path": "matrix.quadrants[3].text",
+    },
+    {
+      "box": {
+        "h": 40.5,
+        "w": 45.11,
+        "x": 44,
+        "y": 421.31,
+      },
+      "kind": "text",
+      "path": "matrix.y[0]",
+    },
+    {
+      "box": {
+        "h": 26,
+        "w": 61.52,
+        "x": 140,
+        "y": 467.28,
+      },
+      "kind": "text",
+      "path": "matrix.x[0]",
+    },
+    {
+      "box": {
+        "h": 26,
+        "w": 68.47,
+        "x": 829.53,
+        "y": 467.28,
+      },
+      "kind": "text",
+      "path": "matrix.x[1]",
+    },
+  ],
+  "people people": [
+    {
+      "box": {
+        "h": 24,
+        "w": 140.05,
+        "x": 44,
+        "y": 54.36,
+      },
+      "kind": "text",
+      "path": "eyebrow",
+    },
+    {
+      "box": {
+        "h": 45.4,
+        "w": 243.46,
+        "x": 44,
+        "y": 77.8,
+      },
+      "kind": "runs",
+      "path": "title",
+    },
+    {
+      "box": {
+        "h": 154,
+        "w": 154,
+        "x": 806,
+        "y": 0,
+      },
+      "kind": "graphic",
+      "path": "decoration",
+    },
+    {
+      "box": {
+        "h": 35.5,
+        "w": 122.66,
+        "x": 85.67,
+        "y": 329.14,
+      },
+      "kind": "text",
+      "path": "people[0].name",
+    },
+    {
+      "box": {
+        "h": 24.9,
+        "w": 116.54,
+        "x": 88.73,
+        "y": 358.74,
+      },
+      "kind": "text",
+      "path": "people[0].role",
+    },
+    {
+      "box": {
+        "h": 45.8,
+        "w": 136.84,
+        "x": 78.58,
+        "y": 381.39,
+      },
+      "kind": "text",
+      "path": "people[0].detail",
+    },
+    {
+      "box": {
+        "h": 35.5,
+        "w": 113.88,
+        "x": 312.06,
+        "y": 338.59,
+      },
+      "kind": "text",
+      "path": "people[1].name",
+    },
+    {
+      "box": {
+        "h": 24.9,
+        "w": 133.23,
+        "x": 302.38,
+        "y": 368.19,
+      },
+      "kind": "text",
+      "path": "people[1].role",
+    },
+    {
+      "box": {
+        "h": 26.9,
+        "w": 126.8,
+        "x": 305.6,
+        "y": 390.84,
+      },
+      "kind": "text",
+      "path": "people[1].detail",
+    },
+    {
+      "box": {
+        "h": 35.5,
+        "w": 137.5,
+        "x": 522.25,
+        "y": 338.59,
+      },
+      "kind": "text",
+      "path": "people[2].name",
+    },
+    {
+      "box": {
+        "h": 24.9,
+        "w": 77.8,
+        "x": 552.1,
+        "y": 368.19,
+      },
+      "kind": "text",
+      "path": "people[2].role",
+    },
+    {
+      "box": {
+        "h": 26.9,
+        "w": 172.53,
+        "x": 504.74,
+        "y": 390.84,
+      },
+      "kind": "text",
+      "path": "people[2].detail",
+    },
+    {
+      "box": {
+        "h": 35.5,
+        "w": 111.81,
+        "x": 757.09,
+        "y": 338.59,
+      },
+      "kind": "text",
+      "path": "people[3].name",
+    },
+    {
+      "box": {
+        "h": 24.9,
+        "w": 112.96,
+        "x": 756.52,
+        "y": 368.19,
+      },
+      "kind": "text",
+      "path": "people[3].role",
+    },
+    {
+      "box": {
+        "h": 26.9,
+        "w": 143.66,
+        "x": 741.17,
+        "y": 390.84,
+      },
+      "kind": "text",
+      "path": "people[3].detail",
+    },
+  ],
+  "process process": [
+    {
+      "box": {
+        "h": 24,
+        "w": 97.69,
+        "x": 44,
+        "y": 54.36,
+      },
+      "kind": "text",
+      "path": "eyebrow",
+    },
+    {
+      "box": {
+        "h": 45.4,
+        "w": 653.1,
+        "x": 44,
+        "y": 77.8,
+      },
+      "kind": "runs",
+      "path": "title",
+    },
+    {
+      "box": {
+        "h": 154,
+        "w": 154,
+        "x": 806,
+        "y": 0,
+      },
+      "kind": "graphic",
+      "path": "decoration",
+    },
+    {
+      "box": {
+        "h": 34,
+        "w": 34,
+        "x": 58,
+        "y": 181.12,
+      },
+      "kind": "icon",
+      "path": "items[0].icon",
+    },
+    {
+      "box": {
+        "h": 42.8,
+        "w": 54.47,
+        "x": 60,
+        "y": 259.59,
+      },
+      "kind": "text",
+      "path": "items[0].title",
+    },
+    {
+      "box": {
+        "h": 148,
+        "w": 182.94,
+        "x": 60,
+        "y": 302.96,
+      },
+      "kind": "text",
+      "path": "items[0].text",
+    },
+    {
+      "box": {
+        "h": 34,
+        "w": 34,
+        "x": 296,
+        "y": 181.12,
+      },
+      "kind": "icon",
+      "path": "items[1].icon",
+    },
+    {
+      "box": {
+        "h": 42.8,
+        "w": 56.61,
+        "x": 282,
+        "y": 259.59,
+      },
+      "kind": "text",
+      "path": "items[1].title",
+    },
+    {
+      "box": {
+        "h": 148,
+        "w": 167.31,
+        "x": 282,
+        "y": 302.96,
+      },
+      "kind": "text",
+      "path": "items[1].text",
+    },
+    {
+      "box": {
+        "h": 34,
+        "w": 34,
+        "x": 512,
+        "y": 181.12,
+      },
+      "kind": "icon",
+      "path": "items[2].icon",
+    },
+    {
+      "box": {
+        "h": 42.8,
+        "w": 63.24,
+        "x": 498,
+        "y": 259.59,
+      },
+      "kind": "text",
+      "path": "items[2].title",
+    },
+    {
+      "box": {
+        "h": 148,
+        "w": 161.17,
+        "x": 498,
+        "y": 302.96,
+      },
+      "kind": "text",
+      "path": "items[2].text",
+    },
+    {
+      "box": {
+        "h": 34,
+        "w": 34,
+        "x": 728,
+        "y": 181.12,
+      },
+      "kind": "icon",
+      "path": "items[3].icon",
+    },
+    {
+      "box": {
+        "h": 42.8,
+        "w": 59.95,
+        "x": 714,
+        "y": 259.59,
+      },
+      "kind": "text",
+      "path": "items[3].title",
+    },
+    {
+      "box": {
+        "h": 148,
+        "w": 167.22,
+        "x": 714,
+        "y": 302.96,
+      },
+      "kind": "text",
+      "path": "items[3].text",
+    },
+  ],
+  "pullquote quote": [
+    {
+      "box": {
+        "h": 24,
+        "w": 106.32,
+        "x": 44,
+        "y": 54.36,
+      },
+      "kind": "text",
+      "path": "eyebrow",
+    },
+    {
+      "box": {
+        "h": 45.4,
+        "w": 466.47,
+        "x": 44,
+        "y": 77.8,
+      },
+      "kind": "runs",
+      "path": "title",
+    },
+    {
+      "box": {
+        "h": 154,
+        "w": 154,
+        "x": 806,
+        "y": 0,
+      },
+      "kind": "graphic",
+      "path": "decoration",
+    },
+    {
+      "box": {
+        "h": 112,
+        "w": 721.3,
+        "x": 140,
+        "y": 239.59,
+      },
+      "kind": "text",
+      "path": "quote.text",
+    },
+    {
+      "box": {
+        "h": 32,
+        "w": 272.87,
+        "x": 140,
+        "y": 359.45,
+      },
+      "kind": "text",
+      "path": "quote.by",
+    },
+  ],
+  "quote big-quote": [
+    {
+      "box": {
+        "h": 154,
+        "w": 154,
+        "x": 806,
+        "y": 0,
+      },
+      "kind": "graphic",
+      "path": "decoration",
+    },
+    {
+      "box": {
+        "h": 188,
+        "w": 703.11,
+        "x": 44,
+        "y": 190.41,
+      },
+      "kind": "text",
+      "path": "quote.text",
+    },
+    {
+      "box": {
+        "h": 30,
+        "w": 163.34,
+        "x": 98,
+        "y": 385.53,
+      },
+      "kind": "text",
+      "path": "quote.by",
+    },
+  ],
+  "sources sources": [],
+  "table table": [
+    {
+      "box": {
+        "h": 24,
+        "w": 101.09,
+        "x": 44,
+        "y": 54.36,
+      },
+      "kind": "text",
+      "path": "eyebrow",
+    },
+    {
+      "box": {
+        "h": 45.4,
+        "w": 463.1,
+        "x": 44,
+        "y": 77.8,
+      },
+      "kind": "runs",
+      "path": "title",
+    },
+    {
+      "box": {
+        "h": 154,
+        "w": 154,
+        "x": 806,
+        "y": 0,
+      },
+      "kind": "graphic",
+      "path": "decoration",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 194.82,
+        "x": 44,
+        "y": 144.8,
+      },
+      "kind": "text",
+      "path": "table.header[0]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 236.13,
+        "x": 230.82,
+        "y": 144.8,
+      },
+      "kind": "text",
+      "path": "table.header[1]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 270.24,
+        "x": 458.95,
+        "y": 144.8,
+      },
+      "kind": "text",
+      "path": "table.header[2]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 194.82,
+        "x": 721.19,
+        "y": 144.8,
+      },
+      "kind": "text",
+      "path": "table.header[3]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 194.82,
+        "x": 44,
+        "y": 190.72,
+      },
+      "kind": "text",
+      "path": "table.rows[0][0]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 236.13,
+        "x": 230.82,
+        "y": 190.72,
+      },
+      "kind": "text",
+      "path": "table.rows[0][1]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 270.24,
+        "x": 458.95,
+        "y": 190.72,
+      },
+      "kind": "text",
+      "path": "table.rows[0][2]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 194.82,
+        "x": 721.19,
+        "y": 190.72,
+      },
+      "kind": "text",
+      "path": "table.rows[0][3]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 194.82,
+        "x": 44,
+        "y": 236.64,
+      },
+      "kind": "text",
+      "path": "table.rows[1][0]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 236.13,
+        "x": 230.82,
+        "y": 236.64,
+      },
+      "kind": "text",
+      "path": "table.rows[1][1]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 270.24,
+        "x": 458.95,
+        "y": 236.64,
+      },
+      "kind": "text",
+      "path": "table.rows[1][2]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 194.82,
+        "x": 721.19,
+        "y": 236.64,
+      },
+      "kind": "text",
+      "path": "table.rows[1][3]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 194.82,
+        "x": 44,
+        "y": 282.56,
+      },
+      "kind": "text",
+      "path": "table.rows[2][0]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 236.13,
+        "x": 230.82,
+        "y": 282.56,
+      },
+      "kind": "text",
+      "path": "table.rows[2][1]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 270.24,
+        "x": 458.95,
+        "y": 282.56,
+      },
+      "kind": "text",
+      "path": "table.rows[2][2]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 194.82,
+        "x": 721.19,
+        "y": 282.56,
+      },
+      "kind": "text",
+      "path": "table.rows[2][3]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 194.82,
+        "x": 44,
+        "y": 328.48,
+      },
+      "kind": "text",
+      "path": "table.rows[3][0]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 236.13,
+        "x": 230.82,
+        "y": 328.48,
+      },
+      "kind": "text",
+      "path": "table.rows[3][1]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 270.24,
+        "x": 458.95,
+        "y": 328.48,
+      },
+      "kind": "text",
+      "path": "table.rows[3][2]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 194.82,
+        "x": 721.19,
+        "y": 328.48,
+      },
+      "kind": "text",
+      "path": "table.rows[3][3]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 194.82,
+        "x": 44,
+        "y": 374.4,
+      },
+      "kind": "text",
+      "path": "table.rows[4][0]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 236.13,
+        "x": 230.82,
+        "y": 374.4,
+      },
+      "kind": "text",
+      "path": "table.rows[4][1]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 270.24,
+        "x": 458.95,
+        "y": 374.4,
+      },
+      "kind": "text",
+      "path": "table.rows[4][2]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 194.82,
+        "x": 721.19,
+        "y": 374.4,
+      },
+      "kind": "text",
+      "path": "table.rows[4][3]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 194.82,
+        "x": 44,
+        "y": 420.32,
+      },
+      "kind": "text",
+      "path": "table.rows[5][0]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 236.13,
+        "x": 230.82,
+        "y": 420.32,
+      },
+      "kind": "text",
+      "path": "table.rows[5][1]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 270.24,
+        "x": 458.95,
+        "y": 420.32,
+      },
+      "kind": "text",
+      "path": "table.rows[5][2]",
+    },
+    {
+      "box": {
+        "h": 53.92,
+        "w": 194.82,
+        "x": 721.19,
+        "y": 420.32,
+      },
+      "kind": "text",
+      "path": "table.rows[5][3]",
+    },
+  ],
+  "timeline timeline": [
+    {
+      "box": {
+        "h": 24,
+        "w": 37.22,
+        "x": 44,
+        "y": 54.36,
+      },
+      "kind": "text",
+      "path": "eyebrow",
+    },
+    {
+      "box": {
+        "h": 45.4,
+        "w": 350.17,
+        "x": 44,
+        "y": 77.8,
+      },
+      "kind": "runs",
+      "path": "title",
+    },
+    {
+      "box": {
+        "h": 154,
+        "w": 154,
+        "x": 806,
+        "y": 0,
+      },
+      "kind": "graphic",
+      "path": "decoration",
+    },
+    {
+      "box": {
+        "h": 32,
+        "w": 33.08,
+        "x": 44,
+        "y": 155.51,
+      },
+      "kind": "text",
+      "path": "timeline[0].date",
+    },
+    {
+      "box": {
+        "h": 68,
+        "w": 115.89,
+        "x": 60,
+        "y": 251.12,
+      },
+      "kind": "text",
+      "path": "timeline[0].label",
+    },
+    {
+      "box": {
+        "h": 80.9,
+        "w": 120.36,
+        "x": 60,
+        "y": 318.78,
+      },
+      "kind": "text",
+      "path": "timeline[0].detail",
+    },
+    {
+      "box": {
+        "h": 32,
+        "w": 35.93,
+        "x": 216.8,
+        "y": 155.51,
+      },
+      "kind": "text",
+      "path": "timeline[1].date",
+    },
+    {
+      "box": {
+        "h": 68,
+        "w": 115.1,
+        "x": 232.8,
+        "y": 251.12,
+      },
+      "kind": "text",
+      "path": "timeline[1].label",
+    },
+    {
+      "box": {
+        "h": 80.9,
+        "w": 111.84,
+        "x": 232.8,
+        "y": 318.78,
+      },
+      "kind": "text",
+      "path": "timeline[1].detail",
+    },
+    {
+      "box": {
+        "h": 32,
+        "w": 32.06,
+        "x": 389.6,
+        "y": 155.51,
+      },
+      "kind": "text",
+      "path": "timeline[2].date",
+    },
+    {
+      "box": {
+        "h": 38,
+        "w": 122.22,
+        "x": 405.6,
+        "y": 251.12,
+      },
+      "kind": "text",
+      "path": "timeline[2].label",
+    },
+    {
+      "box": {
+        "h": 80.9,
+        "w": 98.27,
+        "x": 405.6,
+        "y": 288.78,
+      },
+      "kind": "text",
+      "path": "timeline[2].detail",
+    },
+    {
+      "box": {
+        "h": 32,
+        "w": 31.23,
+        "x": 562.4,
+        "y": 155.51,
+      },
+      "kind": "text",
+      "path": "timeline[3].date",
+    },
+    {
+      "box": {
+        "h": 68,
+        "w": 119.14,
+        "x": 578.4,
+        "y": 251.12,
+      },
+      "kind": "text",
+      "path": "timeline[3].label",
+    },
+    {
+      "box": {
+        "h": 80.9,
+        "w": 121.69,
+        "x": 578.4,
+        "y": 318.78,
+      },
+      "kind": "text",
+      "path": "timeline[3].detail",
+    },
+    {
+      "box": {
+        "h": 32,
+        "w": 30.3,
+        "x": 735.2,
+        "y": 155.51,
+      },
+      "kind": "text",
+      "path": "timeline[4].date",
+    },
+    {
+      "box": {
+        "h": 98,
+        "w": 124.38,
+        "x": 751.2,
+        "y": 251.12,
+      },
+      "kind": "text",
+      "path": "timeline[4].label",
+    },
+    {
+      "box": {
+        "h": 105.2,
+        "w": 99.11,
+        "x": 751.2,
+        "y": 348.78,
+      },
+      "kind": "text",
+      "path": "timeline[4].detail",
+    },
+  ],
+}
+`;

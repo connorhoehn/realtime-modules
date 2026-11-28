@@ -45,8 +45,18 @@ function layoutDeck(spec, themeIn, fonts, options = {}) {
         const elements = build(ctx);
         const background = ctx.background ?? theme.background;
         const decoration = slide ? (0, graphics_1.decorationOf)(slide, motif) : null;
-        if (decoration)
+        if (decoration) {
+            const before = new Set(elements);
             (0, graphics_1.placeDecoration)({ elements, background, colors: deckTheme.colors, margin, decoration });
+            elements.forEach((e, i) => { if (!before.has(e))
+                elements[i] = { ...e, bind: { path: 'decoration', kind: 'graphic' } }; });
+        }
+        // The generated Sources slide paints no spec field, so it carries no bindings.
+        if (!slide)
+            elements.forEach((e, i) => { if (e.bind) {
+                const { bind: _b, ...rest } = e;
+                elements[i] = rest;
+            } });
         (0, emphasis_1.applyRuns)({ m, elements, background, theme: deckTheme, runs, findings, slideId: id });
         elements.push(...(0, layouts_1.footerElements)(ctx, (0, layouts_1.footerLine)(deckTheme, spec.title, index + 1, total)));
         return { id, index, title, notes, background, elements };

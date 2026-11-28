@@ -15,7 +15,7 @@ import type { DeckFigure, DeckItem, PlainSlide } from '../DeckSpec';
 import { layoutChart, layoutTable } from './chart';
 import { iconElement, isIconName } from './icons';
 import type { PathCommand } from './path';
-import type { EllipseElement, FontPair, FontStyle, Frame, PathElement, RectElement, SceneElement, TableCell, TextElement } from './scene';
+import type { BindKind, EllipseElement, FontPair, FontStyle, Frame, PathElement, RectElement, SceneElement, TableCell, TextElement } from './scene';
 import { STAGE_HEIGHT, STAGE_WIDTH } from './scene';
 import { GEOMETRY, RULES, mixHex } from './rules';
 import { DECK_STYLE_PRESETS, DEFAULT_GRID, DEFAULT_NUMBER_STYLE, contrastRatio, styleComposition, titleSteps, type DeckComposition, type DeckStyle, type DeckStylePreset, type DeckThemeColors, type DeckThemeSpec } from './themes';
@@ -285,6 +285,18 @@ export function badge(ctx: LayoutContext, name: string | undefined, x: number, y
   return [ellipse(cx, cy, r, null, { color: ring, width: 1.25 }), iconElement(name, r2(cx - g / 2), r2(cy - g / 2), r2(g), ring)];
 }
 
+/** Marks an element as painting the spec field at `path`. */
+function bound<T extends SceneElement>(el: T, path: string, kind: BindKind = 'text'): T { return { ...el, bind: { path, kind } }; }
+
+/** Marks every element of a group (a badge's disc and glyph, an image slot's placeholder and frame) as one field. */
+function boundAll(els: SceneElement[], path: string, kind: BindKind): SceneElement[] { return els.map((e) => bound(e, path, kind)); }
+
+/** Marks each paragraph of a list element as its own field. */
+function boundEach(el: TextElement, paths: string[], kind: BindKind = 'text'): TextElement {
+  return { ...el, paragraphs: el.paragraphs.map((p, i) => (paths[i] ? { ...p, bind: { path: paths[i]!, kind } } : p)) };
+}
+const each = (prefix: string, n: number, from = 0): string[] => Array.from({ length: n }, (_v, i) => `${prefix}[${i + from}]`);
+
 /** A tasteful empty image slot: a tint, a diagonal hatch and a centred picture glyph. */
 export function placeholder(ctx: LayoutContext, f: Frame, radius = 0): SceneElement[] {
   const L = lookOf(ctx);
@@ -305,14 +317,14 @@ export function placeholder(ctx: LayoutContext, f: Frame, radius = 0): SceneElem
 }
 
 /** An image slot: the placeholder, then the image frame a painter fills when it has the bytes. */
-function imageSlot(ctx: LayoutContext, f: Frame, img: { alt: string; assetId?: string; url?: string } | undefined, region = 'image', radius = 0): SceneElement[] {
+function imageSlot(ctx: LayoutContext, f: Frame, img: { alt: string; assetId?: string; url?: string } | undefined, region = 'image', radius = 0, path = 'image'): SceneElement[] {
   const out = placeholder(ctx, f, radius);
   const assetId = img?.assetId ?? null;
   if (!assetId && !img?.url) {
     ctx.findings.push({ slideId: ctx.slideId, kind: 'image-missing', region, detail: `${region}: no asset or URL; a placeholder is drawn in its place (${img ? `alt: ${normalizeText(img.alt).slice(0, 60)}` : 'no image'})` });
   }
   out.push({ kind: 'image', ...f2(f), assetId, ...(img?.url ? { url: img.url } : {}), alt: normalizeText(img?.alt ?? ''), fit: 'cover', ...(radius ? { radius } : {}) });
-  return out;
+  return boundAll(out, path, 'image');
 }
 
 /** The title zone: eyebrow, title on the zone's bottom edge, and the style's rule. */
@@ -321,12 +333,12 @@ export function heading(ctx: LayoutContext, slide: { eyebrow?: string; title: st
   const bg = on ?? L.c.background;
   const ts = ctx.deckTheme.typeScale.title;
   const out: SceneElement[] = [];
-  const title = vbottom(fitTitle(ctx, { frame: f2(zone), role: 'title', font: L.head, style: ts.weight, color: inkOn(bg, [L.c.text]) }, slide.title, titleSteps(ctx.deckTheme.typeScale).content), zone);
+  const title = bound(vbottom(fitTitle(ctx, { frame: f2(zone), role: 'title', font: L.head, style: ts.weight, color: inkOn(bg, [L.c.text]) }, slide.title, titleSteps(ctx.deckTheme.typeScale).content), zone), 'title', 'runs');
   if (slide.eyebrow) {
     const eb = put(ctx, 'eyebrow', { x: zone.x, y: title.y - 22, w: zone.w, h: 16 }, slide.eyebrow.toUpperCase(), {
       size: RULES.eyebrowSize, style: 'bold', color: inkOn(bg, [L.c.accent, L.c.text]), letterSpacing: RULES.eyebrowLetterSpacing, role: 'eyebrow', pitch: 16 / RULES.eyebrowSize,
     });
-    out.push(eb);
+    out.push(bound(eb, 'eyebrow'));
   }
   out.push(title);
   const ruleY = zone.y + zone.h + 12;
@@ -418,16 +430,16 @@ const cover: LayoutFn<PlainSlide> = (ctx, slide) => {
   const steps = [display, ...titleSteps(ts).title.filter((s) => s < display)];
   const titleBox = fitTitle(ctx, { frame: f2({ x: t.x, y: t.y + 96, w: t.w, h: display * 1.1 * 2 }), role: 'title', font: L.head, style: ts.display.weight, color: ink }, slide.title, steps);
   let y = titleBox.y + titleBox.usedHeight + 18;
-  if (slide.eyebrow) out.push(put(ctx, 'eyebrow', { x: t.x, y: t.y + 64, w: t.w, h: 16 }, slide.eyebrow.toUpperCase(), { size: 12, style: 'bold', color: soft, letterSpacing: 2, role: 'eyebrow', pitch: 16 / 12 }));
-  out.push(titleBox);
+  if (slide.eyebrow) out.push(bound(put(ctx, 'eyebrow', { x: t.x, y: t.y + 64, w: t.w, h: 16 }, slide.eyebrow.toUpperCase(), { size: 12, style: 'bold', color: soft, letterSpacing: 2, role: 'eyebrow', pitch: 16 / 12 }), 'eyebrow'));
+  out.push(bound(titleBox, 'title', 'runs'));
   if (ctx.spec.subtitle) {
     const sub = put(ctx, 'subtitle', { x: t.x, y, w: t.w, h: (ts.subtitle.size + 2) * 1.3 * 2 }, ctx.spec.subtitle, { size: ts.subtitle.size + 2, color: soft, role: 'subtitle', pitch: 1.3 });
-    out.push(sub);
+    out.push(bound(sub, 'deck.subtitle'));
     y += sub.usedHeight + 16;
   }
   if (slide.bullets?.length) {
     out.push(hline(t.x, t.x + 64, y + 4, L.style === 'bold' ? ink : L.c.accent, 2));
-    out.push(put(ctx, 'standfirst', { x: t.x, y: y + 18, w: t.w, h: t.y + t.h - y - 18 }, slide.bullets, { size: ts.body.size, color: soft, gap: 6, pitch: 1.35 }, 'bullet'));
+    out.push(boundEach(put(ctx, 'standfirst', { x: t.x, y: y + 18, w: t.w, h: t.y + t.h - y - 18 }, slide.bullets, { size: ts.body.size, color: soft, gap: 6, pitch: 1.35 }, 'bullet'), each('bullets', slide.bullets.length), 'runs'));
   }
   return out;
 };
@@ -440,12 +452,12 @@ const divider: LayoutFn<PlainSlide> = (ctx, slide) => {
   const soft = inkOn(F.on, L.style === 'bold' ? [mixHex(L.c.accentInk, F.on, 0.15), L.c.accentInk] : [L.c.muted, L.c.text]);
   const out = [...F.elements, ...panelGlyph(ctx, 'layers')];
   const t = F.text;
-  if (slide.eyebrow) out.push(put(ctx, 'eyebrow', { x: t.x, y: 128, w: t.w, h: 30 }, slide.eyebrow.toUpperCase(), { size: 14, style: 'bold', color: L.style === 'bold' ? soft : inkOn(F.on, [L.c.accent, L.c.text]), letterSpacing: 2.4, role: 'eyebrow', pitch: 30 / 14 }));
+  if (slide.eyebrow) out.push(bound(put(ctx, 'eyebrow', { x: t.x, y: 128, w: t.w, h: 30 }, slide.eyebrow.toUpperCase(), { size: 14, style: 'bold', color: L.style === 'bold' ? soft : inkOn(F.on, [L.c.accent, L.c.text]), letterSpacing: 2.4, role: 'eyebrow', pitch: 30 / 14 }), 'eyebrow'));
   const titleBox = fitTitle(ctx, { frame: f2({ x: t.x, y: 196, w: t.w, h: ts.display.size * 1.1 * 2 }), role: 'title', font: L.head, style: ts.display.weight, color: ink }, slide.title, titleSteps(ts).title);
-  out.push(titleBox);
+  out.push(bound(titleBox, 'title', 'runs'));
   if (slide.bullets?.length) {
     const y = titleBox.y + titleBox.usedHeight + 20;
-    out.push(put(ctx, 'standfirst', { x: t.x, y, w: t.w, h: t.y + t.h - y }, slide.bullets, { size: ts.subtitle.size, color: soft, gap: 6, pitch: 1.35 }, 'bullet'));
+    out.push(boundEach(put(ctx, 'standfirst', { x: t.x, y, w: t.w, h: t.y + t.h - y }, slide.bullets, { size: ts.subtitle.size, color: soft, gap: 6, pitch: 1.35 }, 'bullet'), each('bullets', slide.bullets.length), 'runs'));
   }
   return out;
 };
@@ -459,11 +471,11 @@ const closing: LayoutFn<PlainSlide> = (ctx, slide) => {
   const soft = inkOn(F.on, L.style === 'bold' ? [mixHex(L.c.accentInk, F.on, 0.15), L.c.accentInk] : [L.c.muted, L.c.text]);
   const out = [...F.elements, ...panelGlyph(ctx, 'flag')];
   const t = F.text;
-  out.push(put(ctx, 'eyebrow', { x: t.x, y: t.y + 8, w: t.w, h: 16 }, (slide.eyebrow ?? slide.title).toUpperCase(), { size: 12, style: 'bold', color: soft, letterSpacing: 2, role: 'eyebrow', pitch: 16 / 12 }));
+  out.push(bound(put(ctx, 'eyebrow', { x: t.x, y: t.y + 8, w: t.w, h: 16 }, (slide.eyebrow ?? slide.title).toUpperCase(), { size: 12, style: 'bold', color: soft, letterSpacing: 2, role: 'eyebrow', pitch: 16 / 12 }), slide.eyebrow ? 'eyebrow' : 'title', slide.eyebrow ? 'text' : 'runs'));
   if (!c) return out;
   const size = Math.max(ts.title.size, 36);
   const line = put(ctx, 'closing line', { x: t.x, y: t.y + 36, w: t.w, h: size * 1.15 * 2 }, c.line, { size, font: L.head, style: ts.display.weight, color: ink, role: 'subtitle', pitch: 1.15 });
-  out.push(line);
+  out.push(bound(line, 'closing.line'));
   let y = line.y + Math.min(line.usedHeight, line.h) + 28;
   const contactH = ts.caption.size * 1.5;
   const bottom = t.y + t.h - (c.contact ? contactH + 12 : 0);
@@ -476,10 +488,10 @@ const closing: LayoutFn<PlainSlide> = (ctx, slide) => {
       const disc = L.style === 'bold' ? L.c.accentInk : L.c.accent;
       out.push(ellipse(t.x + 14, ry + 14, 14, disc));
       out.push(put(ctx, `next step ${i + 1} number`, { x: t.x, y: ry + 4, w: 28, h: 20 }, String(i + 1), { size: 13, style: 'bold', color: inkOn(disc, [L.style === 'bold' ? L.c.accent : L.c.accentInk]), align: 'center', role: 'caption', pitch: 20 / 13 }));
-      out.push(put(ctx, `next step ${i + 1}`, { x: t.x + 44, y: ry + 4, w: t.w - 44, h: rowH - 6 }, step, { size: ts.body.size, color: ink, pitch: 1.3 }));
+      out.push(bound(put(ctx, `next step ${i + 1}`, { x: t.x + 44, y: ry + 4, w: t.w - 44, h: rowH - 6 }, step, { size: ts.body.size, color: ink, pitch: 1.3 }), `closing.nextSteps[${i}]`));
     });
   }
-  if (c.contact) out.push(put(ctx, 'contact', { x: t.x, y: t.y + t.h - contactH, w: t.w, h: contactH }, c.contact, { size: ts.caption.size, color: soft, role: 'caption', pitch: 1.5 }));
+  if (c.contact) out.push(bound(put(ctx, 'contact', { x: t.x, y: t.y + t.h - contactH, w: t.w, h: contactH }, c.contact, { size: ts.caption.size, color: soft, role: 'caption', pitch: 1.5 }), 'closing.contact'));
   return out;
 };
 
@@ -497,11 +509,11 @@ const bigQuote: LayoutFn<PlainSlide> = (ctx, slide) => {
   const region = { x: M, y: 176, w: STAGE_WIDTH - 2 * M - (L.style === 'bold' ? 120 : 60), h: 250 };
   const quoteFont = L.style === 'editorial' ? L.head : L.font;
   const qb = vcenter(fill(ctx, 'quote', region, `${normalizeText(q.text)}`, { size: 34, max: 48, font: quoteFont, style: L.style === 'editorial' ? 'italic' : 'regular', color: ink, pitch: 1.25, role: 'quote' }), { ...region, h: region.h - 30 });
-  out.push(qb);
+  out.push(bound(qb, 'quote.text'));
   const by = Math.min(region.y + region.h, qb.y + qb.usedHeight) + 26;
   out.push(hline(M, M + 40, by, markColor, 2));
-  out.push(put(ctx, 'attribution', { x: M + 54, y: by - 11, w: region.w - 54, h: 22 }, q.by, { size: 15, style: 'bold', color: soft, role: 'attribution', pitch: 22 / 15 }));
-  if (slide.title && L.style !== 'bold') out.push(put(ctx, 'eyebrow', { x: M + 100, y: 112, w: region.w - 100, h: 20 }, (slide.eyebrow ?? slide.title).toUpperCase(), { size: 11, style: 'bold', color: inkOn(F.on, [L.c.accent, L.c.text]), letterSpacing: 1.6, role: 'eyebrow', pitch: 20 / 11 }));
+  out.push(bound(put(ctx, 'attribution', { x: M + 54, y: by - 11, w: region.w - 54, h: 22 }, q.by, { size: 15, style: 'bold', color: soft, role: 'attribution', pitch: 22 / 15 }), 'quote.by'));
+  if (slide.title && L.style !== 'bold') out.push(bound(put(ctx, 'eyebrow', { x: M + 100, y: 112, w: region.w - 100, h: 20 }, (slide.eyebrow ?? slide.title).toUpperCase(), { size: 11, style: 'bold', color: inkOn(F.on, [L.c.accent, L.c.text]), letterSpacing: 1.6, role: 'eyebrow', pitch: 20 / 11 }), slide.eyebrow ? 'eyebrow' : 'title', slide.eyebrow ? 'text' : 'runs'));
   return out;
 };
 
@@ -510,11 +522,11 @@ const bigQuote: LayoutFn<PlainSlide> = (ctx, slide) => {
 // ---------------------------------------------------------------------------
 
 /** Bullets that grow (to the subtitle size plus two) and spread to fill their frame when they are few or short. */
-function bulletRows(ctx: LayoutContext, region: string, items: string[], f: Frame, on: string, bump = 0): SceneElement[] {
+function bulletRows(ctx: LayoutContext, region: string, items: string[], f: Frame, on: string, bump = 0, paths: string[] = [], kind: BindKind = 'text'): SceneElement[] {
   const L = lookOf(ctx);
   const ts = ctx.deckTheme.typeScale;
   const base = ts.body.size + bump;
-  return [fill(ctx, region, f, items, { size: base, max: Math.max(base, ts.subtitle.size + 6), maxGap: 48, color: inkOn(on, [L.c.text]), bullets: true, gap: RG.bulletGap, pitch: RG.bulletPitch }, 'bullet')];
+  return [boundEach(fill(ctx, region, f, items, { size: base, max: Math.max(base, ts.subtitle.size + 6), maxGap: 48, color: inkOn(on, [L.c.text]), bullets: true, gap: RG.bulletGap, pitch: RG.bulletPitch }, 'bullet'), paths, kind)];
 }
 
 const bulletsLayout: LayoutFn<PlainSlide> = (ctx, slide) => {
@@ -531,7 +543,7 @@ const bulletsLayout: LayoutFn<PlainSlide> = (ctx, slide) => {
     if (i > 0) out.push(hline(B.x + 56, B.x + B.w, y, L.c.rule, 0.75));
     out.push(put(ctx, `bullet ${i + 1} marker`, { x: B.x, y: y + 8, w: 48, h: 36 }, String(i + 1).padStart(2, '0'), { size: items.length <= 4 ? 26 : 22, font: L.head, style: 'bold', color: inkOn(L.c.background, [L.c.accent, L.c.text], true), pitch: 1.3, role: 'caption' }));
     const box = fill(ctx, `bullet ${i + 1}`, { x: B.x + 56, y: y + 10, w: B.w - 56, h: rowH - 14 }, item, { size: b.size + (items.length <= 4 ? 5 : 1), max: b.size + (items.length <= 4 ? 11 : 5), color: L.c.text, pitch: 1.3 }, 'bullet');
-    out.push(box);
+    out.push(bound(box, `bullets[${i}]`, 'runs'));
   });
   return out;
 };
@@ -545,7 +557,7 @@ const twoColumn: LayoutFn<PlainSlide> = (ctx, slide) => {
     const c = card(ctx, f);
     out.push(...c.elements);
     const pad = L.style === 'minimal' ? 0 : RG.cardPad;
-    out.push(...bulletRows(ctx, i === 0 ? 'left column' : 'right column', i === 0 ? left : right, { x: f.x + pad, y: f.y + RG.cardPad + 6, w: f.w - 2 * pad, h: f.h - 2 * RG.cardPad - 6 }, c.fill, 3));
+    out.push(...bulletRows(ctx, i === 0 ? 'left column' : 'right column', i === 0 ? left : right, { x: f.x + pad, y: f.y + RG.cardPad + 6, w: f.w - 2 * pad, h: f.h - 2 * RG.cardPad - 6 }, c.fill, 3, each(`columns[${i}]`, (i === 0 ? left : right).length)));
   });
   return out;
 };
@@ -557,7 +569,7 @@ const chartLayout: LayoutFn<PlainSlide> = (ctx, slide) => {
   const takeaway = slide.bullets ?? [];
   const calloutW = takeaway.length ? Math.round(B.w * 0.32) : 0;
   const chartF = { ...B, w: B.w - (calloutW ? calloutW + L.gutter : 0) };
-  if (slide.chart) out.push(layoutChart(ctx, ctx.theme, slide.chart, chartF));
+  if (slide.chart) out.push(bound(layoutChart(ctx, ctx.theme, slide.chart, chartF), 'chart', 'chart'));
   if (calloutW) {
     const f = { x: B.x + B.w - calloutW, y: B.y, w: calloutW, h: B.h };
     const c = card(ctx, f, L.style === 'bold');
@@ -567,10 +579,10 @@ const chartLayout: LayoutFn<PlainSlide> = (ctx, slide) => {
     out.push(put(ctx, 'takeaway label', { x: f.x + pad, y: f.y + RG.cardPad, w: f.w - 2 * pad, h: 16 }, 'THE TAKEAWAY', { size: 11, style: 'bold', color: inkOn(c.fill, [L.style === 'bold' ? L.c.accentInk : L.c.accent, L.c.text]), letterSpacing: 1.6, role: 'caption', pitch: 16 / 11 }));
     const [first, ...rest] = takeaway;
     const lead = put(ctx, 'chart caption', { x: f.x + pad, y: f.y + RG.cardPad + 28, w: f.w - 2 * pad, h: 22 * 1.25 * 4 }, first!, { size: 22, font: L.head, style: 'bold', color: ink, pitch: 1.25 });
-    out.push(lead);
+    out.push(bound(lead, 'bullets[0]', 'runs'));
     if (rest.length) {
       const y = lead.y + Math.min(lead.usedHeight, lead.h) + 16;
-      out.push(put(ctx, 'chart caption', { x: f.x + pad, y, w: f.w - 2 * pad, h: f.y + f.h - RG.cardPad - y }, rest, { size: ctx.deckTheme.typeScale.caption.size + 1, color: ink, gap: 8, pitch: 1.35, role: 'caption' }, 'bullet'));
+      out.push(boundEach(put(ctx, 'chart caption', { x: f.x + pad, y, w: f.w - 2 * pad, h: f.y + f.h - RG.cardPad - y }, rest, { size: ctx.deckTheme.typeScale.caption.size + 1, color: ink, gap: 8, pitch: 1.35, role: 'caption' }, 'bullet'), each('bullets', rest.length, 1), 'runs'));
     }
   }
   return out;
@@ -592,8 +604,8 @@ const quoteLayout: LayoutFn<PlainSlide> = (ctx, slide) => {
   out.push(...quoteMark(ctx, f.x + 28, f.y + 24, 52, inkOn(c.fill, [L.c.accent], true)));
   if (!q || !qb) return out;
   const qr = { ...region, y: f.y + 32, h: f.h - 32 - 70 };
-  out.push(vcenter({ ...qb, y: qr.y, color: inkOn(c.fill, [L.c.text]) }, qr));
-  out.push(put(ctx, 'attribution', { x: region.x, y: f.y + f.h - 54, w: region.w, h: 24 }, `— ${q.by}`, { size: 15, style: 'bold', color: inkOn(c.fill, [L.c.muted, L.c.text]), role: 'attribution', pitch: 24 / 15 }));
+  out.push(bound(vcenter({ ...qb, y: qr.y, color: inkOn(c.fill, [L.c.text]) }, qr), 'quote.text'));
+  out.push(bound(put(ctx, 'attribution', { x: region.x, y: f.y + f.h - 54, w: region.w, h: 24 }, `— ${q.by}`, { size: 15, style: 'bold', color: inkOn(c.fill, [L.c.muted, L.c.text]), role: 'attribution', pitch: 24 / 15 }), 'quote.by'));
   return out;
 };
 
@@ -603,7 +615,7 @@ const imageLayout: LayoutFn<PlainSlide> = (ctx, slide) => {
   const B = bodyRegion(ctx);
   const capH = 30;
   out.push(...imageSlot(ctx, { ...B, h: B.h - capH }, slide.image, 'image', L.radius));
-  if (slide.image) out.push(put(ctx, 'image caption', { x: B.x, y: B.y + B.h - capH + 10, w: B.w, h: capH - 10 }, slide.image.alt, { size: ctx.deckTheme.typeScale.caption.size, color: L.c.muted, role: 'caption', pitch: 20 / ctx.deckTheme.typeScale.caption.size }));
+  if (slide.image) out.push(bound(put(ctx, 'image caption', { x: B.x, y: B.y + B.h - capH + 10, w: B.w, h: capH - 10 }, slide.image.alt, { size: ctx.deckTheme.typeScale.caption.size, color: L.c.muted, role: 'caption', pitch: 20 / ctx.deckTheme.typeScale.caption.size }), 'image.alt'));
   return out;
 };
 
@@ -618,28 +630,29 @@ function figureTile(ctx: LayoutContext, f: Frame, fig: DeckFigure, i: number, ba
   const inner = { x: f.x + pad, w: f.w - 2 * pad };
   let y = f.y + (L.style === 'minimal' ? 18 : RG.cardPad);
   const hasIcon = !!fig.icon && isIconName(fig.icon);
-  if (hasIcon) { out.push(...badge(ctx, fig.icon, inner.x, y, 36, c.fill)); }
+  const at = `figures[${i}]`;
+  if (hasIcon) { out.push(...boundAll(badge(ctx, fig.icon, inner.x, y, 36, c.fill), `${at}.icon`, 'icon')); }
   if (fig.delta) {
     const fs = 12;
     const w = Math.min(inner.w * 0.6, ctx.m.width(L.font.embedded, 'bold', fig.delta, fs) + 20);
     const pill = emphasis ? L.c.accentInk : L.style === 'bold' ? L.c.background : L.tint;
-    out.push(rect({ x: inner.x + inner.w - w, y: y + 6, w, h: 24 }, pill, { radius: 12 }));
-    out.push(put(ctx, `figure ${i + 1} delta`, { x: inner.x + inner.w - w, y: y + 6 + 4, w, h: 16 }, fig.delta, { size: fs, style: 'bold', color: inkOn(pill, [L.c.accent, L.c.text]), align: 'center', role: 'caption', pitch: 16 / fs }));
+    out.push(bound(rect({ x: inner.x + inner.w - w, y: y + 6, w, h: 24 }, pill, { radius: 12 }), `${at}.delta`));
+    out.push(bound(put(ctx, `figure ${i + 1} delta`, { x: inner.x + inner.w - w, y: y + 6 + 4, w, h: 16 }, fig.delta, { size: fs, style: 'bold', color: inkOn(pill, [L.c.accent, L.c.text]), align: 'center', role: 'caption', pitch: 16 / fs }), `${at}.delta`));
   }
   if (hasIcon || fig.delta) y += 52;
   const numColor = inkOn(c.fill, emphasis ? [L.c.accentInk] : [L.c.accent, L.c.text], true);
   const value = hero(ctx, `figure ${i + 1} value`, { ...inner, y, h: base * 1.1 }, fig.value, base, numColor, ns.weight, L.head);
-  out.push(value);
+  out.push(bound(value, `${at}.value`, 'figure'));
   y += value.size * 1.1 + 8;
   const ink = inkOn(c.fill, emphasis ? [L.c.accentInk] : [L.c.text]);
   const bottom = f.y + f.h - (L.style === 'minimal' ? 0 : RG.cardPad);
   const ctxH = fig.context ? ts.caption.size * 1.35 * 2 + 6 : 0;
   const label = vbottom(put(ctx, `figure ${i + 1} label`, { ...inner, y, h: Math.max(ts.body.size * RG.labelPitch, bottom - y - ctxH) }, fig.label, { size: ts.body.size + 1, style: 'bold', color: ink, pitch: RG.labelPitch }), { ...inner, y, h: Math.max(ts.body.size * RG.labelPitch, bottom - y - ctxH) });
-  out.push(label);
+  out.push(bound(label, `${at}.label`));
   if (fig.context && L.style !== 'minimal') out.push(hline(inner.x, inner.x + 32, label.y - 12, numColor, 2));
   if (fig.context) {
     const cy = Math.min(label.y + label.usedHeight, bottom - ctxH) + 6;
-    out.push(put(ctx, `figure ${i + 1} context`, { ...inner, y: cy, h: bottom - cy }, fig.context, { size: ts.caption.size, color: inkOn(c.fill, emphasis ? [L.c.accentInk] : [L.c.muted, L.c.text]), role: 'caption', pitch: 1.35 }));
+    out.push(bound(put(ctx, `figure ${i + 1} context`, { ...inner, y: cy, h: bottom - cy }, fig.context, { size: ts.caption.size, color: inkOn(c.fill, emphasis ? [L.c.accentInk] : [L.c.muted, L.c.text]), role: 'caption', pitch: 1.35 }), `${at}.context`));
   }
   return out;
 }
@@ -662,7 +675,7 @@ const tableLayout: LayoutFn<PlainSlide> = (ctx, slide) => {
   if (!slide.table) return out;
   const B = bodyRegion(ctx);
   const grid = [slide.table.header, ...slide.table.rows];
-  out.push(themedTable(ctx, L, grid.map((r, i) => r.map((text): TableCell => ({ text, style: i === 0 ? 'bold' : 'regular', color: L.c.text }))), shares(ctx, grid), B));
+  out.push(bound(themedTable(ctx, L, grid.map((r, i) => r.map((text): TableCell => ({ text, style: i === 0 ? 'bold' : 'regular', color: L.c.text }))), shares(ctx, grid), B), 'table'));
   return out;
 };
 
@@ -701,11 +714,11 @@ const comparison: LayoutFn<PlainSlide> = (ctx, slide) => {
     let x = f.x + pad;
     const y = f.y + (L.style === 'minimal' ? 16 : RG.cardPad);
     const icon = side.icon ?? (i === 0 ? 'clock' : 'rocket');
-    out.push(...badge(ctx, icon, x, y, 40, k.fill));
+    out.push(...boundAll(badge(ctx, icon, x, y, 40, k.fill), `comparison.${name}.icon`, 'icon'));
     x += 54;
-    out.push(vcenter(put(ctx, `${name} heading`, { x, y, w: f.x + f.w - pad - x, h: 40 }, side.title, { size: ts.subtitle.size + 2, font: L.head, style: 'bold', color: inkOn(k.fill, [L.c.text]), role: 'subtitle', pitch: 1.15 }), { x, y, w: 0, h: 40 }));
+    out.push(bound(vcenter(put(ctx, `${name} heading`, { x, y, w: f.x + f.w - pad - x, h: 40 }, side.title, { size: ts.subtitle.size + 2, font: L.head, style: 'bold', color: inkOn(k.fill, [L.c.text]), role: 'subtitle', pitch: 1.15 }), { x, y, w: 0, h: 40 }), `comparison.${name}.title`));
     const top = y + 40 + 18;
-    out.push(...bulletRows(ctx, `${name} points`, side.points, { x: f.x + pad, y: top, w: f.w - 2 * pad, h: f.y + f.h - (L.style === 'minimal' ? 0 : RG.cardPad) - top }, k.fill, 2));
+    out.push(...bulletRows(ctx, `${name} points`, side.points, { x: f.x + pad, y: top, w: f.w - 2 * pad, h: f.y + f.h - (L.style === 'minimal' ? 0 : RG.cardPad) - top }, k.fill, 2, each(`comparison.${name}.points`, side.points.length)));
   });
   if (c.verdict) {
     const f = { x: B.x, y: B.y + B.h - verdictH, w: B.w, h: verdictH };
@@ -713,7 +726,7 @@ const comparison: LayoutFn<PlainSlide> = (ctx, slide) => {
     if (L.style === 'bold') out.push(rect(f, fill, L.radius ? { radius: L.radius } : {}));
     else out.push(rect({ x: f.x, y: f.y, w: 6, h: f.h }, L.c.accent));
     const box = put(ctx, 'verdict', { x: f.x + 22, y: f.y + 6, w: f.w - 44, h: f.h - 12 }, c.verdict, { size: ts.body.size + 1, font: L.style === 'editorial' ? L.head : L.font, style: L.style === 'editorial' ? 'italic' : 'bold', color: inkOn(fill, [L.style === 'bold' ? L.c.accentInk : L.c.text]), pitch: 1.3 });
-    out.push(vcenter(box, { ...f, y: f.y + 6, h: f.h - 12 }));
+    out.push(bound(vcenter(box, { ...f, y: f.y + 6, h: f.h - 12 }), 'comparison.verdict'));
   }
   return out;
 };
@@ -750,7 +763,7 @@ const timeline: LayoutFn<PlainSlide> = (ctx, slide) => {
   out.push(rect({ x: B.x, y: trackY - 2, w: xs[Math.min(steps.length - 1, Math.floor(steps.length / 2))]! - B.x, h: 4 }, L.c.accent, { radius: 2 }));
   steps.forEach((s, i) => {
     const x = xs[i]!;
-    out.push(put(ctx, `step ${i + 1} date`, { x: x - 14, y: dateY, w: slot - 8, h: 24 }, s.date.toUpperCase(), { size: 14, style: 'bold', color: inkOn(L.c.background, [L.c.accent, L.c.text]), letterSpacing: 0.6, role: 'caption', pitch: 24 / 14 }));
+    out.push(bound(put(ctx, `step ${i + 1} date`, { x: x - 14, y: dateY, w: slot - 8, h: 24 }, s.date.toUpperCase(), { size: 14, style: 'bold', color: inkOn(L.c.background, [L.c.accent, L.c.text]), letterSpacing: 0.6, role: 'caption', pitch: 24 / 14 }), `timeline[${i}].date`));
     out.push(ellipse(x, trackY, 11, L.c.background, { color: L.c.accent, width: 3 }));
     out.push(ellipse(x, trackY, 5, L.c.accent));
     const f = { x: x - 14, y: trackY + 30, w, h: cardH };
@@ -758,10 +771,10 @@ const timeline: LayoutFn<PlainSlide> = (ctx, slide) => {
     const c = card(ctx, f);
     out.push(...c.elements);
     const label = put(ctx, `step ${i + 1} label`, { x: f.x + pad, y: f.y + 16, w: f.w - 2 * pad, h: f.h - 32 }, s.label, { size: z.label, font: L.head, style: 'bold', color: inkOn(c.fill, [L.c.text]), pitch: 1.25 });
-    out.push({ ...label, h: r2(Math.min(label.h, label.usedHeight)) });
+    out.push(bound({ ...label, h: r2(Math.min(label.h, label.usedHeight)) }, `timeline[${i}].label`));
     if (s.detail) {
       const y = label.y + needed(label) + 8;
-      out.push(put(ctx, `step ${i + 1} detail`, { x: f.x + pad, y, w: f.w - 2 * pad, h: Math.max(z.detail * 1.35, f.y + f.h - 12 - y) }, s.detail, { size: z.detail, color: inkOn(c.fill, [L.c.muted, L.c.text]), role: 'caption', pitch: 1.35 }));
+      out.push(bound(put(ctx, `step ${i + 1} detail`, { x: f.x + pad, y, w: f.w - 2 * pad, h: Math.max(z.detail * 1.35, f.y + f.h - 12 - y) }, s.detail, { size: z.detail, color: inkOn(c.fill, [L.c.muted, L.c.text]), role: 'caption', pitch: 1.35 }), `timeline[${i}].detail`));
     }
   });
   return out;
@@ -793,7 +806,7 @@ const agenda: LayoutFn<PlainSlide> = (ctx, slide) => {
     out.push(vcenter(put(ctx, `item ${i + 1} number`, { x: f.x + pad, y: f.y, w: 56, h: f.h }, String(i + 1).padStart(2, '0'), { size: 34, font: L.head, style: 'bold', color: numColor, role: 'caption', pitch: 1.1 }), f));
     const tx = f.x + pad + 68;
     const box = put(ctx, `item ${i + 1}`, { x: tx, y: f.y + 8, w: f.x + f.w - pad - tx, h: f.h - 16 }, item, { size: ts.body.size + 1, style: current ? 'bold' : 'regular', color: inkOn(k.fill, current ? [L.c.accentInk] : [L.c.text]), pitch: 1.3 });
-    out.push(vcenter(box, { ...f, y: f.y + 8, h: f.h - 16 }));
+    out.push(bound(vcenter(box, { ...f, y: f.y + 8, h: f.h - 16 }), `agenda.items[${i}]`));
   });
   return out;
 };
@@ -811,7 +824,7 @@ function itemSizes(ctx: LayoutContext, items: DeckItem[], w: number, avail: numb
 }
 
 /** Cards of items with icons: the badge at the top, the title and text anchored to the card's foot. */
-function itemCard(ctx: LayoutContext, f: Frame, item: DeckItem, region: string, z: { title: number; text: number }, emphasis = false): SceneElement[] {
+function itemCard(ctx: LayoutContext, f: Frame, item: DeckItem, region: string, z: { title: number; text: number }, emphasis = false, at = ''): SceneElement[] {
   const L = lookOf(ctx);
   const k = card(ctx, f, emphasis);
   const out = [...k.elements];
@@ -819,17 +832,17 @@ function itemCard(ctx: LayoutContext, f: Frame, item: DeckItem, region: string, 
   const top = f.y + (L.style === 'minimal' ? 18 : RG.cardPad);
   const bottom = f.y + f.h - (L.style === 'minimal' ? 0 : RG.cardPad);
   const hasIcon = !!item.icon && isIconName(item.icon);
-  if (hasIcon) out.push(...badge(ctx, item.icon, f.x + pad, top, RG.badge + 8, k.fill));
+  if (hasIcon) out.push(...boundAll(badge(ctx, item.icon, f.x + pad, top, RG.badge + 8, k.fill), `${at}.icon`, 'icon'));
   const tw = f.w - 2 * pad;
   const textH = item.text ? textHeight(ctx, tw, item.text, z.text, L.font, 'regular', 1.45) : 0;
   const titleH = textHeight(ctx, tw, item.title, z.title, L.head, 'bold', 1.2);
   const floor = top + (hasIcon ? RG.badge + 8 + 18 : 0);
   const y = Math.max(floor, bottom - textH - (item.text ? 10 : 0) - titleH);
   const title = put(ctx, `${region} title`, { x: f.x + pad, y, w: tw, h: Math.max(titleH, z.title * 1.2) }, item.title, { size: z.title, font: L.head, style: 'bold', color: inkOn(k.fill, emphasis ? [L.c.accentInk] : [L.c.text]), pitch: 1.2, role: 'subtitle' });
-  out.push(title);
+  out.push(bound(title, `${at}.title`));
   if (item.text) {
     const ty = title.y + needed(title) + 10;
-    out.push(put(ctx, `${region} text`, { x: f.x + pad, y: ty, w: tw, h: Math.max(z.text * 1.45, bottom - ty) }, item.text, { size: z.text, color: inkOn(k.fill, emphasis ? [L.c.accentInk] : [L.c.muted, L.c.text]), pitch: 1.45 }));
+    out.push(bound(put(ctx, `${region} text`, { x: f.x + pad, y: ty, w: tw, h: Math.max(z.text * 1.45, bottom - ty) }, item.text, { size: z.text, color: inkOn(k.fill, emphasis ? [L.c.accentInk] : [L.c.muted, L.c.text]), pitch: 1.45 }), `${at}.text`));
   }
   return out;
 }
@@ -842,7 +855,7 @@ const cards: LayoutFn<PlainSlide> = (ctx, slide) => {
   if (!items.length) return out;
   const pad = L.style === 'minimal' ? 0 : RG.cardPad;
   const z = itemSizes(ctx, items, cols[0]!.w - 2 * pad, cols[0]!.h - 2 * RG.cardPad - RG.badge - 26);
-  cols.forEach((f, i) => { if (items[i]) out.push(...itemCard(ctx, f, items[i]!, `card ${i + 1}`, z)); });
+  cols.forEach((f, i) => { if (items[i]) out.push(...itemCard(ctx, f, items[i]!, `card ${i + 1}`, z, false, `items[${i}]`)); });
   return out;
 };
 
@@ -872,7 +885,7 @@ const processLayout: LayoutFn<PlainSlide> = (ctx, slide) => {
     out.push(shape([[x, Bp.y], [right - (i === n - 1 ? 0 : tip), Bp.y], [right, Bp.y + chevH / 2], [right - (i === n - 1 ? 0 : tip), Bp.y + chevH], [x, Bp.y + chevH], [x + notch, Bp.y + chevH / 2]], fill));
     const ink = inkOn(fill, [L.c.accentInk, L.c.text]);
     const hasIcon = !!item.icon && isIconName(item.icon);
-    if (hasIcon) out.push(iconElement(item.icon as never, r2(x + notch + 14), r2(Bp.y + chevH / 2 - 13), 26, ink));
+    if (hasIcon) out.push(bound(iconElement(item.icon as never, r2(x + notch + 14), r2(Bp.y + chevH / 2 - 13), 26, ink), `items[${i}].icon`, 'icon'));
     out.push(vcenter(put(ctx, `step ${i + 1} number`, { x: x + notch + (hasIcon ? 50 : 16), y: Bp.y, w: w - notch - tip - (hasIcon ? 50 : 16), h: chevH }, `STEP ${i + 1}`, { size: 13, style: 'bold', color: ink, letterSpacing: 1.4, role: 'caption', pitch: 1.2 }), { x, y: Bp.y, w, h: chevH }));
     const cf = { x: x + (i === 0 ? 0 : 6), y: Bp.y + chevH + 16, w: w - (i === 0 ? 6 : 12) - (i === n - 1 ? 0 : 0), h: Bp.h - chevH - 16 };
     const k = card(ctx, cf);
@@ -882,10 +895,10 @@ const processLayout: LayoutFn<PlainSlide> = (ctx, slide) => {
     const tw = cf.w - 2 * pad;
     const top = cf.y + 18;
     const title = put(ctx, `step ${i + 1} title`, { x: tx, y: top, w: tw, h: Math.max(z.title * 1.2, cf.y + cf.h - 12 - top) }, item.title, { size: z.title, font: L.head, style: 'bold', color: inkOn(k.fill, [L.c.text]), pitch: 1.2, role: 'subtitle' });
-    out.push({ ...title, h: r2(needed(title)) });
+    out.push(bound({ ...title, h: r2(needed(title)) }, `items[${i}].title`));
     if (item.text) {
       const ty = title.y + needed(title) + 10;
-      out.push(put(ctx, `step ${i + 1} text`, { x: tx, y: ty, w: tw, h: Math.max(z.text * 1.4, cf.y + cf.h - 12 - ty) }, item.text, { size: z.text, color: inkOn(k.fill, [L.c.muted, L.c.text]), pitch: 1.4 }));
+      out.push(bound(put(ctx, `step ${i + 1} text`, { x: tx, y: ty, w: tw, h: Math.max(z.text * 1.4, cf.y + cf.h - 12 - ty) }, item.text, { size: z.text, color: inkOn(k.fill, [L.c.muted, L.c.text]), pitch: 1.4 }), `items[${i}].text`));
     }
   });
   return out;
@@ -912,9 +925,10 @@ const matrix: LayoutFn<PlainSlide> = (ctx, slide) => {
     const pad = L.style === 'minimal' ? 12 : 18;
     let x = f.x + pad;
     const y = f.y + (L.style === 'minimal' ? 14 : 16);
-    if (q.icon && isIconName(q.icon)) { out.push(...badge(ctx, q.icon, x, y, 34, k.fill)); x += 46; }
-    out.push(vcenter(put(ctx, `quadrant ${i + 1} title`, { x, y, w: f.x + f.w - pad - x, h: 34 }, q.title, { size: ts.subtitle.size, font: L.head, style: 'bold', color: inkOn(k.fill, emphasis ? [L.c.accentInk] : [L.c.text]), pitch: 1.15, role: 'subtitle' }), { x, y, w: 0, h: 34 }));
-    if (q.text) out.push(put(ctx, `quadrant ${i + 1} text`, { x: f.x + pad, y: y + 44, w: f.w - 2 * pad, h: f.y + f.h - y - 44 - 10 }, q.text, { size: ts.caption.size + 1, color: inkOn(k.fill, emphasis ? [L.c.accentInk] : [L.c.muted, L.c.text]), pitch: 1.35 }));
+    const at = `matrix.quadrants[${i}]`;
+    if (q.icon && isIconName(q.icon)) { out.push(...boundAll(badge(ctx, q.icon, x, y, 34, k.fill), `${at}.icon`, 'icon')); x += 46; }
+    out.push(bound(vcenter(put(ctx, `quadrant ${i + 1} title`, { x, y, w: f.x + f.w - pad - x, h: 34 }, q.title, { size: ts.subtitle.size, font: L.head, style: 'bold', color: inkOn(k.fill, emphasis ? [L.c.accentInk] : [L.c.text]), pitch: 1.15, role: 'subtitle' }), { x, y, w: 0, h: 34 }), `${at}.title`));
+    if (q.text) out.push(bound(put(ctx, `quadrant ${i + 1} text`, { x: f.x + pad, y: y + 44, w: f.w - 2 * pad, h: f.y + f.h - y - 44 - 10 }, q.text, { size: ts.caption.size + 1, color: inkOn(k.fill, emphasis ? [L.c.accentInk] : [L.c.muted, L.c.text]), pitch: 1.35 }), `${at}.text`));
   });
   // Axes: arrows along the left and bottom, with their low and high ends named.
   const ax = B.x + axisW - 16;
@@ -924,11 +938,11 @@ const matrix: LayoutFn<PlainSlide> = (ctx, slide) => {
   out.push(hline(grid.x, grid.x + grid.w - 4, ay, L.c.muted, 1.5));
   out.push(shape([[grid.x + grid.w - 10, ay - 5], [grid.x + grid.w, ay], [grid.x + grid.w - 10, ay + 5]], L.c.muted));
   const cap = { size: ts.caption.size, color: L.c.muted, role: 'caption' as const, pitch: 1.25, style: 'bold' as const };
-  out.push(put(ctx, 'y axis high', { x: B.x, y: grid.y, w: axisW - 26, h: 40 }, m.y[1], cap));
-  out.push(vbottom(put(ctx, 'y axis low', { x: B.x, y: grid.y + grid.h - 40, w: axisW - 26, h: 40 }, m.y[0], cap), { x: 0, y: grid.y + grid.h - 40, w: 0, h: 40 }));
-  out.push(put(ctx, 'x axis low', { x: grid.x, y: ay + 4, w: grid.w / 2, h: 18 }, m.x[0], { ...cap, pitch: 18 / cap.size }));
+  out.push(bound(put(ctx, 'y axis high', { x: B.x, y: grid.y, w: axisW - 26, h: 40 }, m.y[1], cap), 'matrix.y[1]'));
+  out.push(bound(vbottom(put(ctx, 'y axis low', { x: B.x, y: grid.y + grid.h - 40, w: axisW - 26, h: 40 }, m.y[0], cap), { x: 0, y: grid.y + grid.h - 40, w: 0, h: 40 }), 'matrix.y[0]'));
+  out.push(bound(put(ctx, 'x axis low', { x: grid.x, y: ay + 4, w: grid.w / 2, h: 18 }, m.x[0], { ...cap, pitch: 18 / cap.size }), 'matrix.x[0]'));
   const hiW = ctx.m.width(L.font.embedded, 'bold', m.x[1], cap.size) + 2;
-  out.push(put(ctx, 'x axis high', { x: grid.x + grid.w - 16 - Math.min(hiW, grid.w / 2), y: ay + 4, w: Math.min(hiW, grid.w / 2), h: 18 }, m.x[1], { ...cap, pitch: 18 / cap.size }));
+  out.push(bound(put(ctx, 'x axis high', { x: grid.x + grid.w - 16 - Math.min(hiW, grid.w / 2), y: ay + 4, w: Math.min(hiW, grid.w / 2), h: 18 }, m.x[1], { ...cap, pitch: 18 / cap.size }), 'matrix.x[1]'));
   return out;
 };
 
@@ -947,19 +961,19 @@ const bigNumber: LayoutFn<PlainSlide> = (ctx, slide) => {
   const pad = L.style === 'minimal' ? 0 : 28;
   const numColor = inkOn(k.fill, L.style === 'bold' ? [L.c.accentInk] : [L.c.accent, L.c.text], true);
   const value = hero(ctx, 'figure value', { x: f.x + pad, y: f.y + 40, w: f.w - 2 * pad, h: 0 }, fig.value, Math.round(ns.size * 1.6), numColor, ns.weight, L.head);
-  out.push(vcenter(value, { x: 0, y: f.y + 24, w: 0, h: f.h * 0.6 }));
+  out.push(bound(vcenter(value, { x: 0, y: f.y + 24, w: 0, h: f.h * 0.6 }), 'figures[0].value', 'figure'));
   const ly = f.y + 24 + f.h * 0.6;
-  out.push(put(ctx, 'figure label', { x: f.x + pad, y: ly, w: f.w - 2 * pad, h: f.y + f.h - 20 - ly }, [fig.label, ...(fig.context ? [fig.context] : [])], { size: ts.body.size + 1, style: 'bold', color: inkOn(k.fill, L.style === 'bold' ? [L.c.accentInk] : [L.c.text]), pitch: 1.3, gap: 4 }));
+  out.push(boundEach(put(ctx, 'figure label', { x: f.x + pad, y: ly, w: f.w - 2 * pad, h: f.y + f.h - 20 - ly }, [fig.label, ...(fig.context ? [fig.context] : [])], { size: ts.body.size + 1, style: 'bold', color: inkOn(k.fill, L.style === 'bold' ? [L.c.accentInk] : [L.c.text]), pitch: 1.3, gap: 4 }), ['figures[0].label', 'figures[0].context']));
   const rx = B.x + leftW + L.gutter + 12;
   const rw = B.x + B.w - rx;
   let y = B.y + 8;
   if (fig.delta) {
-    out.push(put(ctx, 'figure delta', { x: rx, y, w: rw, h: 30 }, fig.delta, { size: 24, font: L.head, style: 'bold', color: inkOn(L.c.background, [L.c.accent, L.c.text], true), pitch: 1.25 }));
+    out.push(bound(put(ctx, 'figure delta', { x: rx, y, w: rw, h: 30 }, fig.delta, { size: 24, font: L.head, style: 'bold', color: inkOn(L.c.background, [L.c.accent, L.c.text], true), pitch: 1.25 }), 'figures[0].delta'));
     y += 44;
   }
   out.push(put(ctx, 'story heading', { x: rx, y, w: rw, h: 16 }, 'WHAT IT MEANS', { size: 11, style: 'bold', color: L.c.muted, letterSpacing: 1.6, role: 'caption', pitch: 16 / 11 }));
   y += 30;
-  if (slide.bullets?.length) out.push(...bulletRows(ctx, 'story', slide.bullets, { x: rx, y, w: rw, h: B.y + B.h - y }, L.c.background));
+  if (slide.bullets?.length) out.push(...bulletRows(ctx, 'story', slide.bullets, { x: rx, y, w: rw, h: B.y + B.h - y }, L.c.background, 0, each('bullets', slide.bullets.length), 'runs'));
   return out;
 };
 
@@ -975,7 +989,7 @@ const imageText: LayoutFn<PlainSlide> = (ctx, slide) => {
   const zone = { ...titleZone(ctx), x: tx, w: tw, y: RG.titleTop + 30 };
   out.push(...heading(ctx, slide, zone));
   const y = zone.y + zone.h + RG.titleGap + 6;
-  if (slide.bullets?.length) out.push(...bulletRows(ctx, 'body', slide.bullets, { x: tx, y, w: tw, h: RG.bodyBottom - y }, L.c.background));
+  if (slide.bullets?.length) out.push(...bulletRows(ctx, 'body', slide.bullets, { x: tx, y, w: tw, h: RG.bodyBottom - y }, L.c.background, 0, each('bullets', slide.bullets.length), 'runs'));
   if (side === 'left') ctx.footerFrame = { x: tx, w: tw };
   else ctx.footerFrame = { x: L.margin, w: tw };
   return out;
@@ -994,12 +1008,12 @@ const imageFull: LayoutFn<PlainSlide> = (ctx, slide) => {
   const worst = [mixHex(scrim, '#FFFFFF', 0.14), mixHex(scrim, '#000000', 0.14)];
   const ink = [L.c.background, '#FFFFFF', '#111111'].find((c) => worst.every((w) => contrastRatio(c, w) >= 4.5)) ?? '#FFFFFF';
   const first = out.length;
-  if (slide.eyebrow) out.push(put(ctx, 'eyebrow', { x: L.margin, y: bandY + 54, w: STAGE_WIDTH - 2 * L.margin, h: 16 }, slide.eyebrow.toUpperCase(), { size: 12, style: 'bold', color: ink, letterSpacing: 2, role: 'eyebrow', pitch: 16 / 12 }));
+  if (slide.eyebrow) out.push(bound(put(ctx, 'eyebrow', { x: L.margin, y: bandY + 54, w: STAGE_WIDTH - 2 * L.margin, h: 16 }, slide.eyebrow.toUpperCase(), { size: 12, style: 'bold', color: ink, letterSpacing: 2, role: 'eyebrow', pitch: 16 / 12 }), 'eyebrow'));
   const tb = fitTitle(ctx, { frame: f2({ x: L.margin, y: bandY + 78, w: STAGE_WIDTH * 0.78, h: ts.display.size * 1.1 * 2 }), role: 'title', font: L.head, style: ts.display.weight, color: ink }, slide.title, titleSteps(ts).section);
-  out.push(tb);
+  out.push(bound(tb, 'title', 'runs'));
   if (slide.bullets?.length) {
     const y = tb.y + tb.usedHeight + 10;
-    out.push(put(ctx, 'standfirst', { x: L.margin, y, w: STAGE_WIDTH * 0.78, h: RG.bodyBottom + 4 - y }, slide.bullets[0]!, { size: ts.subtitle.size, color: ink, pitch: 1.3 }));
+    out.push(bound(put(ctx, 'standfirst', { x: L.margin, y, w: STAGE_WIDTH * 0.78, h: RG.bodyBottom + 4 - y }, slide.bullets[0]!, { size: ts.subtitle.size, color: ink, pitch: 1.3 }), 'bullets[0]', 'runs'));
   }
   // A soft shadow lifts the words off the photograph wherever the scrim thins.
   const shadow = { color: L.dark ? '#000000' : mixHex(scrim, '#000000', 0.5), blur: 8, dx: 0, dy: 2, opacity: 0.45 };
@@ -1035,7 +1049,7 @@ const people: LayoutFn<PlainSlide> = (ctx, slide) => {
       + (p.detail ? 6 + textHeight(ctx, f.w - 2 * pad, p.detail, detailSize, L.font, 'regular', 1.35) : 0);
     const ay = horizontal ? f.y + (f.h - avatar) / 2 : f.y + Math.max(22, (f.h - stackH) / 2);
     const r = avatar / 2;
-    if (p.assetId) out.push(...imageSlot(ctx, { x: ax, y: ay, w: avatar, h: avatar }, { alt: p.name, assetId: p.assetId }, `person ${i + 1} photo`, r));
+    if (p.assetId) out.push(...imageSlot(ctx, { x: ax, y: ay, w: avatar, h: avatar }, { alt: p.name, assetId: p.assetId }, `person ${i + 1} photo`, r, `people[${i}].assetId`));
     else {
       const disc = L.style === 'bold' ? L.c.accent : mixHex(L.c.accent, L.c.background, 0.8);
       out.push(ellipse(ax + r, ay + r, r, disc));
@@ -1047,13 +1061,13 @@ const people: LayoutFn<PlainSlide> = (ctx, slide) => {
     const align = horizontal ? 'left' as const : 'center' as const;
     const ty = horizontal ? f.y + 14 : ay + avatar + 16;
     const name = put(ctx, `person ${i + 1} name`, { x: tx, y: ty, w: tw, h: nameSize * 1.25 * 2 }, p.name, { size: nameSize, font: L.head, style: 'bold', color: inkOn(k.fill, [L.c.text]), align, pitch: 1.25 });
-    out.push(name);
+    out.push(bound(name, `people[${i}].name`));
     const ry = name.y + Math.min(name.usedHeight, name.h) + 2;
     const role = put(ctx, `person ${i + 1} role`, { x: tx, y: ry, w: tw, h: ts.caption.size * 1.3 * 2 }, p.role, { size: ts.caption.size, style: 'bold', color: inkOn(k.fill, [L.c.accent, L.c.text]), align, pitch: 1.3, role: 'caption' });
-    out.push(role);
+    out.push(bound(role, `people[${i}].role`));
     if (p.detail) {
       const dy = role.y + Math.min(role.usedHeight, role.h) + 6;
-      out.push(put(ctx, `person ${i + 1} detail`, { x: tx, y: dy, w: tw, h: f.y + f.h - 10 - dy }, p.detail, { size: detailSize, color: inkOn(k.fill, [L.c.muted, L.c.text]), align, pitch: 1.35, role: 'caption' }));
+      out.push(bound(put(ctx, `person ${i + 1} detail`, { x: tx, y: dy, w: tw, h: f.y + f.h - 10 - dy }, p.detail, { size: detailSize, color: inkOn(k.fill, [L.c.muted, L.c.text]), align, pitch: 1.35, role: 'caption' }), `people[${i}].detail`));
     }
   });
   return out;
@@ -1079,13 +1093,13 @@ const funnel: LayoutFn<PlainSlide> = (ctx, slide) => {
     const fill = mixHex(L.c.accent, L.deep, n === 1 ? 0 : (i / (n - 1)) * 0.75);
     out.push(shape([[cx - top / 2, y], [cx + top / 2, y], [cx + bottom / 2, y + h], [cx - bottom / 2, y + h]], fill));
     const ink = inkOn(fill, [L.c.accentInk, L.c.text], true);
-    out.push(vcenter(put(ctx, `stage ${i + 1} value`, { x: cx - bottom / 2 + 6, y, w: bottom - 12, h }, s.value, { size: Math.min(30, h * 0.5), font: L.head, style: 'bold', color: ink, align: 'center', pitch: 1.1 }), { x: 0, y, w: 0, h }));
+    out.push(bound(vcenter(put(ctx, `stage ${i + 1} value`, { x: cx - bottom / 2 + 6, y, w: bottom - 12, h }, s.value, { size: Math.min(30, h * 0.5), font: L.head, style: 'bold', color: ink, align: 'center', pitch: 1.1 }), { x: 0, y, w: 0, h }), `funnel[${i}].value`));
     const lx = B.x + fw + L.gutter + 16;
     out.push(hline(cx + (top + bottom) / 4 + 8, lx - 8, y + h / 2, L.c.rule, 1, true));
     const lw = B.x + B.w - lx;
     const label = put(ctx, `stage ${i + 1} label`, { x: lx, y, w: lw, h: h }, [s.label, ...(s.detail ? [s.detail] : [])], { size: ts.body.size, style: 'bold', color: L.c.text, pitch: 1.25, gap: 2 });
     // The detail is the second paragraph: set it in the caption style by re-colouring the line block.
-    out.push(vcenter(label, { x: 0, y, w: 0, h }));
+    out.push(boundEach(vcenter(label, { x: 0, y, w: 0, h }), [`funnel[${i}].label`, `funnel[${i}].detail`]));
   });
   return out;
 };
@@ -1105,16 +1119,17 @@ const kpi: LayoutFn<PlainSlide> = (ctx, slide) => {
     out.push(...k.elements);
     const pad = L.style === 'minimal' ? 0 : 16;
     const emph = L.style === 'bold' && i === 0;
-    out.push(put(ctx, `figure ${i + 1} label`, { x: f.x + pad, y: f.y + 14, w: f.w - 2 * pad, h: 18 }, fig.label.toUpperCase(), { size: 11, style: 'bold', color: inkOn(k.fill, emph ? [L.c.accentInk] : [L.c.muted, L.c.text]), letterSpacing: 1, role: 'caption', pitch: 18 / 11 }));
-    out.push(hero(ctx, `figure ${i + 1} value`, { x: f.x + pad, y: f.y + 38, w: f.w - 2 * pad, h: 0 }, fig.value, Math.round(ns.size * 0.6), inkOn(k.fill, emph ? [L.c.accentInk] : [L.c.accent, L.c.text], true), ns.weight, L.head));
+    out.push(bound(put(ctx, `figure ${i + 1} label`, { x: f.x + pad, y: f.y + 14, w: f.w - 2 * pad, h: 18 }, fig.label.toUpperCase(), { size: 11, style: 'bold', color: inkOn(k.fill, emph ? [L.c.accentInk] : [L.c.muted, L.c.text]), letterSpacing: 1, role: 'caption', pitch: 18 / 11 }), `figures[${i}].label`));
+    out.push(bound(hero(ctx, `figure ${i + 1} value`, { x: f.x + pad, y: f.y + 38, w: f.w - 2 * pad, h: 0 }, fig.value, Math.round(ns.size * 0.6), inkOn(k.fill, emph ? [L.c.accentInk] : [L.c.accent, L.c.text], true), ns.weight, L.head), `figures[${i}].value`, 'figure'));
     const note = [fig.delta, fig.context].filter(Boolean).join(' · ');
-    if (note) out.push(put(ctx, `figure ${i + 1} context`, { x: f.x + pad, y: f.y + tileH - 34, w: f.w - 2 * pad, h: 20 }, note, { size: ts.caption.size, color: inkOn(k.fill, emph ? [L.c.accentInk] : [L.c.text]), role: 'caption', pitch: 20 / ts.caption.size }));
+    // The delta and the context share one line; it binds to the context when there is one (the delta then edits on the figure's other views).
+    if (note) out.push(bound(put(ctx, `figure ${i + 1} context`, { x: f.x + pad, y: f.y + tileH - 34, w: f.w - 2 * pad, h: 20 }, note, { size: ts.caption.size, color: inkOn(k.fill, emph ? [L.c.accentInk] : [L.c.text]), role: 'caption', pitch: 20 / ts.caption.size }), `figures[${i}].${fig.context ? 'context' : 'delta'}`));
   });
   if (slide.chart) {
     const f = { x: B.x, y: B.y + tileH + L.gutter, w: B.w, h: B.h - tileH - L.gutter };
     if (L.style === 'bold') out.push(rect(f, L.c.surface === L.c.background ? L.tint : mixHex(L.c.surface, L.c.background, 0.5), L.radius ? { radius: L.radius } : {}));
     else out.push(hline(f.x, f.x + f.w, f.y, L.c.rule, 1));
-    out.push(layoutChart(ctx, ctx.theme, slide.chart, { x: f.x + 16, y: f.y + 12, w: f.w - 32, h: f.h - 20 }));
+    out.push(bound(layoutChart(ctx, ctx.theme, slide.chart, { x: f.x + 16, y: f.y + 12, w: f.w - 32, h: f.h - 20 }), 'chart', 'chart'));
   }
   return out;
 };

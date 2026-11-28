@@ -138,6 +138,10 @@ exports[`layoutDeck scene snapshot: chart deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "title",
+          },
           "color": "#111111",
           "font": {
             "embedded": "Liberation Sans",
@@ -216,6 +220,10 @@ exports[`layoutDeck scene snapshot: chart deck 1`] = `
       "elements": [
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "eyebrow",
+          },
           "color": "#111111",
           "font": {
             "embedded": "Liberation Sans",
@@ -250,6 +258,10 @@ exports[`layoutDeck scene snapshot: chart deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "title",
+          },
           "color": "#111111",
           "font": {
             "embedded": "Liberation Sans",
@@ -296,6 +308,10 @@ exports[`layoutDeck scene snapshot: chart deck 1`] = `
             "max": 250,
             "min": 0,
             "step": 50,
+          },
+          "bind": {
+            "kind": "chart",
+            "path": "chart",
           },
           "chartKind": "bar",
           "font": {
@@ -1346,6 +1362,10 @@ exports[`layoutDeck scene snapshot: chart deck 1`] = `
       "elements": [
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "title",
+          },
           "color": "#111111",
           "font": {
             "embedded": "Liberation Sans",
@@ -1392,6 +1412,10 @@ exports[`layoutDeck scene snapshot: chart deck 1`] = `
             "max": 250,
             "min": 0,
             "step": 50,
+          },
+          "bind": {
+            "kind": "chart",
+            "path": "chart",
           },
           "chartKind": "line",
           "font": {
@@ -2738,6 +2762,10 @@ exports[`layoutDeck scene snapshot: chart deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "bullets[0]",
+          },
           "color": "#111111",
           "font": {
             "embedded": "Liberation Sans",
@@ -3365,6 +3393,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
       "background": "#FFFFFF",
       "elements": [
         {
+          "bind": {
+            "kind": "graphic",
+            "path": "decoration",
+          },
           "commands": [
             {
               "op": "M",
@@ -3422,6 +3454,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "title",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -3510,6 +3546,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "agenda.items[0]",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -3592,6 +3632,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "agenda.items[1]",
+          },
           "color": "#FFFFFF",
           "font": {
             "embedded": "Carlito",
@@ -3670,6 +3714,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "agenda.items[2]",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -3748,6 +3796,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "agenda.items[3]",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -3825,6 +3877,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
       "background": "#FFFFFF",
       "elements": [
         {
+          "bind": {
+            "kind": "graphic",
+            "path": "decoration",
+          },
           "commands": [
             {
               "op": "M",
@@ -3882,6 +3938,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "eyebrow",
+          },
           "color": "#6D4AFF",
           "font": {
             "embedded": "Carlito",
@@ -3916,6 +3976,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "title",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -3973,6 +4037,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
           "y": 148.8,
         },
         {
+          "bind": {
+            "kind": "text",
+            "path": "figures[0].delta",
+          },
           "fill": "#FFFFFF",
           "h": 24,
           "kind": "rect",
@@ -3984,6 +4052,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "center",
+          "bind": {
+            "kind": "text",
+            "path": "figures[0].delta",
+          },
           "color": "#6D4AFF",
           "font": {
             "embedded": "Carlito",
@@ -4018,6 +4090,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "figure",
+            "path": "figures[0].value",
+          },
           "color": "#FFFFFF",
           "font": {
             "embedded": "Carlito",
@@ -4052,6 +4128,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "figures[0].label",
+          },
           "color": "#FFFFFF",
           "font": {
             "embedded": "Carlito",
@@ -4101,6 +4181,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
           "y": 148.8,
         },
         {
+          "bind": {
+            "kind": "text",
+            "path": "figures[1].delta",
+          },
           "fill": "#FFFFFF",
           "h": 24,
           "kind": "rect",
@@ -4112,6 +4196,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "center",
+          "bind": {
+            "kind": "text",
+            "path": "figures[1].delta",
+          },
           "color": "#6D4AFF",
           "font": {
             "embedded": "Carlito",
@@ -4146,6 +4234,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "figure",
+            "path": "figures[1].value",
+          },
           "color": "#6D4AFF",
           "font": {
             "embedded": "Carlito",
@@ -4180,6 +4272,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "figures[1].label",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -4230,6 +4326,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "figure",
+            "path": "figures[2].value",
+          },
           "color": "#6D4AFF",
           "font": {
             "embedded": "Carlito",
@@ -4264,6 +4364,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "figures[2].label",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -4313,6 +4417,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
           "y": 148.8,
         },
         {
+          "bind": {
+            "kind": "text",
+            "path": "figures[3].delta",
+          },
           "fill": "#FFFFFF",
           "h": 24,
           "kind": "rect",
@@ -4324,6 +4432,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "center",
+          "bind": {
+            "kind": "text",
+            "path": "figures[3].delta",
+          },
           "color": "#6D4AFF",
           "font": {
             "embedded": "Carlito",
@@ -4358,6 +4470,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "figure",
+            "path": "figures[3].value",
+          },
           "color": "#6D4AFF",
           "font": {
             "embedded": "Carlito",
@@ -4392,6 +4508,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "figures[3].label",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -4481,6 +4601,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
       "background": "#FFFFFF",
       "elements": [
         {
+          "bind": {
+            "kind": "graphic",
+            "path": "decoration",
+          },
           "commands": [
             {
               "op": "M",
@@ -4538,6 +4662,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "title",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -4581,6 +4709,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
           "y": 130.8,
         },
         {
+          "bind": {
+            "kind": "text",
+            "path": "table",
+          },
           "columns": [
             167.96,
             189.37,
@@ -6156,6 +6288,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
       "background": "#FFFFFF",
       "elements": [
         {
+          "bind": {
+            "kind": "graphic",
+            "path": "decoration",
+          },
           "commands": [
             {
               "op": "M",
@@ -6213,6 +6349,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "title",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -6266,6 +6406,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
           "y": 148.8,
         },
         {
+          "bind": {
+            "kind": "icon",
+            "path": "comparison.left.icon",
+          },
           "fill": "#6D4AFF",
           "h": 40,
           "kind": "ellipse",
@@ -6275,6 +6419,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
           "y": 168.8,
         },
         {
+          "bind": {
+            "kind": "icon",
+            "path": "comparison.left.icon",
+          },
           "commands": [
             {
               "op": "M",
@@ -6350,6 +6498,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "comparison.left.title",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -6395,6 +6547,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
           "lineHeight": 33.6,
           "paragraphs": [
             {
+              "bind": {
+                "kind": "text",
+                "path": "comparison.left.points[0]",
+              },
               "bullet": {
                 "char": "•",
                 "indent": 20,
@@ -6411,6 +6567,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
               "text": "Each team kept its own build scripts",
             },
             {
+              "bind": {
+                "kind": "text",
+                "path": "comparison.left.points[1]",
+              },
               "bullet": {
                 "char": "•",
                 "indent": 20,
@@ -6427,6 +6587,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
               "text": "Approvals were manual and slow",
             },
             {
+              "bind": {
+                "kind": "text",
+                "path": "comparison.left.points[2]",
+              },
               "bullet": {
                 "char": "•",
                 "indent": 20,
@@ -6468,6 +6632,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
           "y": 148.8,
         },
         {
+          "bind": {
+            "kind": "icon",
+            "path": "comparison.right.icon",
+          },
           "fill": "#6D4AFF",
           "h": 40,
           "kind": "ellipse",
@@ -6477,6 +6645,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
           "y": 168.8,
         },
         {
+          "bind": {
+            "kind": "icon",
+            "path": "comparison.right.icon",
+          },
           "commands": [
             {
               "op": "M",
@@ -6642,6 +6814,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "comparison.right.title",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -6687,6 +6863,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
           "lineHeight": 30.8,
           "paragraphs": [
             {
+              "bind": {
+                "kind": "text",
+                "path": "comparison.right.points[0]",
+              },
               "bullet": {
                 "char": "•",
                 "indent": 20,
@@ -6703,6 +6883,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
               "text": "Shared build steps with team overrides",
             },
             {
+              "bind": {
+                "kind": "text",
+                "path": "comparison.right.points[1]",
+              },
               "bullet": {
                 "char": "•",
                 "indent": 20,
@@ -6719,6 +6903,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
               "text": "Policy checks replace manual approvals",
             },
             {
+              "bind": {
+                "kind": "text",
+                "path": "comparison.right.points[2]",
+              },
               "bullet": {
                 "char": "•",
                 "indent": 20,
@@ -6755,6 +6943,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "comparison.verdict",
+          },
           "color": "#FFFFFF",
           "font": {
             "embedded": "Carlito",
@@ -6832,6 +7024,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
       "background": "#FFFFFF",
       "elements": [
         {
+          "bind": {
+            "kind": "graphic",
+            "path": "decoration",
+          },
           "commands": [
             {
               "op": "M",
@@ -6889,6 +7085,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "title",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -6953,6 +7153,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "timeline[0].date",
+          },
           "color": "#6D4AFF",
           "font": {
             "embedded": "Carlito",
@@ -7027,6 +7231,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "timeline[0].label",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -7067,6 +7275,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "timeline[0].detail",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -7113,6 +7325,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "timeline[1].date",
+          },
           "color": "#6D4AFF",
           "font": {
             "embedded": "Carlito",
@@ -7187,6 +7403,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "timeline[1].label",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -7227,6 +7447,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "timeline[1].detail",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -7279,6 +7503,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "timeline[2].date",
+          },
           "color": "#6D4AFF",
           "font": {
             "embedded": "Carlito",
@@ -7353,6 +7581,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "timeline[2].label",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -7393,6 +7625,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "timeline[2].detail",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -7439,6 +7675,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "timeline[3].date",
+          },
           "color": "#6D4AFF",
           "font": {
             "embedded": "Carlito",
@@ -7513,6 +7753,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "timeline[3].label",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -7553,6 +7797,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "timeline[3].detail",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -7593,6 +7841,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "timeline[4].date",
+          },
           "color": "#6D4AFF",
           "font": {
             "embedded": "Carlito",
@@ -7667,6 +7919,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "timeline[4].label",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -7707,6 +7963,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "timeline[4].detail",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -7790,6 +8050,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
       "background": "#FFFFFF",
       "elements": [
         {
+          "bind": {
+            "kind": "graphic",
+            "path": "decoration",
+          },
           "commands": [
             {
               "op": "M",
@@ -7847,6 +8111,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "title",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -7894,6 +8162,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
             "max": 1250,
             "min": 0,
             "step": 250,
+          },
+          "bind": {
+            "kind": "chart",
+            "path": "chart",
           },
           "chartKind": "stacked-bar",
           "font": {
@@ -8562,6 +8834,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
       "background": "#FFFFFF",
       "elements": [
         {
+          "bind": {
+            "kind": "graphic",
+            "path": "decoration",
+          },
           "commands": [
             {
               "op": "M",
@@ -8619,6 +8895,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "title",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -8666,6 +8946,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
             "max": 100,
             "min": 0,
             "step": 100,
+          },
+          "bind": {
+            "kind": "chart",
+            "path": "chart",
           },
           "chartKind": "pie",
           "font": {
@@ -9504,6 +9788,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "title",
+          },
           "color": "#FFFFFF",
           "font": {
             "embedded": "Carlito",
@@ -9538,6 +9826,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "closing.line",
+          },
           "color": "#FFFFFF",
           "font": {
             "embedded": "Carlito",
@@ -9655,6 +9947,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "closing.nextSteps[0]",
+          },
           "color": "#FFFFFF",
           "font": {
             "embedded": "Carlito",
@@ -9732,6 +10028,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "closing.nextSteps[1]",
+          },
           "color": "#FFFFFF",
           "font": {
             "embedded": "Carlito",
@@ -9809,6 +10109,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "closing.nextSteps[2]",
+          },
           "color": "#FFFFFF",
           "font": {
             "embedded": "Carlito",
@@ -9843,6 +10147,10 @@ exports[`layoutDeck scene snapshot: layouts deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "closing.contact",
+          },
           "color": "#FFFFFF",
           "font": {
             "embedded": "Carlito",
@@ -11108,6 +11416,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "title",
+          },
           "color": "#FFFFFF",
           "font": {
             "embedded": "Carlito",
@@ -11154,6 +11466,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "deck.subtitle",
+          },
           "color": "#FFFFFF",
           "font": {
             "embedded": "Carlito",
@@ -11249,6 +11565,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
       "background": "#FFFFFF",
       "elements": [
         {
+          "bind": {
+            "kind": "graphic",
+            "path": "decoration",
+          },
           "commands": [
             {
               "op": "M",
@@ -11306,6 +11626,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "eyebrow",
+          },
           "color": "#6D4AFF",
           "font": {
             "embedded": "Carlito",
@@ -11340,6 +11664,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "title",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -11424,6 +11752,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "bullets[0]",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -11507,6 +11839,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "bullets[1]",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -11590,6 +11926,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "bullets[2]",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -11673,6 +12013,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "bullets[3]",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -11756,6 +12100,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "bullets[4]",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -11839,6 +12187,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "bullets[5]",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -11922,6 +12274,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "bullets[6]",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -12005,6 +12361,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "bullets[7]",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -12088,6 +12448,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
       "background": "#FFFFFF",
       "elements": [
         {
+          "bind": {
+            "kind": "graphic",
+            "path": "decoration",
+          },
           "commands": [
             {
               "op": "M",
@@ -12145,6 +12509,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "title",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -12216,6 +12584,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
           "lineHeight": 28,
           "paragraphs": [
             {
+              "bind": {
+                "kind": "text",
+                "path": "columns[0][0]",
+              },
               "bullet": {
                 "char": "•",
                 "indent": 20,
@@ -12256,6 +12628,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
               "text": "After while cost we the time the incident per measured year for platform volume deployment during the new consolidated stayed dropped the review engineering its flat across third found teams buildxxx.",
             },
             {
+              "bind": {
+                "kind": "text",
+                "path": "columns[0][1]",
+              },
               "bullet": {
                 "char": "•",
                 "indent": 20,
@@ -12296,6 +12672,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
               "text": "The incident per measured year for platform volume deployment during the new consolidated stayed dropped the review engineering its flat across third found teams build and every quarter that fellxxxx.",
             },
             {
+              "bind": {
+                "kind": "text",
+                "path": "columns[0][2]",
+              },
               "bullet": {
                 "char": "•",
                 "indent": 20,
@@ -12336,6 +12716,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
               "text": "Platform volume deployment during the new consolidated stayed dropped the review engineering its flat across third found teams build and every quarter that fell pipelines, the region of onboardingxxx.",
             },
             {
+              "bind": {
+                "kind": "text",
+                "path": "columns[0][3]",
+              },
               "bullet": {
                 "char": "•",
                 "indent": 20,
@@ -12407,6 +12791,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
           "lineHeight": 28,
           "paragraphs": [
             {
+              "bind": {
+                "kind": "text",
+                "path": "columns[1][0]",
+              },
               "bullet": {
                 "char": "•",
                 "indent": 20,
@@ -12453,6 +12841,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
               "text": "Pipelines, the region of onboarding after while cost we the time the incident per measured year for platform volume deployment during the new consolidated stayed dropped the review engineering itsxxx.",
             },
             {
+              "bind": {
+                "kind": "text",
+                "path": "columns[1][1]",
+              },
               "bullet": {
                 "char": "•",
                 "indent": 20,
@@ -12499,6 +12891,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
               "text": "While cost we the time the incident per measured year for platform volume deployment during the new consolidated stayed dropped the review engineering its flat across third found teams build andxxxxx.",
             },
             {
+              "bind": {
+                "kind": "text",
+                "path": "columns[1][2]",
+              },
               "bullet": {
                 "char": "•",
                 "indent": 20,
@@ -12539,6 +12935,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
               "text": "Incident per measured year for platform volume deployment during the new consolidated stayed dropped the review engineering its flat across third found teams build and every quarter that fellxxxxxxxx.",
             },
             {
+              "bind": {
+                "kind": "text",
+                "path": "columns[1][3]",
+              },
               "bullet": {
                 "char": "•",
                 "indent": 20,
@@ -12632,6 +13032,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
       "background": "#FFFFFF",
       "elements": [
         {
+          "bind": {
+            "kind": "graphic",
+            "path": "decoration",
+          },
           "commands": [
             {
               "op": "M",
@@ -12689,6 +13093,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "title",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -12767,6 +13175,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "bullets[0]",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -12850,6 +13262,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "bullets[1]",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -12933,6 +13349,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "bullets[2]",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -13016,6 +13436,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "bullets[3]",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -13099,6 +13523,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "bullets[4]",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -13182,6 +13610,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
       "background": "#FFFFFF",
       "elements": [
         {
+          "bind": {
+            "kind": "graphic",
+            "path": "decoration",
+          },
           "commands": [
             {
               "op": "M",
@@ -13239,6 +13671,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "title",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -13292,6 +13728,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
             "max": 5,
             "min": 0,
             "step": 1,
+          },
+          "bind": {
+            "kind": "chart",
+            "path": "chart",
           },
           "chartKind": "bar",
           "font": {
@@ -13809,6 +14249,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "bullets[0]",
+          },
           "color": "#FFFFFF",
           "font": {
             "embedded": "Carlito",
@@ -13908,6 +14352,10 @@ exports[`layoutDeck scene snapshot: long deck 1`] = `
           "lineHeight": 18.9,
           "paragraphs": [
             {
+              "bind": {
+                "kind": "runs",
+                "path": "bullets[1]",
+              },
               "bullet": null,
               "lines": [
                 {
@@ -14784,6 +15232,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "title",
+          },
           "color": "#FFFFFF",
           "font": {
             "embedded": "Carlito",
@@ -14818,6 +15270,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "deck.subtitle",
+          },
           "color": "#FFFFFF",
           "font": {
             "embedded": "Carlito",
@@ -14895,6 +15351,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
       "background": "#FFFFFF",
       "elements": [
         {
+          "bind": {
+            "kind": "graphic",
+            "path": "decoration",
+          },
           "commands": [
             {
               "op": "M",
@@ -14952,6 +15412,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "eyebrow",
+          },
           "color": "#6D4AFF",
           "font": {
             "embedded": "Carlito",
@@ -14986,6 +15450,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "title",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -15064,6 +15532,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "bullets[0]",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -15141,6 +15613,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "bullets[1]",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -15218,6 +15694,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "bullets[2]",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -15295,6 +15775,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
       "background": "#FFFFFF",
       "elements": [
         {
+          "bind": {
+            "kind": "graphic",
+            "path": "decoration",
+          },
           "commands": [
             {
               "op": "M",
@@ -15352,6 +15836,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "title",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -15417,6 +15905,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
           "lineHeight": 36.4,
           "paragraphs": [
             {
+              "bind": {
+                "kind": "text",
+                "path": "columns[0][0]",
+              },
               "bullet": {
                 "char": "•",
                 "indent": 20,
@@ -15433,6 +15925,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
               "text": "Six pipelines",
             },
             {
+              "bind": {
+                "kind": "text",
+                "path": "columns[0][1]",
+              },
               "bullet": {
                 "char": "•",
                 "indent": 20,
@@ -15480,6 +15976,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
           "lineHeight": 36.4,
           "paragraphs": [
             {
+              "bind": {
+                "kind": "text",
+                "path": "columns[1][0]",
+              },
               "bullet": {
                 "char": "•",
                 "indent": 20,
@@ -15496,6 +15996,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
               "text": "One pipeline",
             },
             {
+              "bind": {
+                "kind": "text",
+                "path": "columns[1][1]",
+              },
               "bullet": {
                 "char": "•",
                 "indent": 20,
@@ -15565,6 +16069,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
       "background": "#FFFFFF",
       "elements": [
         {
+          "bind": {
+            "kind": "graphic",
+            "path": "decoration",
+          },
           "commands": [
             {
               "op": "M",
@@ -15622,6 +16130,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "title",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -15669,6 +16181,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
             "max": 80,
             "min": 0,
             "step": 20,
+          },
+          "bind": {
+            "kind": "chart",
+            "path": "chart",
           },
           "chartKind": "bar",
           "font": {
@@ -16098,6 +16614,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "bullets[0]",
+          },
           "color": "#FFFFFF",
           "font": {
             "embedded": "Carlito",
@@ -16225,6 +16745,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "title",
+          },
           "color": "#FFFFFF",
           "font": {
             "embedded": "Carlito",
@@ -16270,6 +16794,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
           "lineHeight": 27,
           "paragraphs": [
             {
+              "bind": {
+                "kind": "runs",
+                "path": "bullets[0]",
+              },
               "bullet": null,
               "lines": [
                 {
@@ -16336,6 +16864,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
       "background": "#FFFFFF",
       "elements": [
         {
+          "bind": {
+            "kind": "graphic",
+            "path": "decoration",
+          },
           "commands": [
             {
               "op": "M",
@@ -16393,6 +16925,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "title",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -16613,6 +17149,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "quote.text",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -16653,6 +17193,10 @@ exports[`layoutDeck scene snapshot: short deck 1`] = `
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "quote.by",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -16733,6 +17277,10 @@ Sources:
       "elements": [
         {
           "align": "left",
+          "bind": {
+            "kind": "runs",
+            "path": "title",
+          },
           "color": "#15161A",
           "font": {
             "embedded": "Carlito",
@@ -16776,6 +17324,10 @@ Sources:
           "y": 130.8,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "fill": "#E8E4FF",
           "h": 305.44,
           "kind": "rect",
@@ -16786,6 +17338,10 @@ Sources:
           "y": 148.8,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -16795,6 +17351,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -16804,6 +17364,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -16813,6 +17377,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -16822,6 +17390,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -16831,6 +17403,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -16840,6 +17416,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -16849,6 +17429,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -16858,6 +17442,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -16867,6 +17455,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -16876,6 +17468,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -16885,6 +17481,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -16894,6 +17494,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -16903,6 +17507,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -16912,6 +17520,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -16921,6 +17533,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -16930,6 +17546,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -16939,6 +17559,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -16948,6 +17572,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -16957,6 +17585,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -16966,6 +17598,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -16975,6 +17611,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -16984,6 +17624,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -16993,6 +17637,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17002,6 +17650,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17011,6 +17663,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17020,6 +17676,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17029,6 +17689,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17038,6 +17702,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17047,6 +17715,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17056,6 +17728,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17065,6 +17741,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17074,6 +17754,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17083,6 +17767,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17092,6 +17780,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17101,6 +17793,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17110,6 +17806,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17119,6 +17819,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17128,6 +17832,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17137,6 +17845,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17146,6 +17858,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17155,6 +17871,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17164,6 +17884,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17173,6 +17897,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17182,6 +17910,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17191,6 +17923,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17200,6 +17936,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17209,6 +17949,10 @@ Sources:
           "y2": 449.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17218,6 +17962,10 @@ Sources:
           "y2": 439.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17227,6 +17975,10 @@ Sources:
           "y2": 421.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17236,6 +17988,10 @@ Sources:
           "y2": 403.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17245,6 +18001,10 @@ Sources:
           "y2": 385.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17254,6 +18014,10 @@ Sources:
           "y2": 367.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17263,6 +18027,10 @@ Sources:
           "y2": 349.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17272,6 +18040,10 @@ Sources:
           "y2": 331.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17281,6 +18053,10 @@ Sources:
           "y2": 313.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17290,6 +18066,10 @@ Sources:
           "y2": 295.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17299,6 +18079,10 @@ Sources:
           "y2": 277.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17308,6 +18092,10 @@ Sources:
           "y2": 259.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17317,6 +18105,10 @@ Sources:
           "y2": 241.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17326,6 +18118,10 @@ Sources:
           "y2": 223.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17335,6 +18131,10 @@ Sources:
           "y2": 205.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17344,6 +18144,10 @@ Sources:
           "y2": 187.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "color": "#D7CEFF",
           "kind": "line",
           "width": 1,
@@ -17353,6 +18157,10 @@ Sources:
           "y2": 169.24,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "fill": "#E8E4FF",
           "h": 86.4,
           "kind": "ellipse",
@@ -17362,6 +18170,10 @@ Sources:
           "y": 258.32,
         },
         {
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "commands": [
             {
               "op": "M",
@@ -17511,6 +18323,10 @@ Sources:
         {
           "alt": "Diagram of the single build pipeline with its policy checks",
           "assetId": null,
+          "bind": {
+            "kind": "image",
+            "path": "image",
+          },
           "fit": "cover",
           "h": 305.44,
           "kind": "image",
@@ -17521,6 +18337,10 @@ Sources:
         },
         {
           "align": "left",
+          "bind": {
+            "kind": "text",
+            "path": "image.alt",
+          },
           "color": "#6B7280",
           "font": {
             "embedded": "Carlito",

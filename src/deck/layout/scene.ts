@@ -26,6 +26,24 @@ export interface FontPair {
   embedded: string;
 }
 
+/**
+ * What a bound element shows: `text` a plain string field, `runs` a field that
+ * may be rich text runs (a slide's `title`, each `bullets[i]`), `icon` an icon
+ * name, `figure` a key figure's value, `chart`, `image`, and `graphic` the
+ * slide's decoration.
+ */
+export type BindKind = 'text' | 'runs' | 'icon' | 'graphic' | 'chart' | 'image' | 'figure';
+
+/**
+ * Which DeckSpec field an element (or a paragraph) paints. `path` addresses the
+ * slide in the grammar `./regions` documents (`title`, `bullets[2]`,
+ * `items[1].icon`, `deck.subtitle`, ...). Decorative shapes carry no bind.
+ */
+export interface Bind {
+  path: string;
+  kind: BindKind;
+}
+
 export interface Frame {
   x: number;
   y: number;
@@ -91,6 +109,8 @@ export interface TextParagraph {
   link?: string;
   /** The paragraph as styled runs that join to `text`; absent for plain text. */
   runs?: TextRun[];
+  /** The field this paragraph paints, when its element is a list of fields (bullets, a column's points). */
+  bind?: Bind;
 }
 
 export type TextRole =
@@ -99,6 +119,8 @@ export type TextRole =
 
 export interface TextElement extends Frame {
   kind: 'text';
+  /** The DeckSpec field this element paints (absent for decoration). */
+  bind?: Bind;
   role: TextRole;
   font: FontPair;
   style: FontStyle;
@@ -139,6 +161,8 @@ export interface Gradient {
 
 export interface RectElement extends Frame {
   kind: 'rect';
+  /** The DeckSpec field this element paints (absent for decoration). */
+  bind?: Bind;
   fill: string | null;
   /** Corner radius in points; absent for a square rect. */
   radius?: number;
@@ -152,6 +176,8 @@ export interface RectElement extends Frame {
 /** An ellipse inside its frame, filled, stroked or both. */
 export interface EllipseElement extends Frame {
   kind: 'ellipse';
+  /** The DeckSpec field this element paints (absent for decoration). */
+  bind?: Bind;
   fill: string | null;
   stroke: { color: string; width: number } | null;
   opacity?: number;
@@ -164,6 +190,8 @@ export interface EllipseElement extends Frame {
  */
 export interface PathElement extends Frame {
   kind: 'path';
+  /** The DeckSpec field this element paints (absent for decoration). */
+  bind?: Bind;
   commands: PathCommand[];
   fill: string | null;
   stroke: { color: string; width: number } | null;
@@ -177,6 +205,8 @@ export interface PathElement extends Frame {
 
 export interface LineElement {
   kind: 'line';
+  /** The DeckSpec field this element paints (absent for decoration). */
+  bind?: Bind;
   x1: number;
   y1: number;
   x2: number;
@@ -189,6 +219,8 @@ export interface LineElement {
 
 export interface PolylineElement {
   kind: 'polyline';
+  /** The DeckSpec field this element paints (absent for decoration). */
+  bind?: Bind;
   points: Array<[number, number]>;
   color: string;
   width: number;
@@ -196,6 +228,8 @@ export interface PolylineElement {
 
 export interface CircleElement {
   kind: 'circle';
+  /** The DeckSpec field this element paints (absent for decoration). */
+  bind?: Bind;
   cx: number;
   cy: number;
   r: number;
@@ -205,6 +239,8 @@ export interface CircleElement {
 /** A filled polygon (pie wedges). Only inside a chart's `parts`. */
 export interface PolygonElement {
   kind: 'polygon';
+  /** The DeckSpec field this element paints (absent for decoration). */
+  bind?: Bind;
   points: Array<[number, number]>;
   fill: string;
 }
@@ -217,6 +253,8 @@ export interface PolygonElement {
  */
 export interface ImageElement extends Frame {
   kind: 'image';
+  /** The DeckSpec field this element paints (absent for decoration). */
+  bind?: Bind;
   assetId: string | null;
   /** An https URL the host fetched on the painter's behalf. */
   url?: string;
@@ -237,6 +275,8 @@ export type DrawnElement = TextElement | RectElement | LineElement | PolylineEle
  */
 export interface ChartElement extends Frame {
   kind: 'chart';
+  /** The DeckSpec field this element paints (absent for decoration). */
+  bind?: Bind;
   chartKind: 'bar' | 'line' | 'stacked-bar' | 'pie';
   /** A pie's slice colours, one per label (absent for other kinds, whose colours are per series). */
   pointColors?: string[];
@@ -266,6 +306,8 @@ export interface TableCell {
  */
 export interface TableElement extends Frame {
   kind: 'table';
+  /** The DeckSpec field this element paints (absent for decoration). */
+  bind?: Bind;
   columns: number[];
   rows: Array<{ height: number; fill: string | null; cells: TableCell[] }>;
   font: FontPair;

@@ -25,3 +25,7 @@ export {
   type DeckGraphicName, type DeckGraphicCategory, type GraphicTone, type GraphicOptions, type DecorationPlacement,
 } from './graphics';
 export { RICH_LAYOUT_GEOMETRY, richBodyFrame, richTitleZone, fieldTextFrame } from './rich';
+export {
+  editableRegions, getAtPath, setAtPath, setInDeck, isEditablePath, parseFieldPath, pathKind, regionText, EDITABLE_PATHS, REGION_PAD,
+  type EditableRegion, type EditableRegionOptions,
+} from './regions';
