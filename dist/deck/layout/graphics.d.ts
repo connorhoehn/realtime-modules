@@ -501,6 +501,22 @@ export interface GraphicOptions {
 }
 /** The path elements of `name` placed in `frame`, tinted from `colors`. */
 export declare function graphicElements(name: DeckGraphicName, frame: Frame, colors: DeckThemeColors, o?: GraphicOptions): PathElement[];
+export interface GraphicSvgOptions {
+    /** The colour the graphic sits on (sets the tones, and the backdrop when `background` is true); default `colors.background`. */
+    on?: string;
+    /** Paint a rect in `on` behind the graphic (default false: transparent). */
+    background?: boolean;
+    /** Pattern spacing in authoring units (default 18). */
+    step?: number;
+}
+/**
+ * A small standalone SVG of `name`, tinted from `colors`, for picker tiles and
+ * thumbnails. The string is `<svg xmlns=... viewBox="0 0 W H">...</svg>` in the
+ * graphic's authoring box (patterns tile that box), with no width or height, so
+ * it scales to whatever box the host gives it. Only the four colours the tones
+ * use are read. Browser-safe; the output is the same parts `graphicElements` paints.
+ */
+export declare function graphicSvg(name: DeckGraphicName, colors: Pick<DeckThemeColors, 'background' | 'text' | 'accent' | 'accentInk'>, o?: GraphicSvgOptions): string;
 export type DecorationPlacement = 'corner' | 'background' | 'title';
 /** Where a graphic goes when the slide names it without a placement. */
 export declare function defaultPlacement(name: DeckGraphicName): DecorationPlacement;

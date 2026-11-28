@@ -235,6 +235,44 @@ export function graphicElements(name: DeckGraphicName, frame: Frame, colors: Dec
   });
 }
 
+const svgAttr = (v: string): string => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+
+export interface GraphicSvgOptions {
+  /** The colour the graphic sits on (sets the tones, and the backdrop when `background` is true); default `colors.background`. */
+  on?: string;
+  /** Paint a rect in `on` behind the graphic (default false: transparent). */
+  background?: boolean;
+  /** Pattern spacing in authoring units (default 18). */
+  step?: number;
+}
+
+/**
+ * A small standalone SVG of `name`, tinted from `colors`, for picker tiles and
+ * thumbnails. The string is `<svg xmlns=... viewBox="0 0 W H">...</svg>` in the
+ * graphic's authoring box (patterns tile that box), with no width or height, so
+ * it scales to whatever box the host gives it. Only the four colours the tones
+ * use are read. Browser-safe; the output is the same parts `graphicElements` paints.
+ */
+export function graphicSvg(name: DeckGraphicName, colors: Pick<DeckThemeColors, 'background' | 'text' | 'accent' | 'accentInk'>, o: GraphicSvgOptions = {}): string {
+  if (!isGraphicName(name)) throw new Error(`not a graphic: '${String(name)}'`);
+  const def: GraphicDef = GRAPHICS[name];
+  const on = o.on ?? colors.background;
+  const tones = graphicTones(colors as DeckThemeColors, on);
+  const [bw, bh] = def.box;
+  const body: string[] = [];
+  if (o.background) body.push(`<rect width="${bw}" height="${bh}" fill="${svgAttr(on)}"/>`);
+  if (def.pattern) {
+    const d = patternD(def.pattern, { x: 0, y: 0, w: bw, h: bh }, o.step ?? 18);
+    body.push(def.pattern === 'dots' ? `<path d="${d}" fill="${svgAttr(tones.accent)}"/>` : `<path d="${d}" fill="none" stroke="${svgAttr(tones.accent)}" stroke-width="1"/>`);
+  }
+  for (const p of def.parts ?? []) {
+    const color = svgAttr(tones[p.tone]);
+    const paint = p.stroke ? `fill="none" stroke="${color}" stroke-width="${p.stroke}" stroke-linecap="round" stroke-linejoin="round"` : `fill="${color}"`;
+    body.push(`<path d="${p.d}" ${paint}${p.opacity !== undefined && p.opacity < 1 ? ` opacity="${p.opacity}"` : ''}/>`);
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${bw} ${bh}" role="img" aria-label="${svgAttr(def.label)}">${body.join('')}</svg>`;
+}
+
 // ---------------------------------------------------------------------------
 // Decorations: a graphic placed on a slide, by the slide or by the style's motif
 // ---------------------------------------------------------------------------

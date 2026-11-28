@@ -68,7 +68,7 @@ Charts also take `stacked-bar` (the axis holds each label's positive and negativ
 
 ## Editable regions
 
-Every element that paints a spec field carries `bind: { path, kind }`; a list element (bullets, a column's points, a figure's label and context) binds each paragraph instead, and a bound table yields one region per cell. Decorative shapes carry none, the decoration's elements bind to `decoration`, and the Sources slide has none. `editableRegions(scene, { slide, spec, pad })` returns one `{ path, kind, box, value }` per field in reading order, boxes in stage points padded by 4. Paths follow the grammar in `regions.ts` (`title`, `bullets[2]`, `items[1].icon`, `matrix.quadrants[3].text`, `deck.subtitle`); `EDITABLE_PATHS` lists each layout's, and `getAtPath`, `setAtPath` and `setInDeck` read and write them.
+Every element that paints a spec field carries `bind: { path, kind }`; a list element (bullets, a column's points, a figure's label and context) binds each paragraph instead, and a bound table yields one region per cell. Decorative shapes carry none, the decoration's elements bind to `decoration`, and the Sources slide has none. `editableRegions(scene, { slide, spec, pad })` returns one `{ path, kind, box, value, text }` per field in reading order, boxes in stage points padded by 4; `text` (text fields only) is the painted style, `RegionTextStyle`, so an in-place editor can match the slide. `graphicSvg(name, colors)` and `iconSvg(name)` return standalone SVG strings for picker tiles. Paths follow the grammar in `regions.ts` (`title`, `bullets[2]`, `items[1].icon`, `matrix.quadrants[3].text`, `deck.subtitle`); `EDITABLE_PATHS` lists each layout's, and `getAtPath`, `setAtPath` and `setInDeck` read and write them.
 
 ## Adding a layout
 

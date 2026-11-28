@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.156.0 — 2026-11-28
+
+Editable regions say how their text is painted, and the engine draws picker artwork, so a host's in-place editor and graphic picker can look like the slide. Additive; scenes are unchanged.
+
+- **`EditableRegion.text?: RegionTextStyle`** on text fields (`text`, `runs` and `figure` kinds; icons, charts, images and graphics have none): `{ fontFamily, officeFamily, fontSize, fontWeight, italic?, color, align, lineHeight, letterSpacing?, uppercase?, background? }`, taken from the painted element. `fontFamily` is the open family the previews paint (`Carlito`, `Liberation Sans`, `Gelasio`) and `officeFamily` the metric-compatible family the PowerPoint file names (`Calibri`, `Arial`, `Georgia`). `fontSize`, `lineHeight` (baseline to baseline) and `letterSpacing` are stage points on the 960 x 540 stage, so a host scales them by its rendered stage width / 960. `fontWeight` is 400 or 700. `uppercase` is set where the slide paints capitals (eyebrows, timeline dates) while the value keeps its case. `background` is the solid colour painted behind the text (the topmost opaque rect under its centre, a table row's fill, else the slide background), absent over a photograph, so an editor can cover the old text in the slide's own colour. Table cells carry their cell's weight and colour, left aligned at 1.2 line pitch.
+- **`graphicSvg(name, colors, { on?, background?, step? })`** returns a standalone `<svg viewBox="0 0 W H">` string of a graphic in its authoring box, tinted from the theme colours (`background`, `text`, `accent`, `accentInk`) exactly as `graphicElements` tints it, with no width or height so it fills any tile. Transparent unless `background: true`. Throws on an unknown name.
+- **`iconSvg(name, { color?, strokeWidth? })`** returns a standalone 24 x 24 `<svg>` of an icon, stroked in `currentColor` by default. `ICON_PATHS[name]` stays the raw path data for hosts drawing their own `<svg>`.
+- Both are browser-safe and exported from `@connorhoehn/realtime-modules/deck/layout`, with `RegionTextStyle`, `GraphicSvgOptions` and `IconSvgOptions`.
+- Tests: `test/deck/regions.test.ts` checks every text region in all five styles has a style and no other kind does, the title's style is its element's, eyebrows and timeline dates are marked uppercase with values in their own case, backgrounds are the slide's or a fill's, and table cells are styled; `test/deck/artwork.test.ts` draws every graphic and icon.
+
 ## 0.155.0 — 2026-11-28
 
 A polish release of the deck engine, from building the portal's sample decks. Scenes change shape on the affected layouts; no API is removed.

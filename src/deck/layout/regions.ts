@@ -40,6 +40,40 @@ export interface EditableRegion {
   box: Frame;
   /** The field's value: from `options.slide` (and `options.spec`) when given, else the painted text for text fields. */
   value?: unknown;
+  /**
+   * How the field's text is painted, so an in-place editor can look like the
+   * slide. Present on text fields (`text`, `runs`, `figure` kinds), absent on
+   * icons, charts, images and graphics. Sizes are in stage points.
+   */
+  text?: RegionTextStyle;
+}
+
+/** The painted text style of a region (see `EditableRegion.text`). Sizes are stage points on the 960 x 540 stage. */
+export interface RegionTextStyle {
+  /** The open family the previews paint with (`Carlito`, `Liberation Sans`, `Gelasio`). */
+  fontFamily: string;
+  /** The family the PowerPoint file names (`Calibri`, `Arial`, `Georgia`), metric-compatible with `fontFamily`. */
+  officeFamily: string;
+  /** Font size in points. */
+  fontSize: number;
+  /** CSS weight: 400 or 700. */
+  fontWeight: 400 | 700;
+  italic?: boolean;
+  /** Text colour, `#RRGGBB`. */
+  color: string;
+  align: 'left' | 'center';
+  /** Baseline-to-baseline pitch in points. */
+  lineHeight: number;
+  /** Extra space after each character, in points (absent when zero). */
+  letterSpacing?: number;
+  /** The slide paints the value in capitals (eyebrows, timeline dates); the value itself keeps its case. */
+  uppercase?: boolean;
+  /**
+   * The solid colour painted behind the text (a card's fill, a table row's
+   * fill, else the slide background), so an editor can cover the old text in
+   * the slide's own colour. Absent when the text sits on a photograph.
+   */
+  background?: string;
 }
 
 export interface EditableRegionOptions {
@@ -218,15 +252,28 @@ function elementBox(e: SceneElement): Box {
   }
 }
 
-interface Hit { bind: Bind; box: Box; text?: string }
+interface Hit { bind: Bind; box: Box; text?: string; style?: RegionTextStyle }
+
+const WEIGHTS = { regular: 400, bold: 700, italic: 400 } as const;
+
+function textStyle(e: TextElement): RegionTextStyle {
+  return {
+    fontFamily: e.font.embedded, officeFamily: e.font.office, fontSize: r2(e.size), fontWeight: WEIGHTS[e.style],
+    ...(e.style === 'italic' ? { italic: true } : {}),
+    color: e.color, align: e.align, lineHeight: r2(e.lineHeight),
+    ...(e.letterSpacing ? { letterSpacing: r2(e.letterSpacing) } : {}),
+    ...(e.role === 'eyebrow' ? { uppercase: true } : {}),
+  };
+}
 
 function hits(e: SceneElement): Hit[] {
   const out: Hit[] = [];
   if (e.kind === 'text') {
-    if (e.bind) out.push({ bind: e.bind, box: elementBox(e), text: e.paragraphs.map((p) => p.text).join('\n') });
+    const style = textStyle(e);
+    if (e.bind) out.push({ bind: e.bind, box: elementBox(e), text: e.paragraphs.map((p) => p.text).join('\n'), style });
     for (const p of e.paragraphs) {
       const b = p.bind && textBox(e, [p]);
-      if (p.bind && b) out.push({ bind: p.bind, box: b, text: p.text });
+      if (p.bind && b) out.push({ bind: p.bind, box: b, text: p.text, style });
     }
     return out;
   }
@@ -237,7 +284,12 @@ function hits(e: SceneElement): Hit[] {
       let x = e.x;
       row.cells.forEach((cell, j) => {
         const w = e.columns[j] ?? 0;
-        out.push({ bind: { path: i === 0 ? `${e.bind!.path}.header[${j}]` : `${e.bind!.path}.rows[${i - 1}][${j}]`, kind: 'text' }, box: { x0: x, y0: y, x1: x + w, y1: y + row.height }, text: cell.text });
+        const style: RegionTextStyle = {
+          fontFamily: e.font.embedded, officeFamily: e.font.office, fontSize: r2(e.fontSize), fontWeight: WEIGHTS[cell.style],
+          ...(cell.style === 'italic' ? { italic: true } : {}), color: cell.color, align: 'left', lineHeight: r2(e.fontSize * 1.2),
+          ...(row.fill ? { background: row.fill } : {}),
+        };
+        out.push({ bind: { path: i === 0 ? `${e.bind!.path}.header[${j}]` : `${e.bind!.path}.rows[${i - 1}][${j}]`, kind: 'text' }, box: { x0: x, y0: y, x1: x + w, y1: y + row.height }, text: cell.text, style });
         x += w;
       });
       y += row.height;
@@ -274,6 +326,18 @@ function readingOrder<T extends { box: Box }>(items: T[]): T[] {
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
+/** The solid colour under the point (x, y) when element `i` is painted: the topmost opaque rect before it, else the slide background; null over a photograph. */
+function backdropAt(scene: Scene, i: number, x: number, y: number): string | null {
+  for (let k = i - 1; k >= 0; k--) {
+    const e = scene.elements[k]!;
+    if (e.kind !== 'rect' && e.kind !== 'image') continue;
+    if (x < e.x || x > e.x + e.w || y < e.y || y > e.y + e.h) continue;
+    if (e.kind === 'image') return null;
+    if (e.fill && (e.opacity ?? 1) >= 0.9) return e.fill;
+  }
+  return scene.background;
+}
+
 /**
  * One region per bound field of `scene`, in reading order: top to bottom, then
  * left to right, a card's fields together (top to bottom inside the card). A
@@ -284,15 +348,19 @@ const r2 = (n: number) => Math.round(n * 100) / 100;
  */
 export function editableRegions(scene: Scene, options: EditableRegionOptions = {}): EditableRegion[] {
   const pad = options.pad ?? REGION_PAD;
-  const byPath = new Map<string, { kind: BindKind; box: Box; text?: string }>();
-  for (const e of scene.elements) {
+  const byPath = new Map<string, { kind: BindKind; box: Box; text?: string; style?: RegionTextStyle }>();
+  scene.elements.forEach((e, i) => {
     for (const h of hits(e)) {
+      if (h.style) {
+        const under = backdropAt(scene, i, (h.box.x0 + h.box.x1) / 2, (h.box.y0 + h.box.y1) / 2);
+        if (h.style.background === undefined && under) h.style = { ...h.style, background: under };
+      }
       const seen = byPath.get(h.bind.path);
-      if (seen) { seen.box = unite(seen.box, h.box); if (seen.text === undefined) seen.text = h.text; }
-      else byPath.set(h.bind.path, { kind: h.bind.kind, box: h.box, ...(h.text !== undefined ? { text: h.text } : {}) });
+      if (seen) { seen.box = unite(seen.box, h.box); if (seen.text === undefined) seen.text = h.text; if (!seen.style && h.style) seen.style = h.style; }
+      else byPath.set(h.bind.path, { kind: h.bind.kind, box: h.box, ...(h.text !== undefined ? { text: h.text } : {}), ...(h.style ? { style: h.style } : {}) });
     }
-  }
-  const groups = new Map<string, Array<{ path: string; kind: BindKind; box: Box; text?: string }>>();
+  });
+  const groups = new Map<string, Array<{ path: string; kind: BindKind; box: Box; text?: string; style?: RegionTextStyle }>>();
   for (const [path, r] of byPath) {
     const g = groupOf(path);
     groups.set(g, [...(groups.get(g) ?? []), { path, ...r }]);
@@ -306,7 +374,17 @@ export function editableRegions(scene: Scene, options: EditableRegionOptions = {
     const y1 = Math.min(STAGE_HEIGHT, r.box.y1 + pad);
     const value = options.slide ? getAtPath(options.slide, r.path, options.spec)
       : r.kind === 'text' || r.kind === 'runs' || r.kind === 'figure' ? r.text : undefined;
-    return { path: r.path, kind: r.kind, box: { x: r2(x0), y: r2(y0), w: r2(x1 - x0), h: r2(y1 - y0) }, ...(value !== undefined ? { value } : {}) };
+    const isText = r.kind === 'text' || r.kind === 'runs' || r.kind === 'figure';
+    let text = isText ? r.style : undefined;
+    if (text && !text.uppercase && r.text) {
+      // A field the layout painted in capitals (a timeline date): the value keeps its case, the slide shows capitals.
+      const plain = typeof value === 'string' || Array.isArray(value) ? plainText(value as never) : undefined;
+      if (plain && plain !== r.text && plain.toUpperCase() === r.text) text = { ...text, uppercase: true };
+    }
+    return {
+      path: r.path, kind: r.kind, box: { x: r2(x0), y: r2(y0), w: r2(x1 - x0), h: r2(y1 - y0) },
+      ...(value !== undefined ? { value } : {}), ...(text ? { text } : {}),
+    };
   });
 }
 

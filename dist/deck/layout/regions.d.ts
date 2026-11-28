@@ -9,6 +9,39 @@ export interface EditableRegion {
     box: Frame;
     /** The field's value: from `options.slide` (and `options.spec`) when given, else the painted text for text fields. */
     value?: unknown;
+    /**
+     * How the field's text is painted, so an in-place editor can look like the
+     * slide. Present on text fields (`text`, `runs`, `figure` kinds), absent on
+     * icons, charts, images and graphics. Sizes are in stage points.
+     */
+    text?: RegionTextStyle;
+}
+/** The painted text style of a region (see `EditableRegion.text`). Sizes are stage points on the 960 x 540 stage. */
+export interface RegionTextStyle {
+    /** The open family the previews paint with (`Carlito`, `Liberation Sans`, `Gelasio`). */
+    fontFamily: string;
+    /** The family the PowerPoint file names (`Calibri`, `Arial`, `Georgia`), metric-compatible with `fontFamily`. */
+    officeFamily: string;
+    /** Font size in points. */
+    fontSize: number;
+    /** CSS weight: 400 or 700. */
+    fontWeight: 400 | 700;
+    italic?: boolean;
+    /** Text colour, `#RRGGBB`. */
+    color: string;
+    align: 'left' | 'center';
+    /** Baseline-to-baseline pitch in points. */
+    lineHeight: number;
+    /** Extra space after each character, in points (absent when zero). */
+    letterSpacing?: number;
+    /** The slide paints the value in capitals (eyebrows, timeline dates); the value itself keeps its case. */
+    uppercase?: boolean;
+    /**
+     * The solid colour painted behind the text (a card's fill, a table row's
+     * fill, else the slide background), so an editor can cover the old text in
+     * the slide's own colour. Absent when the text sits on a photograph.
+     */
+    background?: string;
 }
 export interface EditableRegionOptions {
     /** The DeckSpec slide the scene was laid out from; regions then carry its values. */

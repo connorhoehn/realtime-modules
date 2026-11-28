@@ -15,7 +15,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ICON_NAMES = exports.pathData = exports.transformPath = exports.parsePath = exports.normalizeText = exports.wrapLine = exports.CAPACITY_SAMPLE = exports.slideCapacity = exports.axisIncludesZero = exports.niceAxis = exports.sceneFaces = exports.layoutDeck = exports.GRID_BOUNDS = exports.NUMBER_SIZE_BOUNDS = exports.DEFAULT_NUMBER_STYLE = exports.DEFAULT_GRID = exports.styleComposition = exports.DECK_STYLE_PRESETS = exports.DECK_STYLES = exports.styledTheme = exports.CONTRAST_STEP = exports.normalizeHex = exports.adjustForContrast = exports.deckThemeFromTokens = exports.MAX_CORNER_RADIUS = exports.MAX_RULE_WEIGHT = exports.TYPE_SIZE_BOUNDS = exports.MAX_SERIES_COLORS = exports.MIN_SERIES_COLORS = exports.THEME_ID_PATTERN = exports.assertDeckTheme = exports.validateDeckTheme = exports.HEX_COLOR = exports.CONTRAST_PAIRS = exports.requiredContrast = exports.contrastRatio = exports.relativeLuminance = exports.titleSteps = exports.builtinTheme = exports.PLAIN_THEME = exports.ENGINEERING_THEME = exports.PRODUCT_THEME = exports.BUILTIN_THEMES = exports.mixHex = exports.themeSpecOf = exports.layoutThemeOf = exports.layoutTheme = exports.FONT_PAIRS = exports.GEOMETRY = exports.RULES = void 0;
-exports.REGION_PAD = exports.EDITABLE_PATHS = exports.regionText = exports.pathKind = exports.parseFieldPath = exports.isEditablePath = exports.setInDeck = exports.setAtPath = exports.getAtPath = exports.editableRegions = exports.fieldTextFrame = exports.richTitleZone = exports.richBodyFrame = exports.RICH_LAYOUT_GEOMETRY = exports.CORNER_BLEEDS = exports.defaultPlacement = exports.placeDecoration = exports.decorationOf = exports.graphicTones = exports.graphicElements = exports.isGraphicName = exports.GRAPHICS_CATALOGUE = exports.GRAPHIC_CATEGORIES = exports.GRAPHIC_NAMES = exports.GRAPHICS = exports.isIconName = exports.iconElement = exports.ICON_CATEGORIES = exports.ICON_CATALOGUE = exports.ICON_PATHS = void 0;
+exports.REGION_PAD = exports.EDITABLE_PATHS = exports.regionText = exports.pathKind = exports.parseFieldPath = exports.isEditablePath = exports.setInDeck = exports.setAtPath = exports.getAtPath = exports.editableRegions = exports.fieldTextFrame = exports.richTitleZone = exports.richBodyFrame = exports.RICH_LAYOUT_GEOMETRY = exports.CORNER_BLEEDS = exports.defaultPlacement = exports.placeDecoration = exports.decorationOf = exports.graphicTones = exports.graphicSvg = exports.graphicElements = exports.isGraphicName = exports.GRAPHICS_CATALOGUE = exports.GRAPHIC_CATEGORIES = exports.GRAPHIC_NAMES = exports.GRAPHICS = exports.iconSvg = exports.isIconName = exports.iconElement = exports.ICON_CATEGORIES = exports.ICON_CATALOGUE = exports.ICON_PATHS = void 0;
 // `./deck/layout`: the scene model and layoutDeck. Browser-safe: no Node
 // builtins, no font files; metrics come from the caller.
 __exportStar(require("./scene"), exports);
@@ -84,6 +84,7 @@ Object.defineProperty(exports, "ICON_CATEGORIES", { enumerable: true, get: funct
 var icons_1 = require("./icons");
 Object.defineProperty(exports, "iconElement", { enumerable: true, get: function () { return icons_1.iconElement; } });
 Object.defineProperty(exports, "isIconName", { enumerable: true, get: function () { return icons_1.isIconName; } });
+Object.defineProperty(exports, "iconSvg", { enumerable: true, get: function () { return icons_1.iconSvg; } });
 var graphics_1 = require("./graphics");
 Object.defineProperty(exports, "GRAPHICS", { enumerable: true, get: function () { return graphics_1.GRAPHICS; } });
 Object.defineProperty(exports, "GRAPHIC_NAMES", { enumerable: true, get: function () { return graphics_1.GRAPHIC_NAMES; } });
@@ -91,6 +92,7 @@ Object.defineProperty(exports, "GRAPHIC_CATEGORIES", { enumerable: true, get: fu
 Object.defineProperty(exports, "GRAPHICS_CATALOGUE", { enumerable: true, get: function () { return graphics_1.GRAPHICS_CATALOGUE; } });
 Object.defineProperty(exports, "isGraphicName", { enumerable: true, get: function () { return graphics_1.isGraphicName; } });
 Object.defineProperty(exports, "graphicElements", { enumerable: true, get: function () { return graphics_1.graphicElements; } });
+Object.defineProperty(exports, "graphicSvg", { enumerable: true, get: function () { return graphics_1.graphicSvg; } });
 Object.defineProperty(exports, "graphicTones", { enumerable: true, get: function () { return graphics_1.graphicTones; } });
 Object.defineProperty(exports, "decorationOf", { enumerable: true, get: function () { return graphics_1.decorationOf; } });
 Object.defineProperty(exports, "placeDecoration", { enumerable: true, get: function () { return graphics_1.placeDecoration; } });

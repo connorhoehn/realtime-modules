@@ -126,6 +126,59 @@ describe('editable regions', () => {
     expect(r.value).toBe(normalizeText(plainText(slideOf(scene).bullets![0]!)));
   });
 
+  it('text regions carry the painted text style; other kinds carry none', () => {
+    for (const style of DECK_STYLES) {
+      for (const scene of layouts[style]!.scenes.filter((s) => slideOf(s))) {
+        for (const r of regionsOf(scene)) {
+          const textual = r.kind === 'text' || r.kind === 'runs' || r.kind === 'figure';
+          if (!textual) { expect(r.text).toBeUndefined(); continue; }
+          expect(r.text).toBeDefined();
+          expect(r.text!.fontSize).toBeGreaterThan(4);
+          expect(r.text!.lineHeight).toBeGreaterThanOrEqual(r.text!.fontSize * 0.9);
+          expect([400, 700]).toContain(r.text!.fontWeight);
+          expect(r.text!.color).toMatch(/^#[0-9A-Fa-f]{6}$/);
+          expect(['Carlito', 'Liberation Sans', 'Gelasio']).toContain(r.text!.fontFamily);
+        }
+      }
+    }
+  });
+
+  it('the title region style is the title element\'s', () => {
+    const scene = layouts.bold!.scenes.find((s) => slideOf(s)?.layout === 'bullets')!;
+    const el = scene.elements.find((e) => e.kind === 'text' && e.bind?.path === 'title') as Extract<SceneElement, { kind: 'text' }>;
+    const r = regionsOf(scene).find((x) => x.path === 'title')!;
+    expect(r.text).toMatchObject({ fontFamily: el.font.embedded, officeFamily: el.font.office, fontSize: el.size, color: el.color, align: el.align, lineHeight: el.lineHeight });
+    expect(r.text!.fontWeight).toBe(el.style === 'bold' ? 700 : 400);
+  });
+
+  it('marks capitalised fields uppercase while the value keeps its case', () => {
+    const timeline = layouts.bold!.scenes.find((s) => slideOf(s)?.layout === 'timeline')!;
+    const date = regionsOf(timeline).find((r) => r.path === 'timeline[0].date')!;
+    expect(date.value).toBe('Oct');
+    expect(date.text!.uppercase).toBe(true);
+    const eyebrow = regionsOf(timeline).find((r) => r.path === 'eyebrow')!;
+    expect(eyebrow.text!.uppercase).toBe(true);
+    expect(eyebrow.text!.letterSpacing).toBeGreaterThan(0);
+    expect(regionsOf(timeline).find((r) => r.path === 'title')!.text!.uppercase).toBeUndefined();
+  });
+
+  it('gives the colour behind the text: the slide background, or a card fill', () => {
+    const bullets = layouts.minimal!.scenes.find((s) => slideOf(s)?.layout === 'bullets')!;
+    expect(regionsOf(bullets).find((r) => r.path === 'title')!.text!.background).toBe(bullets.background);
+    for (const style of DECK_STYLES) {
+      for (const scene of layouts[style]!.scenes.filter((s) => slideOf(s))) {
+        for (const r of regionsOf(scene)) if (r.text?.background) expect(r.text.background).toMatch(/^#[0-9A-Fa-f]{6}$/);
+      }
+    }
+  });
+
+  it('table cells carry the cell style', () => {
+    const table = layouts.bold!.scenes.find((s) => slideOf(s)?.layout === 'table')!;
+    const head = regionsOf(table).find((r) => r.path === 'table.header[0]')!;
+    expect(head.text).toBeDefined();
+    expect(head.text!.align).toBe('left');
+  });
+
   it('snapshot: the gallery deck regions (bold)', () => {
     const snap: Record<string, Array<Pick<EditableRegion, 'path' | 'kind' | 'box'>>> = {};
     for (const scene of layouts.bold!.scenes) snap[`${scene.id} ${slideOf(scene)?.layout ?? 'sources'}`] = editableRegions(scene).map(({ path, kind, box }) => ({ path, kind, box }));
