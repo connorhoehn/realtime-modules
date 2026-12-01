@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.157.0 — 2026-12-01
+
+A running call is joinable by anyone who may read its conversation, and it ends cleanly. Additive except the two behaviour changes below, which only open or close calls the old rules left stuck.
+
+- **Joining a call that rang people.** `CallService` now admits `accepted` from someone who was not rung, on a call that rang people, when the lobby is not a direct message, the frame names the call's own lobby, and the host's `authorize` hook (and `lobbyGuard`) passed the frame. Before, only a call that rang nobody (a page huddle) was open, so a third person on the conversation got "Not in this call" and their client hung on "Connecting…". A DM's call stays closed to outsiders. Refusals of `accepted` and `join` (unauthorized as well as `not-in-call`) now carry `action`, `callId` and `lobbyName`, and `useConversationCall` ends a refused join in phase `failed` with `error: { message, code }` (`code` is `not-in-call` or `join-refused`) instead of hanging.
+- **Ending at one seat.** A call that rang people now closes when an explicit leave (`ended`, `cancelled`) leaves it one seat, on this node or across the cluster, as a DM already did. A page huddle and a `room:` lobby (a meeting room) may still hold one person. A dropped connection already closed it at one seat after the rejoin grace; that is now covered by a test. On the client, when the last other person leaves, `useConversationCall` sends `ended` (targeted at yourself) before ending locally, so the gateway never keeps a one-person "live" call that your next call walks back into.
+- **`CallService.lobbyOccupancy(lobbyName): Promise<CallLobbyOccupancy>`**: the public form of what `status` / `watch` answer (who is in a lobby's call, cluster-wide when there is a state store). **`CallService.liveLobbies(): string[]`**: the lobbies with a call this node is tracking, sorted, without expired unanswered rings. Hosts that read the private `buildLobbyOccupancy` / `activeCalls` should move to these.
+- **Ring titles.** `useConversationCall().start(targets, { title })` sends `title` on the invite (for a page call, the page's name). The server trims it, removes control characters, caps it at 200 characters and drops anything that is not a string; replayed rings keep it. `IncomingConversationCall.title?` carries it to the people rung, and `CallInvite.title?` is typed.
+- Tests: `test/call/call-join-running.test.ts` (with and without a state store: an authorized outsider joins a rung group call and all three seats see each other; an outsider in a DM lobby is refused; a frame naming another lobby is refused; an `authorize` refusal names the call; the call closes at one seat by leave and by dropped connection; a page huddle keeps one person; ring titles), `test/client/conversation-calls/joinRunningCall.test.tsx` (the peer-left `ended`, a refused join is `failed`, an incoming ring's title).
+
 ## 0.156.0 — 2026-11-28
 
 Editable regions say how their text is painted, and the engine draws picker artwork, so a host's in-place editor and graphic picker can look like the slide. Additive; scenes are unchanged.

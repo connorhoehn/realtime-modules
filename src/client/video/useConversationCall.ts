@@ -163,7 +163,8 @@ export interface ConversationCallResult {
   /** The lobby your media is in, or moving to (0.134.0); null outside a call. */
   mediaLobby?: string | null;
   /** Ring these people into a new call in this lobby (none = an open call nobody is rung into). */
-  start(targets: { userId: string; displayName?: string }[], opts?: { audioOnly?: boolean }): Promise<void>;
+  /** `title` (0.157.0) travels on the ring to the people rung, e.g. the page's name. */
+  start(targets: { userId: string; displayName?: string }[], opts?: { audioOnly?: boolean; title?: string }): Promise<void>;
   /** Request these people into the existing live call; never creates or rejoins media. */
   inviteUsers(targets: { userId: string; displayName?: string }[]): ConversationCallInviteResult;
   /** Locally requested people, separate from the authoritative in-call roster. */
@@ -605,7 +606,7 @@ export function useConversationCall(opts: UseConversationCallOptions): Conversat
     screenSharing: false,
   }), [setSelf]);
 
-  const start = useCallback(async (targets: { userId: string; displayName?: string }[], o2?: { audioOnly?: boolean }) => {
+  const start = useCallback(async (targets: { userId: string; displayName?: string }[], o2?: { audioOnly?: boolean; title?: string }) => {
     if (activeRef.current) return;
     const o = optsRef.current;
     const audioOnly = o2?.audioOnly === true;
@@ -646,6 +647,7 @@ export function useConversationCall(opts: UseConversationCallOptions): Conversat
       callerName: o.self.displayName,
       targetUserIds: ring.map((t) => t.userId),
       ...(audioOnly ? { audioOnly: true } : {}),
+      ...(typeof o2?.title === 'string' && o2.title.trim() ? { title: o2.title.trim().slice(0, 200) } : {}),
       ...(channelRef.current ? { channel: channelRef.current } : {}),
     });
   }, [enter, joinMedia, joinSelf, send]);
@@ -973,6 +975,22 @@ export function useConversationCall(opts: UseConversationCallOptions): Conversat
       if (failure.type === 'error' && failure.service === 'call') {
         const a = activeRef.current;
         if (!a || (failure.callId && failure.callId !== a.callId)) return;
+        // 0.157.0: the gateway refused your join of a running call (not
+        // admitted, or the call is gone). End in a failed state with the
+        // reason instead of hanging on "Connecting…".
+        const code = (failure as { code?: string }).code;
+        if ((failure.action === 'accepted' || failure.action === 'join') && failure.callId === a.callId) {
+          const message = code === 'not-in-call'
+            ? 'You could not join this call: it has ended or you were not admitted.'
+            : (failure.message || 'The gateway refused to let you join this call.');
+          try { mediaRef.current.leave(); } catch { /* idempotent */ }
+          endPlatformSession(a);
+          setActive(null);
+          setBusy(null);
+          setRoster(() => ({}));
+          setError({ message, code: code || 'join-refused' });
+          return;
+        }
         if (!invitationRequestsRef.current.some(row => row.callId === a.callId && row.state === 'requested')) return;
         if (failure.action && failure.action !== 'invite') return;
         const reason = failure.message || 'The gateway refused the invitation request.';
@@ -1125,7 +1143,13 @@ export function useConversationCall(opts: UseConversationCallOptions): Conversat
             setAcceptedState(acceptedRef.current);
             // The last other person hung up: a call with only you on it is over.
             const othersLeft = Object.keys(rosterRef.current).length;
-            if (hadPeer && othersLeft === 0 && activeRef.current?.startedAt && !activeRef.current.pageHuddle) teardown('peer-left');
+            if (hadPeer && othersLeft === 0 && activeRef.current?.startedAt && !activeRef.current.pageHuddle) {
+              // 0.157.0: tell the gateway too (targeted at yourself), or it
+              // keeps a one-seat "live" call your next call walks back into.
+              const cur = activeRef.current;
+              send({ service: 'call', action: 'ended', callId: cur.callId, callerId: me, lobbyName: o.lobbyName, targetUserIds: [me], reason: 'peer-left' });
+              teardown('peer-left');
+            }
             return;
           }
           if (status === 'in-call' || d.inCall === true) {
@@ -1159,7 +1183,7 @@ export function useConversationCall(opts: UseConversationCallOptions): Conversat
         default:
       }
     });
-  }, [onMessage, announceSelf, eventBase, hangUp, markAccepted, peerIds, setIncoming, setRoster, teardown, settleInvitation, setInvitationRequests]);
+  }, [onMessage, announceSelf, send, endPlatformSession, setActive, eventBase, hangUp, markAccepted, peerIds, setIncoming, setRoster, teardown, settleInvitation, setInvitationRequests]);
 
   // Rings answered by another hook in this page (the app-wide toast).
   useEffect(() => onRingSettled(({ callId }) => {

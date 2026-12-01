@@ -93,6 +93,8 @@ export interface IncomingConversationCall {
   channel: string | null;
   callerId: string;
   callerName: string;
+  /** 0.157.0: what the ring is about (a page call carries the page's name), when the caller gave one. */
+  title?: string;
   /** The invite named you (not an ambient broadcast). */
   targeted: boolean;
   /** `knock` = someone outside a call you are in asks to be let in. */

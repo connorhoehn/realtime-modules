@@ -75,6 +75,7 @@ function parseConversationInvite(data, selfUserId) {
         channel: str(data.channel) ?? (0, conversationLobby_1.channelForLobby)(lobbyName),
         callerId,
         callerName: str(data.callerName) ?? callerId,
+        ...(str(data.title) ? { title: str(data.title).slice(0, 200) } : {}),
         targeted: !!(selfUserId && targets.has(selfUserId)),
         kind: data.knock === true ? 'knock' : 'invite',
         audioOnly: data.audioOnly === true,

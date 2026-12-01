@@ -16,6 +16,10 @@ export function makeFakeGateway() {
     push(action: string, data: Record<string, unknown>) {
       for (const h of Array.from(handlers)) h({ type: 'call', action, data, timestamp: new Date().toISOString() } as unknown as GatewayMessage);
     },
+    /** Deliver any raw frame (an error frame, say). */
+    pushRaw(msg: Record<string, unknown>) {
+      for (const h of Array.from(handlers)) h(msg as unknown as GatewayMessage);
+    },
     callFrames(action?: string) {
       return sent.filter((m) => m.service === 'call' && (!action || m.action === action));
     },

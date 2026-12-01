@@ -1,4 +1,4 @@
-import { type CallAction, type CallErrorFrame, type CallInvite, type CallLogger, type CallMessageRouter, type CallServiceOptions } from './types';
+import { type CallAction, type CallErrorFrame, type CallInvite, type CallLobbyOccupancy, type CallLogger, type CallMessageRouter, type CallServiceOptions } from './types';
 type CallErrorDetail = Pick<CallErrorFrame, 'code' | 'action' | 'callId' | 'lobbyName' | 'requestId'>;
 /** Dedup identity for an invite: the call PLUS who is being rung.
  *  Broadcast invites (no targets) collapse to the callId, which is the
@@ -36,6 +36,21 @@ export declare class CallService {
     private activeCalls;
     /** Calls this process holds (the per-node cache). Cluster-wide truth is the state store. 0.119 */
     activeCallCount(): number;
+    /**
+     * 0.157.0, public: who is in `lobbyName`'s call right now, the same answer
+     * a `status` / `watch` frame gets (`active`, `callId`, distinct
+     * `participantUserIds`, `startedAt`, `callerId`, `pageHuddle`). Reads the
+     * shared state store when there is one, so the answer is cluster-wide.
+     * No authorization: the host decides who may ask.
+     */
+    lobbyOccupancy(lobbyName: string): Promise<CallLobbyOccupancy>;
+    /**
+     * 0.157.0, public: the lobbies with a call this node is tracking, each
+     * once, sorted. A ring nobody answered whose invite has expired is left
+     * out. Calls held only on another node are not listed; pair it with
+     * `lobbyOccupancy(lobby)` for the cluster's view of one lobby.
+     */
+    liveLobbies(): string[];
     private readonly participantWrites;
     private clientToCalls;
     private inviteSweepTimer;
@@ -369,6 +384,10 @@ export declare class CallService {
      * inside `messageRouter.sendToClient(clientId, ...)`.
      */
     /** A call that rang nobody: every user it knows is its caller or someone seated. */
+    /** 0.157.0: the lobby a call belongs to, from this node or the shared store. */
+    private callLobbyName;
+    /** 0.157.0: did this call ring anyone (as opposed to a page huddle)? */
+    private rangSomeone;
     private isOpenHuddle;
     /**
      * 0.146.0: a room walk-in call has no invite to register it — people in

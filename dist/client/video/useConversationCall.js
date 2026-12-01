@@ -468,6 +468,7 @@ function useConversationCall(opts) {
             callerName: o.self.displayName,
             targetUserIds: ring.map((t) => t.userId),
             ...(audioOnly ? { audioOnly: true } : {}),
+            ...(typeof o2?.title === 'string' && o2.title.trim() ? { title: o2.title.trim().slice(0, 200) } : {}),
             ...(channelRef.current ? { channel: channelRef.current } : {}),
         });
     }, [enter, joinMedia, joinSelf, send]);
@@ -838,6 +839,25 @@ function useConversationCall(opts) {
                 const a = activeRef.current;
                 if (!a || (failure.callId && failure.callId !== a.callId))
                     return;
+                // 0.157.0: the gateway refused your join of a running call (not
+                // admitted, or the call is gone). End in a failed state with the
+                // reason instead of hanging on "Connecting…".
+                const code = failure.code;
+                if ((failure.action === 'accepted' || failure.action === 'join') && failure.callId === a.callId) {
+                    const message = code === 'not-in-call'
+                        ? 'You could not join this call: it has ended or you were not admitted.'
+                        : (failure.message || 'The gateway refused to let you join this call.');
+                    try {
+                        mediaRef.current.leave();
+                    }
+                    catch { /* idempotent */ }
+                    endPlatformSession(a);
+                    setActive(null);
+                    setBusy(null);
+                    setRoster(() => ({}));
+                    setError({ message, code: code || 'join-refused' });
+                    return;
+                }
                 if (!invitationRequestsRef.current.some(row => row.callId === a.callId && row.state === 'requested'))
                     return;
                 if (failure.action && failure.action !== 'invite')
@@ -1018,8 +1038,13 @@ function useConversationCall(opts) {
                         setAcceptedState(acceptedRef.current);
                         // The last other person hung up: a call with only you on it is over.
                         const othersLeft = Object.keys(rosterRef.current).length;
-                        if (hadPeer && othersLeft === 0 && activeRef.current?.startedAt && !activeRef.current.pageHuddle)
+                        if (hadPeer && othersLeft === 0 && activeRef.current?.startedAt && !activeRef.current.pageHuddle) {
+                            // 0.157.0: tell the gateway too (targeted at yourself), or it
+                            // keeps a one-seat "live" call your next call walks back into.
+                            const cur = activeRef.current;
+                            send({ service: 'call', action: 'ended', callId: cur.callId, callerId: me, lobbyName: o.lobbyName, targetUserIds: [me], reason: 'peer-left' });
                             teardown('peer-left');
+                        }
                         return;
                     }
                     if (status === 'in-call' || d.inCall === true) {
@@ -1064,7 +1089,7 @@ function useConversationCall(opts) {
                 default:
             }
         });
-    }, [onMessage, announceSelf, eventBase, hangUp, markAccepted, peerIds, setIncoming, setRoster, teardown, settleInvitation, setInvitationRequests]);
+    }, [onMessage, announceSelf, send, endPlatformSession, setActive, eventBase, hangUp, markAccepted, peerIds, setIncoming, setRoster, teardown, settleInvitation, setInvitationRequests]);
     // Rings answered by another hook in this page (the app-wide toast).
     (0, react_1.useEffect)(() => (0, useIncomingConversationCalls_1.onRingSettled)(({ callId }) => {
         if (incomingRef.current?.callId === callId)

@@ -150,11 +150,13 @@ export interface ConversationCallResult {
     /** The lobby your media is in, or moving to (0.134.0); null outside a call. */
     mediaLobby?: string | null;
     /** Ring these people into a new call in this lobby (none = an open call nobody is rung into). */
+    /** `title` (0.157.0) travels on the ring to the people rung, e.g. the page's name. */
     start(targets: {
         userId: string;
         displayName?: string;
     }[], opts?: {
         audioOnly?: boolean;
+        title?: string;
     }): Promise<void>;
     /** Request these people into the existing live call; never creates or rejoins media. */
     inviteUsers(targets: {

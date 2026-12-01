@@ -222,6 +222,12 @@ export interface CallInvite {
     targetUserIds?: string[];
     /** Originating user's id; FE supplies it for the self-filter on recipients. */
     callerId?: string;
+    /**
+     * 0.157.0: what the ring is about, shown to the people rung (for a page
+     * call, the page's name). Trimmed and capped at 200 characters on
+     * `invite`; anything else is dropped. Replayed rings carry it too.
+     */
+    title?: string;
     /** Free-form pass-through (callerName, avatarUrl, ringtone, …). */
     [k: string]: unknown;
 }
@@ -747,6 +753,8 @@ export interface ActiveCallState {
     /** A target said no. Read when the caller then hangs up, so the record says "declined", not "cancelled". */
     declined?: boolean;
     originalCallerName?: string;
+    /** 0.157.0: the first invite's `title`, for replayed rings. */
+    originalTitle?: string;
     originalLobbyName?: string;
     originalTargetUserIds?: string[];
     /** 0.116: every user id any invite on this node rang (onCallMissed.targetUserIds). */

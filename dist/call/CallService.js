@@ -52,7 +52,7 @@ const _noopSpan = { setAttribute: () => { } };
 const _passthroughWithSpan = async (_name, _attrs, fn) => fn(_noopSpan);
 /** A refusal goes only to its sender; it does not assert recipient delivery. */
 function inviteErrorDetail(action, data) {
-    if (action !== 'invite')
+    if (action !== 'invite' && action !== 'accepted' && action !== 'join')
         return undefined;
     let payload = data ?? {};
     const nested = payload.data;
@@ -145,6 +145,34 @@ class CallService {
     activeCalls = new Map();
     /** Calls this process holds (the per-node cache). Cluster-wide truth is the state store. 0.119 */
     activeCallCount() { return this.activeCalls.size; }
+    /**
+     * 0.157.0, public: who is in `lobbyName`'s call right now, the same answer
+     * a `status` / `watch` frame gets (`active`, `callId`, distinct
+     * `participantUserIds`, `startedAt`, `callerId`, `pageHuddle`). Reads the
+     * shared state store when there is one, so the answer is cluster-wide.
+     * No authorization: the host decides who may ask.
+     */
+    async lobbyOccupancy(lobbyName) {
+        return this.buildLobbyOccupancy(lobbyName);
+    }
+    /**
+     * 0.157.0, public: the lobbies with a call this node is tracking, each
+     * once, sorted. A ring nobody answered whose invite has expired is left
+     * out. Calls held only on another node are not listed; pair it with
+     * `lobbyOccupancy(lobby)` for the cluster's view of one lobby.
+     */
+    liveLobbies() {
+        const now = Date.now();
+        const out = new Set();
+        for (const [id, state] of this.activeCalls) {
+            if (!state.lobbyName)
+                continue;
+            if (typeof state.inviteExpiresAt === 'number' && now > state.inviteExpiresAt && !this.acceptedCallIds.has(id))
+                continue;
+            out.add(state.lobbyName);
+        }
+        return [...out].sort();
+    }
     participantWrites = new Map();
     clientToCalls = new Map();
     inviteSweepTimer = null;
@@ -1132,6 +1160,8 @@ class CallService {
             if (state.originalCallerName) {
                 data.callerName = state.originalCallerName;
             }
+            if (state.originalTitle)
+                data.title = state.originalTitle;
             const envelope = {
                 type: 'call',
                 action: 'invite',
@@ -1600,6 +1630,13 @@ class CallService {
         // chat sender rule), so an invitee never sees a name the caller typed.
         if (action === 'invite' || action === 'join')
             payload = await this.stampCaller(clientId, payload);
+        // 0.157.0: a ring's title is plain text the caller chose (a page's
+        // name); keep a trimmed, bounded string or nothing.
+        if (action === 'invite' && 'title' in payload) {
+            const { title, ...rest } = payload;
+            const clean = typeof title === 'string' ? title.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200) : '';
+            payload = clean ? { ...rest, title: clean } : rest;
+        }
         const callId = payload.callId;
         const lobbyName = payload.lobbyName;
         // Normalize routing targets — accept either `targetUserIds: string[]`
@@ -1700,12 +1737,19 @@ class CallService {
             }
             let isMember = !!signalMembers && (signalMembers.clientIds.has(clientId)
                 || (!!senderUserId && signalMembers.userIds.has(senderUserId)));
-            // `accepted` on a call nobody was rung for (a page huddle found
-            // through `status`) is how a newcomer joins it, as `join` is. Open
-            // to anyone the lobby admits — DM lobbies only to their members.
+            // `accepted` from someone who is not in the call is how a newcomer
+            // joins a running call, as `join` is. A call nobody was rung for
+            // (a page huddle found through `status`) is open to anyone the
+            // lobby admits, DM lobbies only to their members. 0.157.0: a call
+            // that rang people is open too when its lobby is not a DM, to
+            // anyone `authorize` (which already ran on this frame) and the
+            // lobby admit. The frame must name the call's own lobby. A DM's
+            // rung call stays closed to outsiders.
             if (!isMember && action === 'accepted' && signalMembers && callId
-                && this.isOpenHuddle(callId, signalMembers)
-                && typeof lobbyName === 'string' && lobbyName && await this.mayUseDmLobby(clientId, lobbyName)) {
+                && typeof lobbyName === 'string' && lobbyName
+                && (this.isOpenHuddle(callId, signalMembers)
+                    || ((0, lobbyChannel_1.lobbyConversationKind)(lobbyName) !== 'dm' && await this.callLobbyName(callId) === lobbyName))
+                && await this.mayUseDmLobby(clientId, lobbyName)) {
                 isMember = true;
             }
             if (!isMember) {
@@ -2067,6 +2111,8 @@ class CallService {
                     if (typeof payload.callerName === 'string') {
                         state.originalCallerName = payload.callerName;
                     }
+                    if (typeof payload.title === 'string')
+                        state.originalTitle = payload.title;
                     state.originalLobbyName = lobbyName;
                 }
                 // W12 — mirror invitedAt + callerName to the durable store
@@ -2210,7 +2256,13 @@ class CallService {
                     if (cs.size === 0)
                         this.clientToCalls.delete(clientId);
                 }
-                if (sharedRemaining === 1 && sharedAccepted && (0, lobbyChannel_1.lobbyConversationKind)(state.lobbyName) === 'dm') {
+                // A DM has two parties; 0.157.0: a call that rang people is
+                // over at one seat too. A page huddle and a `room:` lobby (a
+                // meeting room) may still hold one person.
+                const lobbyKind = (0, lobbyChannel_1.lobbyConversationKind)(state.lobbyName);
+                const closesAtOne = lobbyKind === 'dm'
+                    || (lobbyKind !== 'room' && action !== 'declined' && this.rangSomeone(state));
+                if (sharedRemaining === 1 && sharedAccepted && closesAtOne) {
                     // The other party is on a peer node. Its remaining seat
                     // must not keep an explicitly ended DM discoverable.
                     this.forgetCall(callId);
@@ -2232,7 +2284,7 @@ class CallService {
                     this.storeMirrored.delete(callId);
                 }
                 else if (state.participantClientIds.size === 1
-                    && (0, lobbyChannel_1.lobbyConversationKind)(state.lobbyName) === 'dm'
+                    && closesAtOne
                     && (this.acceptedCallIds.has(callId) || (state.everParticipated?.size ?? 0) > 1)) {
                     // A DM has two parties, so when one of them hangs up on a
                     // call both were in, the call is over — the other side's
@@ -2240,7 +2292,7 @@ class CallService {
                     // `cancelled`) but never says so back, and the server
                     // used to keep the call alive, and its card live, until
                     // that socket happened to close.
-                    this.logger.info(`[CallService] ${action} by one party ended DM call ${callId}`);
+                    this.logger.info(`[CallService] ${action} left one seat; ended ${(0, lobbyChannel_1.lobbyConversationKind)(state.lobbyName) === 'dm' ? 'DM' : 'rung'} call ${callId}`);
                     this.forgetCall(callId);
                 }
             }
@@ -2796,6 +2848,26 @@ class CallService {
      * inside `messageRouter.sendToClient(clientId, ...)`.
      */
     /** A call that rang nobody: every user it knows is its caller or someone seated. */
+    /** 0.157.0: the lobby a call belongs to, from this node or the shared store. */
+    async callLobbyName(callId) {
+        const local = this.activeCalls.get(callId);
+        if (local?.lobbyName)
+            return local.lobbyName;
+        if (!this.stateStore)
+            return null;
+        try {
+            return (await this.stateStore.getCall(callId))?.lobbyName ?? null;
+        }
+        catch {
+            return null;
+        }
+    }
+    /** 0.157.0: did this call ring anyone (as opposed to a page huddle)? */
+    rangSomeone(state) {
+        // `targetUserIds` is not evidence: an `accepted` names its peers there.
+        return (state.originalTargetUserIds?.length ?? 0) > 0
+            || (state.rungUserIds?.size ?? 0) > 0;
+    }
     isOpenHuddle(callId, members) {
         const local = this.activeCalls.get(callId);
         const rung = [

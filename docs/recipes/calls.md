@@ -317,6 +317,33 @@ reading the lobby (`lobbyForCallLobbyChannel(channel)` recovers the lobby).
 already runs the call hook needs nothing more. `nameFor(userId)` lets the host
 name people the call's signalling only knows by id.
 
+### On the server (0.157.0)
+
+A host that renders "live" state itself (a list of conversations with a call
+running, say) asks the call service directly instead of opening a watch:
+
+```ts
+const call = handle.services.call; // the CallService attachRealtime built
+const occ = await call.lobbyOccupancy('orgiq:initiative:p-auth');
+// { lobbyName, active, callId, participantUserIds, participantCount, startedAt, callerId?, pageHuddle? }
+const lobbies = call.liveLobbies(); // lobbies with a call this node tracks, sorted
+```
+
+`lobbyOccupancy` reads the shared state store when there is one, so it is
+the cluster's answer; `liveLobbies` lists this node's calls. Neither checks
+who is asking: authorize the reader first, with the same rule as reading the
+conversation.
+
+### Joining a running call (0.157.0)
+
+Anyone `authorize` admits may join a running call in a lobby that is not a
+direct message, rung or not: `rejoin()` on a discovered call sends
+`accepted`, and the gateway seats them. A DM's call stays closed to outsiders.
+A refused join ends in phase `failed` with `error.code` `not-in-call` or
+`join-refused`. A call that rang people ends when it drops to one seat; a
+page huddle may hold one person. `start(targets, { title })` puts a title on
+the ring (`IncomingConversationCall.title`).
+
 ## Is this call recorded? (0.137.0)
 
 `call.recording` is platform-api's recording decision for the session you sit
