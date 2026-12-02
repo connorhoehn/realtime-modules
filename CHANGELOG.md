@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.157.1 — 2026-12-01
+
+Pins move: service-runtime 0.7.3 to 0.8.1 (b4dcec13), distributed-core 0.51.2 to 0.52.0 (db7d7299), and the dev pin on event-catalog 0.10.7 to 0.10.9 (2b7bcc30). No code change.
+
 ## 0.157.0 — 2026-12-01
 
 A running call is joinable by anyone who may read its conversation, and it ends cleanly. Additive except the two behaviour changes below, which only open or close calls the old rules left stuck.
