@@ -56,6 +56,11 @@ describe('useChatMembers', () => {
     act(() => result.current.removeMember('u-carol', 'Carol'));
     expect(sent.pop()).toEqual({ service: 'chat', action: 'removeMember', channel: 'room:design', userId: 'u-carol', name: 'Carol' });
 
+    act(() => result.current.transferOwnership('u-carol'));
+    expect(sent.pop()).toEqual({ service: 'chat', action: 'transferOwnership', channel: 'room:design', userId: 'u-carol' });
+    act(() => result.current.transferOwnership('u-carol', { keepOwnership: true, name: 'Carol' }));
+    expect(sent.pop()).toEqual({ service: 'chat', action: 'transferOwnership', channel: 'room:design', userId: 'u-carol', keepOwnership: true, name: 'Carol' });
+
     act(() => result.current.refresh());
     expect(sent.pop()).toEqual({ service: 'chat', action: 'members', channel: 'room:design' });
   });

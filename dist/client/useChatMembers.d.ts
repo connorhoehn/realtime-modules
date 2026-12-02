@@ -19,6 +19,15 @@ export interface UseChatMembersReturn {
     /** Add people; `names` lets the thread's system line name them. */
     addMembers: (userIds: string[], history: ChatHistoryChoice, names?: Record<string, string>) => void;
     removeMember: (userId: string, name?: string) => void;
+    /**
+     * 0.158.0: as an owner, make `userId` an owner and (unless `keepOwnership`)
+     * become a plain member. A gateway running `protectLastOwner` refuses the
+     * last owner's removeMember with a `last-owner` error; this is the way out.
+     */
+    transferOwnership: (userId: string, opts?: {
+        keepOwnership?: boolean;
+        name?: string;
+    }) => void;
     refresh: () => void;
     /** True when `userId` may read the channel: it is open, or they are an active member. */
     isMember: (userId: string) => boolean;

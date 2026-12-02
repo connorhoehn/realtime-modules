@@ -63,7 +63,7 @@ import {
     type ChatMemberView,
     type ChatMembershipStore,
 } from './ChatMembershipStore';
-import type { ChatMessage } from './types';
+import type { ChatMessage, ChatModeration } from './types';
 import { resolveAuthSender, stampSender, type ResolveSender } from '../server-ws/senderIdentity';
 import { CHAT_UNREAD_MARKER, DEFAULT_UNREAD_WINDOW, defaultIsItem, type ChatUnreadInbox, type ChatUnreadOpts } from './unread';
 import { routerPermits, type ChannelAccessKind, type ChannelAccessRouter } from '../server-ws/channelAccess';
@@ -130,6 +130,11 @@ const ErrorCodes = {
      * sender fields are never used instead, so nothing is stored or broadcast.
      */
     CHAT_UNAUTHENTICATED: 'CHAT_UNAUTHENTICATED',
+    /**
+     * removeMember / transferOwnership (0.158.0): with `protectLastOwner`
+     * on, the change would leave a closed channel with no active owner.
+     */
+    CHAT_LAST_OWNER: 'last-owner',
 } as const;
 
 function createErrorResponse(
@@ -156,6 +161,10 @@ const CHAT_ACTION_ACCESS: Record<string, ChannelAccessKind> = {
     read: 'publish',
     addMembers: 'publish',
     removeMember: 'publish',
+    transferOwnership: 'publish',
+    // A moderator need not be able to post in the channel, only to read it;
+    // the host's `authorizeModeration` is the real gate (0.158.0).
+    removeMessage: 'subscribe',
 };
 
 // ---- Options bag ----------------------------------------------------------
@@ -229,6 +238,31 @@ export interface ChatSenderIdentity {
 export type ChatIdentityResolver = (
     clientId: string
 ) => ChatSenderIdentity | null | undefined;
+
+/** 0.158.0: what `authorizeModeration` is asked about. */
+export interface ChatModerationRequest {
+    action: 'removeMessage';
+    channel: string;
+    /** The asking connection. */
+    clientId: string;
+    /** Its authenticated user id. */
+    userId: string;
+    /** The stored message it wants taken down. */
+    message: ChatMessage;
+    reason?: string;
+}
+
+/** 0.158.0: the answer of `removeMessageAsModerator` and `transferOwnership`. */
+export type ChatModerationResult =
+    | { ok: true; message: ChatMessage }
+    | { ok: false; code: 'bad-request' | 'not-found' | 'store-failed' };
+
+export type ChatOwnershipTransferResult =
+    | { ok: true }
+    | { ok: false; code: 'bad-request' | 'not-a-member' | 'forbidden' | 'last-owner' | 'store-failed' };
+
+/** Longest moderation reason kept; longer ones are cut. */
+export const MAX_MODERATION_REASON_LENGTH = 500;
 
 export interface ChatServiceOpts {
     messageRouter: ChatMessageRouter;
@@ -384,6 +418,21 @@ export interface ChatServiceOpts {
      * members are the audience. Errors and a missing hook mean "no extra".
      */
     channelAudience?: (channel: string) => Promise<string[]> | string[];
+    /**
+     * 0.158.0: may this connection take down someone else's message? The
+     * host's decision (a role, a channel owner, an admin list) — the module
+     * hard-codes no roles. Absent, the `removeMessage` frame is always
+     * refused; server code that has already decided calls
+     * `removeMessageAsModerator` instead and never asks. A throw is a no.
+     */
+    authorizeModeration?: (request: ChatModerationRequest) => boolean | Promise<boolean>;
+    /**
+     * 0.158.0: refuse a `removeMember` (a removal or a member leaving) and a
+     * `transferOwnership` that would leave a closed channel with no active
+     * owner, with the `last-owner` error. Off by default, which keeps the
+     * old behaviour: the last owner may leave and the channel goes ownerless.
+     */
+    protectLastOwner?: boolean;
 
     // ---- Tunables (all default to gateway/config/constants.ts values) ----
     maxMessagesPerChannel?: number;
@@ -543,6 +592,8 @@ export class ChatService {
     onReadReceipt: ((info: { channel: string; receipt: ChatReadReceipt }) => void) | null;
     onChannelJoin: ((info: { channel: string; userId: string }) => void) | null;
     channelAudience: ((channel: string) => Promise<string[]> | string[]) | null;
+    authorizeModeration: ((request: ChatModerationRequest) => boolean | Promise<boolean>) | null;
+    protectLastOwner: boolean;
     cursorMode: ((channel: string) => ChatCursorMode) | null;
     currentReaders: ((channel: string, userIds: readonly string[], scope?: AuthorityScope) => Promise<Iterable<string>> | Iterable<string>) | null;
     unread: ChatUnreadOpts | null;
@@ -596,6 +647,8 @@ export class ChatService {
         this.onReadReceipt = opts.onReadReceipt ?? null;
         this.onChannelJoin = opts.onChannelJoin ?? null;
         this.channelAudience = opts.channelAudience ?? null;
+        this.authorizeModeration = opts.authorizeModeration ?? null;
+        this.protectLastOwner = opts.protectLastOwner === true;
 
         this.maxMessagesPerChannel = opts.maxMessagesPerChannel ?? DEFAULT_MAX_MESSAGES_PER_CHANNEL;
         this.maxMessageLength = opts.maxMessageLength ?? DEFAULT_MAX_MESSAGE_LENGTH;
@@ -683,6 +736,12 @@ export class ChatService {
                     return;
                 case 'delete':
                     await this.handleDeleteMessage(clientId, data);
+                    return;
+                case 'removeMessage':
+                    await this.handleRemoveMessage(clientId, data);
+                    return;
+                case 'transferOwnership':
+                    await this.handleTransferOwnership(clientId, data);
                     return;
                 case 'read':
                     await this.handleReadReceipt(clientId, data);
@@ -1264,6 +1323,100 @@ export class ChatService {
         this.logger.info(`Message ${updated.id} deleted by client ${clientId} on channel ${channel}`);
     }
 
+    /**
+     * 0.158.0: take down someone else's message, from server code that has
+     * already decided it may (the host's moderator check, an admin route).
+     * Marks it deleted exactly as the author's own delete does — text blanked,
+     * metadata replaced so its attachments go — and keeps
+     * `metadata.moderation = {removedBy, removedAt, reason?}`. Persisted
+     * first; then everyone on the channel gets `messageDeleted` (carrying the
+     * same `moderation`), and `onMessageChanged` fires with kind `deleted`.
+     *
+     * A message already deleted is answered as it stands (the frame goes out
+     * again, nothing is re-stamped). Never asks `authorizeModeration`.
+     */
+    async removeMessageAsModerator(
+        channel: string,
+        messageId: string,
+        opts: { removedBy: string; reason?: string },
+    ): Promise<ChatModerationResult> {
+        if (!channel || typeof channel !== 'string' || !messageId || typeof messageId !== 'string'
+            || !opts || typeof opts.removedBy !== 'string' || !opts.removedBy) {
+            return { ok: false, code: 'bad-request' };
+        }
+        const existing = await this._findMessage(channel, messageId);
+        if (!existing) return { ok: false, code: 'not-found' };
+        let updated: ChatMessage;
+        if (existing.deletedAt) {
+            updated = existing;
+        } else {
+            const removedAt = new Date().toISOString();
+            const reason = typeof opts.reason === 'string' ? opts.reason.trim().slice(0, MAX_MODERATION_REASON_LENGTH) : '';
+            const moderation: ChatModeration = { removedBy: opts.removedBy, removedAt, ...(reason ? { reason } : {}) };
+            try {
+                updated = await this._applyMessagePatch(channel, existing, { message: '', metadata: { deleted: true, moderation }, deletedAt: removedAt });
+            } catch (err: any) {
+                this.logger.error('Failed to persist a moderator removal:', err && err.message);
+                return { ok: false, code: 'store-failed' };
+            }
+            this.logger.info(`Message ${updated.id} removed by moderator ${opts.removedBy} on channel ${channel}`);
+        }
+        const moderation = updated.metadata?.moderation;
+        await this._broadcastFrame(channel, {
+            type: 'chat',
+            action: 'messageDeleted',
+            channel,
+            messageId: updated.id,
+            deletedAt: updated.deletedAt,
+            ...(moderation ? { moderation } : {}),
+            timestamp: new Date().toISOString(),
+        });
+        this._noteMessageChanged(channel, 'deleted', updated);
+        return { ok: true, message: updated };
+    }
+
+    /**
+     * `{action:'removeMessage', channel, messageId, reason?}` (0.158.0) — a
+     * moderator takes down someone else's message. Refused unless the host's
+     * `authorizeModeration` says yes for this connection and this message.
+     */
+    async handleRemoveMessage(
+        clientId: string,
+        frame: { channel: string; messageId?: unknown; reason?: unknown },
+    ): Promise<void> {
+        const { channel, messageId } = frame ?? ({} as any);
+        if (!channel || typeof channel !== 'string' || typeof messageId !== 'string' || !messageId) {
+            this.sendError(clientId, 'channel and messageId are required', ErrorCodes.CHAT_BAD_REQUEST, channel);
+            return;
+        }
+        const reason = typeof frame.reason === 'string' ? frame.reason.trim().slice(0, MAX_MODERATION_REASON_LENGTH) : undefined;
+        const userId = this._resolveIdentity(clientId)?.userId;
+        if (!userId || !this.authorizeModeration) {
+            this.sendError(clientId, 'You may not remove this message', ErrorCodes.CHAT_FORBIDDEN, channel);
+            return;
+        }
+        const existing = await this._findMessage(channel, messageId);
+        if (!existing) {
+            this.sendError(clientId, 'No such message', ErrorCodes.CHAT_NOT_FOUND, channel);
+            return;
+        }
+        let allowed = false;
+        try {
+            allowed = (await this.authorizeModeration({ action: 'removeMessage', channel, clientId, userId, message: existing, ...(reason ? { reason } : {}) })) === true;
+        } catch (err: any) {
+            this.logger.error('authorizeModeration threw (treated as a refusal):', err && err.message);
+        }
+        if (!allowed) {
+            this.sendError(clientId, 'You may not remove this message', ErrorCodes.CHAT_FORBIDDEN, channel);
+            return;
+        }
+        const result = await this.removeMessageAsModerator(channel, messageId, { removedBy: userId, ...(reason ? { reason } : {}) });
+        if (!result.ok) {
+            const code = result.code === 'store-failed' ? ErrorCodes.CHAT_STORE_FAILED : result.code === 'not-found' ? ErrorCodes.CHAT_NOT_FOUND : ErrorCodes.CHAT_BAD_REQUEST;
+            this.sendError(clientId, result.code === 'store-failed' ? 'Message could not be stored' : 'Could not remove that message', code, channel, { messageId });
+        }
+    }
+
     _noteMessageChanged(channel: string, kind: 'edited' | 'deleted', message: ChatMessage): void {
         if (!this.onMessageChanged) return;
         try {
@@ -1706,6 +1859,16 @@ export class ChatService {
             this.sendError(clientId, 'That person is not in this channel', ErrorCodes.CHAT_BAD_REQUEST, channel);
             return;
         }
+        if (this.protectLastOwner && target.role === 'owner'
+            && !rows.some((r) => r.userId !== userId && r.removedAt == null && r.role === 'owner')) {
+            this.sendError(
+                clientId,
+                userId === actorId ? 'Hand ownership to someone else before leaving' : 'A channel must keep an owner',
+                ErrorCodes.CHAT_LAST_OWNER,
+                channel,
+            );
+            return;
+        }
         try {
             await this.membershipStore.putMember({ ...target, removedAt: new Date().toISOString() });
             // Their live connections go first: a removed person must not see
@@ -1736,6 +1899,98 @@ export class ChatService {
             this.logger.error(`removeMember failed on ${channel}:`, err && err.message);
             this.sendError(clientId, 'Failed to remove member', ErrorCodes.SERVICE_INTERNAL_ERROR, channel);
         }
+    }
+
+    /**
+     * `{action:'transferOwnership', channel, userId, keepOwnership?, name?}`
+     * (0.158.0) — an active owner makes another active member an owner and,
+     * unless `keepOwnership` is true, becomes a plain member. The thread gets
+     * a stored membership line (`event: 'ownershipTransferred'`) and everyone
+     * gets the new roster.
+     */
+    async handleTransferOwnership(
+        clientId: string,
+        frame: { channel: string; userId?: unknown; keepOwnership?: unknown; name?: unknown },
+    ): Promise<void> {
+        const { channel, userId } = frame ?? ({} as any);
+        if (!channel || typeof channel !== 'string' || typeof userId !== 'string' || !userId) {
+            this.sendError(clientId, 'channel and userId are required', ErrorCodes.CHAT_BAD_REQUEST, channel);
+            return;
+        }
+        const identity = this._resolveIdentity(clientId);
+        if (!identity?.userId) {
+            this.sendError(clientId, 'You are not a member of this channel', ErrorCodes.CHAT_NOT_A_MEMBER, channel);
+            return;
+        }
+        const result = await this.transferOwnership(channel, identity.userId, userId, {
+            keepOwnership: frame.keepOwnership === true,
+            ...(typeof frame.name === 'string' && frame.name ? { name: frame.name } : {}),
+            clientId,
+            actorName: identity.displayName,
+        });
+        if (!result.ok) {
+            const messages: Record<string, string> = {
+                'bad-request': 'That person is not in this channel',
+                'not-a-member': 'You are not a member of this channel',
+                forbidden: 'Only an owner can hand over ownership',
+                'store-failed': 'Failed to transfer ownership',
+            };
+            const code = result.code === 'store-failed' ? ErrorCodes.SERVICE_INTERNAL_ERROR : result.code;
+            this.sendError(clientId, messages[result.code] ?? 'Failed to transfer ownership', code, channel);
+        }
+    }
+
+    /**
+     * 0.158.0: make `toUserId` an owner of `channel` on `fromUserId`'s
+     * authority. `fromUserId` must be an active owner and `toUserId` an active
+     * member; `fromUserId` becomes a plain member unless `keepOwnership`.
+     * Server code may call it directly (the host has decided who acts); the
+     * `transferOwnership` frame calls it with the connection's own user id.
+     * Recorded as a stored membership line and a roster broadcast.
+     */
+    async transferOwnership(
+        channel: string,
+        fromUserId: string,
+        toUserId: string,
+        opts: { keepOwnership?: boolean; name?: string; actorName?: string; clientId?: string } = {},
+    ): Promise<ChatOwnershipTransferResult> {
+        if (!channel || !fromUserId || !toUserId || fromUserId === toUserId || !this.membershipStore || isDmChatChannel(channel)) {
+            return { ok: false, code: 'bad-request' };
+        }
+        const rows = await this._membershipRows(channel);
+        const from = rows.find((r) => r.userId === fromUserId && r.removedAt == null);
+        if (!from) return { ok: false, code: 'not-a-member' };
+        if (from.role !== 'owner') return { ok: false, code: 'forbidden' };
+        const to = rows.find((r) => r.userId === toUserId && r.removedAt == null);
+        if (!to) return { ok: false, code: 'bad-request' };
+        const clientId = opts.clientId ?? 'system';
+        try {
+            if (to.role !== 'owner') await this.membershipStore.putMember({ ...to, role: 'owner' });
+            if (!opts.keepOwnership) await this.membershipStore.putMember({ ...from, role: 'member' });
+            const actorName = opts.actorName ?? fromUserId;
+            const targetName = typeof opts.name === 'string' && opts.name ? opts.name.slice(0, 120) : toUserId;
+            await this._postMembershipMessage(channel, clientId, { userId: fromUserId, ...(opts.actorName ? { displayName: opts.actorName } : {}) },
+                opts.keepOwnership ? `${actorName} made ${targetName} an owner` : `${actorName} handed ownership to ${targetName}`,
+                {
+                    kind: 'membership',
+                    event: 'ownershipTransferred',
+                    actorId: fromUserId,
+                    actorName,
+                    userIds: [toUserId],
+                    names: { [toUserId]: targetName },
+                    keptOwnership: opts.keepOwnership === true,
+                });
+            if (opts.clientId) {
+                await this._broadcastMembers(channel, opts.clientId);
+            } else {
+                const { open, members } = await this.describeMembers(channel);
+                await this.messageRouter.sendToChannel(channel, { type: 'chat', action: 'membersUpdated', channel, open, members, timestamp: new Date().toISOString() });
+            }
+        } catch (err: any) {
+            this.logger.error(`transferOwnership failed on ${channel}:`, err && err.message);
+            return { ok: false, code: 'store-failed' };
+        }
+        return { ok: true };
     }
 
     /**

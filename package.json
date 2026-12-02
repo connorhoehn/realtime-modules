@@ -1,6 +1,6 @@
 {
   "name": "@connorhoehn/realtime-modules",
-  "version": "0.157.1",
+  "version": "0.158.0",
   "publishConfig": {
     "registry": "https://npm.pkg.github.com"
   },

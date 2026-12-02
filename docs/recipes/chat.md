@@ -97,6 +97,40 @@ function ChatRoom({ channel }: { channel: string }) {
 `sendMessage(text, metadata?)` takes the text, not an object. `editMessage`
 and `deleteMessage` act on your own messages by id.
 
+### Moderation and channel ownership (0.158.0)
+
+A moderator may take down someone else's message. The host decides who may;
+the module hard-codes no roles:
+
+```ts
+new ChatService({
+  // ...
+  // Asked for every `removeMessage` frame; absent, the frame is always refused.
+  authorizeModeration: async ({ userId, channel, message }) => isModerator(userId, channel),
+  // Refuse removing (or the leaving of) a closed channel's last owner.
+  protectLastOwner: true,
+});
+
+// Server code that already decided calls the verb directly:
+await chat.removeMessageAsModerator(channel, messageId, { removedBy: adminId, reason: 'spam' });
+// → { ok: true, message } | { ok: false, code: 'bad-request' | 'not-found' | 'store-failed' }
+```
+
+A removal deletes the message the way its author's delete does (text blanked,
+metadata replaced, so attachments go; `onMessageChanged` fires with kind
+`deleted`), keeps `metadata.moderation = { removedBy, removedAt, reason? }`,
+and sends everyone on the channel `messageDeleted` with the same `moderation`.
+On the client, `useChat().removeMessage(messageId, reason?)` sends the frame
+and `removedByModerator(message)` returns the record (null for an author's own
+delete), so a UI can say "Removed by a moderator".
+
+With `protectLastOwner`, the last active owner's `removeMember` fails with the
+`last-owner` error. `useChatMembers().transferOwnership(userId, { keepOwnership?, name? })`
+(or `chat.transferOwnership(channel, fromUserId, toUserId, opts)` from server
+code) makes another active member an owner and, unless `keepOwnership`, the
+caller a plain member; the thread gets a stored membership line with
+`event: 'ownershipTransferred'` and everyone gets the new roster.
+
 Point the client at the same origin and the `path` set above —
 `ws://localhost:3000/realtime`. There is no default path: leave `path` off and
 the upgrade listener takes every WebSocket upgrade on that server, including

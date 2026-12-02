@@ -70,6 +70,13 @@ export interface UseChatReturn {
   editMessage: (messageId: string, text: string, metadata?: Record<string, unknown>) => void;
   /** Take one of your own messages back; a soft delete everyone sees as messageDeleted. */
   deleteMessage: (messageId: string) => void;
+  /**
+   * 0.158.0: take down someone else's message as a moderator. The gateway
+   * asks the host's `authorizeModeration`; a refusal comes back as an error
+   * frame (`forbidden`). On success everyone sees messageDeleted, and the
+   * message carries `metadata.moderation` (see `removedByModerator`).
+   */
+  removeMessage: (messageId: string, reason?: string) => void;
 }
 
 /** How long a peer stays "typing" after their last signal. */
@@ -139,8 +146,10 @@ export function useChat(channel: string): UseChatReturn {
         } else if (msg.action === 'messageDeleted') {
           const id = typeof raw.messageId === 'string' ? raw.messageId : null;
           const deletedAt = typeof raw.deletedAt === 'string' ? raw.deletedAt : new Date().toISOString();
+          const moderation = raw.moderation && typeof raw.moderation === 'object' ? (raw.moderation as Record<string, unknown>) : null;
           if (id) {
-            setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, message: '', metadata: { deleted: true }, deletedAt } : m)));
+            const metadata: Record<string, unknown> = moderation ? { deleted: true, moderation } : { deleted: true };
+            setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, message: '', metadata, deletedAt } : m)));
           }
         } else if (msg.action === 'typing') {
           // A peer composing (or done). The server never echoes our own.
@@ -325,7 +334,21 @@ export function useChat(channel: string): UseChatReturn {
     [send],
   );
 
-  return { messages, sendMessage, loadHistory, typingUsers, setTyping, editMessage, deleteMessage };
+  const removeMessage = useCallback(
+    (messageId: string, reason?: string) => {
+      // No event-catalog declaration yet, so no `satisfies` (like `leave`).
+      send({
+        service: 'chat',
+        action: 'removeMessage',
+        channel: channelRef.current,
+        messageId,
+        ...(reason ? { reason } : {}),
+      });
+    },
+    [send],
+  );
+
+  return { messages, sendMessage, loadHistory, typingUsers, setTyping, editMessage, deleteMessage, removeMessage };
 }
 
 // ---------------------------------------------------------------------------

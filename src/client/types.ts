@@ -107,8 +107,31 @@ export interface ChatMessage {
   timestamp: string;
   /** ISO: the author changed the text after sending. */
   editedAt?: string;
-  /** ISO: the author took it back; text is empty and metadata is {deleted:true}. */
+  /**
+   * ISO: the author took it back, or (0.158.0) a moderator removed it; text is
+   * empty and metadata is {deleted:true}, plus `moderation` when a moderator did.
+   */
   deletedAt?: string;
+}
+
+/** 0.158.0: who removed a message when it was not its author (`metadata.moderation`). */
+export interface ChatModeration {
+  removedBy: string;
+  /** ISO. */
+  removedAt: string;
+  reason?: string;
+}
+
+/**
+ * 0.158.0: the moderation record of a removed message, or null when its author
+ * deleted it (or it stands). A UI says "Removed by a moderator" when non-null.
+ */
+export function removedByModerator(message: { metadata?: Record<string, unknown> } | null | undefined): ChatModeration | null {
+  const m = message?.metadata?.moderation;
+  if (!m || typeof m !== 'object') return null;
+  const r = m as Record<string, unknown>;
+  if (typeof r.removedBy !== 'string' || typeof r.removedAt !== 'string') return null;
+  return { removedBy: r.removedBy, removedAt: r.removedAt, ...(typeof r.reason === 'string' ? { reason: r.reason } : {}) };
 }
 
 /** Presence status values accepted by the gateway's presence service. */

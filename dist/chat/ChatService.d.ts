@@ -67,6 +67,34 @@ export interface ChatSenderIdentity {
     avatarUrl?: string;
 }
 export type ChatIdentityResolver = (clientId: string) => ChatSenderIdentity | null | undefined;
+/** 0.158.0: what `authorizeModeration` is asked about. */
+export interface ChatModerationRequest {
+    action: 'removeMessage';
+    channel: string;
+    /** The asking connection. */
+    clientId: string;
+    /** Its authenticated user id. */
+    userId: string;
+    /** The stored message it wants taken down. */
+    message: ChatMessage;
+    reason?: string;
+}
+/** 0.158.0: the answer of `removeMessageAsModerator` and `transferOwnership`. */
+export type ChatModerationResult = {
+    ok: true;
+    message: ChatMessage;
+} | {
+    ok: false;
+    code: 'bad-request' | 'not-found' | 'store-failed';
+};
+export type ChatOwnershipTransferResult = {
+    ok: true;
+} | {
+    ok: false;
+    code: 'bad-request' | 'not-a-member' | 'forbidden' | 'last-owner' | 'store-failed';
+};
+/** Longest moderation reason kept; longer ones are cut. */
+export declare const MAX_MODERATION_REASON_LENGTH = 500;
 export interface ChatServiceOpts {
     messageRouter: ChatMessageRouter;
     logger: ChatLogger;
@@ -228,6 +256,21 @@ export interface ChatServiceOpts {
      * members are the audience. Errors and a missing hook mean "no extra".
      */
     channelAudience?: (channel: string) => Promise<string[]> | string[];
+    /**
+     * 0.158.0: may this connection take down someone else's message? The
+     * host's decision (a role, a channel owner, an admin list) — the module
+     * hard-codes no roles. Absent, the `removeMessage` frame is always
+     * refused; server code that has already decided calls
+     * `removeMessageAsModerator` instead and never asks. A throw is a no.
+     */
+    authorizeModeration?: (request: ChatModerationRequest) => boolean | Promise<boolean>;
+    /**
+     * 0.158.0: refuse a `removeMember` (a removal or a member leaving) and a
+     * `transferOwnership` that would leave a closed channel with no active
+     * owner, with the `last-owner` error. Off by default, which keeps the
+     * old behaviour: the last owner may leave and the channel goes ownerless.
+     */
+    protectLastOwner?: boolean;
     maxMessagesPerChannel?: number;
     maxMessageLength?: number;
     maxChannelNameLength?: number;
@@ -324,6 +367,8 @@ export declare class ChatService {
         userId: string;
     }) => void) | null;
     channelAudience: ((channel: string) => Promise<string[]> | string[]) | null;
+    authorizeModeration: ((request: ChatModerationRequest) => boolean | Promise<boolean>) | null;
+    protectLastOwner: boolean;
     cursorMode: ((channel: string) => ChatCursorMode) | null;
     currentReaders: ((channel: string, userIds: readonly string[], scope?: AuthorityScope) => Promise<Iterable<string>> | Iterable<string>) | null;
     unread: ChatUnreadOpts | null;
@@ -440,6 +485,32 @@ export declare class ChatService {
         channel: string;
         messageId?: unknown;
     }): Promise<void>;
+    /**
+     * 0.158.0: take down someone else's message, from server code that has
+     * already decided it may (the host's moderator check, an admin route).
+     * Marks it deleted exactly as the author's own delete does — text blanked,
+     * metadata replaced so its attachments go — and keeps
+     * `metadata.moderation = {removedBy, removedAt, reason?}`. Persisted
+     * first; then everyone on the channel gets `messageDeleted` (carrying the
+     * same `moderation`), and `onMessageChanged` fires with kind `deleted`.
+     *
+     * A message already deleted is answered as it stands (the frame goes out
+     * again, nothing is re-stamped). Never asks `authorizeModeration`.
+     */
+    removeMessageAsModerator(channel: string, messageId: string, opts: {
+        removedBy: string;
+        reason?: string;
+    }): Promise<ChatModerationResult>;
+    /**
+     * `{action:'removeMessage', channel, messageId, reason?}` (0.158.0) — a
+     * moderator takes down someone else's message. Refused unless the host's
+     * `authorizeModeration` says yes for this connection and this message.
+     */
+    handleRemoveMessage(clientId: string, frame: {
+        channel: string;
+        messageId?: unknown;
+        reason?: unknown;
+    }): Promise<void>;
     _noteMessageChanged(channel: string, kind: 'edited' | 'deleted', message: ChatMessage): void;
     /** A chat frame to every subscriber of `channel`, the sender included, the way `broadcastMessage` sends. */
     _broadcastFrame(channel: string, frame: Record<string, unknown>, publisherClientId?: string): Promise<void>;
@@ -520,6 +591,33 @@ export declare class ChatService {
         userId?: unknown;
         name?: unknown;
     }): Promise<void>;
+    /**
+     * `{action:'transferOwnership', channel, userId, keepOwnership?, name?}`
+     * (0.158.0) — an active owner makes another active member an owner and,
+     * unless `keepOwnership` is true, becomes a plain member. The thread gets
+     * a stored membership line (`event: 'ownershipTransferred'`) and everyone
+     * gets the new roster.
+     */
+    handleTransferOwnership(clientId: string, frame: {
+        channel: string;
+        userId?: unknown;
+        keepOwnership?: unknown;
+        name?: unknown;
+    }): Promise<void>;
+    /**
+     * 0.158.0: make `toUserId` an owner of `channel` on `fromUserId`'s
+     * authority. `fromUserId` must be an active owner and `toUserId` an active
+     * member; `fromUserId` becomes a plain member unless `keepOwnership`.
+     * Server code may call it directly (the host has decided who acts); the
+     * `transferOwnership` frame calls it with the connection's own user id.
+     * Recorded as a stored membership line and a roster broadcast.
+     */
+    transferOwnership(channel: string, fromUserId: string, toUserId: string, opts?: {
+        keepOwnership?: boolean;
+        name?: string;
+        actorName?: string;
+        clientId?: string;
+    }): Promise<ChatOwnershipTransferResult>;
     /**
      * Unsubscribe every live connection of `userId` from `channel` and tell
      * each one `{type:'chat', action:'removed', channel, byUserId}` so the

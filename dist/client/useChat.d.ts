@@ -28,6 +28,13 @@ export interface UseChatReturn {
     editMessage: (messageId: string, text: string, metadata?: Record<string, unknown>) => void;
     /** Take one of your own messages back; a soft delete everyone sees as messageDeleted. */
     deleteMessage: (messageId: string) => void;
+    /**
+     * 0.158.0: take down someone else's message as a moderator. The gateway
+     * asks the host's `authorizeModeration`; a refusal comes back as an error
+     * frame (`forbidden`). On success everyone sees messageDeleted, and the
+     * message carries `metadata.moderation` (see `removedByModerator`).
+     */
+    removeMessage: (messageId: string, reason?: string) => void;
 }
 export declare function useChat(channel: string): UseChatReturn;
 //# sourceMappingURL=useChat.d.ts.map

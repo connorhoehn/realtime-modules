@@ -40,6 +40,23 @@ export interface ChatMessage {
     /** ISO: the author took it back. The record stays, text empty, metadata {deleted:true}. */
     deletedAt?: string;
 }
+/**
+ * 0.158.0: who took a message down when it was not its author. Stored on the
+ * removed message's `metadata.moderation` (beside `deleted: true`) and carried
+ * on the `messageDeleted` frame, so a UI can say "Removed by a moderator".
+ */
+export interface ChatModeration {
+    /** The host's id for whoever removed it. */
+    removedBy: string;
+    /** ISO. */
+    removedAt: string;
+    /** Free text the moderator gave, at most 500 characters. */
+    reason?: string;
+}
+/** The moderation record on a message, or null when its author deleted it (or nobody did). */
+export declare function messageModeration(message: {
+    metadata?: Record<string, unknown>;
+} | null | undefined): ChatModeration | null;
 /** What an edit or a delete changes on a stored message. */
 export interface ChatMessagePatch {
     message?: string;

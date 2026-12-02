@@ -82,7 +82,17 @@ function useChatMembers(channel) {
         });
     }, [send]);
     const isMember = (0, react_1.useCallback)((userId) => open || members.some((m) => m.userId === userId), [open, members]);
-    return { members, open, loading, addMembers, removeMember, refresh, isMember, removed };
+    const transferOwnership = (0, react_1.useCallback)((userId, opts) => {
+        send({
+            service: 'chat',
+            action: 'transferOwnership',
+            channel: channelRef.current,
+            userId,
+            ...(opts?.keepOwnership ? { keepOwnership: true } : {}),
+            ...(opts?.name ? { name: opts.name } : {}),
+        });
+    }, [send]);
+    return { members, open, loading, addMembers, removeMember, transferOwnership, refresh, isMember, removed };
 }
 function asMember(raw) {
     if (!raw || typeof raw !== 'object')

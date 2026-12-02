@@ -380,12 +380,40 @@ function unknownKeys(object: Record<string, unknown>, allowed: ReadonlySet<strin
 }
 
 /**
+ * Characters no exported file may carry: C0 controls other than tab, line
+ * feed and carriage return, DEL, unpaired surrogates and the U+FFFE / U+FFFF
+ * non-characters. Every one of them makes the XML inside a .pptx ill formed.
+ */
+const ILL_FORMED_TEXT = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+/** 0.158.0: `text` without the characters an exported file may not carry (tab and line breaks stay). */
+export function stripControlCharacters(text: string): string {
+  return text.replace(ILL_FORMED_TEXT, '');
+}
+
+/** Every string in plain objects and arrays, stripped; anything else (bytes, numbers) passes as is. */
+function stripDeep(value: unknown): unknown {
+  if (typeof value === 'string') return stripControlCharacters(value);
+  if (Array.isArray(value)) return value.map(stripDeep);
+  if (isObject(value) && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) out[k] = stripDeep(v);
+    return out;
+  }
+  return value;
+}
+
+/**
  * Validates one deck. Returns every problem it found rather than the first, so
  * a draft that has to be re-asked for can be re-asked for once.
  */
-export function validateDeckSpec(input: unknown): DeckSpecValidation {
+export function validateDeckSpec(rawInput: unknown): DeckSpecValidation {
   const errors: string[] = [];
-  if (!isObject(input)) return { ok: false, errors: ['deck: expected an object'] };
+  if (!isObject(rawInput)) return { ok: false, errors: ['deck: expected an object'] };
+  // 0.158.0: control characters are stripped from every text before any
+  // other rule runs, so a spec that passes always exports well formed and a
+  // text made only of them is refused as empty.
+  const input = stripDeep(rawInput) as Record<string, unknown>;
 
   for (const key of unknownKeys(input, SPEC_KEYS)) errors.push(`deck: unknown field '${key}'`);
 

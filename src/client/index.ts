@@ -68,7 +68,9 @@ export type {
   PresenceEntry,
   Reaction,
   ActivityEvent,
+  ChatModeration,
 } from './types';
+export { removedByModerator } from './types';
 
 // v0.3.x — GatewaySocketProvider + useFeatures for declarative feature activation.
 // Provides the WebSocket context so child hooks (useChat, usePresence, etc.)

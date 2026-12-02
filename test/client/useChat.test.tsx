@@ -24,6 +24,7 @@ import { GatewayContext } from '../../src/client/GatewaySocketProvider';
 import type { GatewayContextValue } from '../../src/client/GatewaySocketProvider';
 import type { GatewayMessage } from '../../src/client/types';
 import { useChat } from '../../src/client/useChat';
+import { removedByModerator } from '../../src/client/types';
 
 // ---------------------------------------------------------------------------
 // Fake GatewayContext
@@ -293,5 +294,30 @@ describe('useChat edit and delete', () => {
     expect(sent.at(-1)).toEqual({ service: 'chat', action: 'delete', channel: 'general', messageId: 'm1' });
     act(() => { emit({ type: 'chat', action: 'messageDeleted', channel: 'general', messageId: 'm1', deletedAt: '2026-09-16T00:02:00.000Z', timestamp: 'x' } as unknown as GatewayMessage); });
     expect(result.current.messages[0]).toMatchObject({ message: '', metadata: { deleted: true }, deletedAt: '2026-09-16T00:02:00.000Z' });
+  });
+});
+
+describe('useChat moderator removal (0.158.0)', () => {
+  it('sends removeMessage and marks a moderated delete so a UI can say so', () => {
+    const { ctx, emit, sent } = makeGatewayContext();
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <GatewayContext.Provider value={ctx}>{children}</GatewayContext.Provider>
+    );
+    const { result } = renderHook(() => useChat('general'), { wrapper });
+    const base = { id: 'm1', clientId: 'c-carol', userId: 'u-carol', channel: 'general', message: 'rude', timestamp: '2026-09-16T00:00:00.000Z' };
+    const other = { ...base, id: 'm2', message: 'fine' };
+    act(() => { emit({ type: 'chat', action: 'history', channel: 'general', messages: [base, other] } as unknown as GatewayMessage); });
+
+    act(() => { result.current.removeMessage('m1', 'off topic'); });
+    expect(sent.at(-1)).toEqual({ service: 'chat', action: 'removeMessage', channel: 'general', messageId: 'm1', reason: 'off topic' });
+    act(() => { result.current.removeMessage('m1'); });
+    expect(sent.at(-1)).toEqual({ service: 'chat', action: 'removeMessage', channel: 'general', messageId: 'm1' });
+
+    const moderation = { removedBy: 'u-mod', removedAt: '2026-09-16T00:03:00.000Z', reason: 'off topic' };
+    act(() => { emit({ type: 'chat', action: 'messageDeleted', channel: 'general', messageId: 'm1', deletedAt: moderation.removedAt, moderation, timestamp: 'x' } as unknown as GatewayMessage); });
+    expect(result.current.messages[0]).toMatchObject({ message: '', metadata: { deleted: true, moderation }, deletedAt: moderation.removedAt });
+    expect(removedByModerator(result.current.messages[0])).toEqual(moderation);
+    act(() => { emit({ type: 'chat', action: 'messageDeleted', channel: 'general', messageId: 'm2', deletedAt: 'y', timestamp: 'x' } as unknown as GatewayMessage); });
+    expect(removedByModerator(result.current.messages[1])).toBeNull();
   });
 });

@@ -108,8 +108,10 @@ function useChat(channel) {
                 else if (msg.action === 'messageDeleted') {
                     const id = typeof raw.messageId === 'string' ? raw.messageId : null;
                     const deletedAt = typeof raw.deletedAt === 'string' ? raw.deletedAt : new Date().toISOString();
+                    const moderation = raw.moderation && typeof raw.moderation === 'object' ? raw.moderation : null;
                     if (id) {
-                        setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, message: '', metadata: { deleted: true }, deletedAt } : m)));
+                        const metadata = moderation ? { deleted: true, moderation } : { deleted: true };
+                        setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, message: '', metadata, deletedAt } : m)));
                     }
                 }
                 else if (msg.action === 'typing') {
@@ -273,7 +275,17 @@ function useChat(channel) {
             messageId,
         });
     }, [send]);
-    return { messages, sendMessage, loadHistory, typingUsers, setTyping, editMessage, deleteMessage };
+    const removeMessage = (0, react_1.useCallback)((messageId, reason) => {
+        // No event-catalog declaration yet, so no `satisfies` (like `leave`).
+        send({
+            service: 'chat',
+            action: 'removeMessage',
+            channel: channelRef.current,
+            messageId,
+            ...(reason ? { reason } : {}),
+        });
+    }, [send]);
+    return { messages, sendMessage, loadHistory, typingUsers, setTyping, editMessage, deleteMessage, removeMessage };
 }
 // ---------------------------------------------------------------------------
 // Helpers

@@ -258,11 +258,13 @@ export type DeckSpecValidation = {
     ok: false;
     errors: string[];
 };
+/** 0.158.0: `text` without the characters an exported file may not carry (tab and line breaks stay). */
+export declare function stripControlCharacters(text: string): string;
 /**
  * Validates one deck. Returns every problem it found rather than the first, so
  * a draft that has to be re-asked for can be re-asked for once.
  */
-export declare function validateDeckSpec(input: unknown): DeckSpecValidation;
+export declare function validateDeckSpec(rawInput: unknown): DeckSpecValidation;
 /** Validate or throw. The message lists every problem, in order. */
 export declare function assertDeckSpec(input: unknown): DeckSpec;
 /**
