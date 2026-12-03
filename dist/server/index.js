@@ -38,7 +38,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DEFAULT_WS_MAX_PAYLOAD = exports.RedisDeadlineError = exports.LeaseFencedError = exports.LeaseHeldError = exports.createBoundedRedis = exports.BoundedRedis = exports.RedisPeerRegistry = exports.ReadinessGate = exports.LeaseGroup = exports.FencedLease = exports.RedisRealtimeRouter = exports.liveUsersOnChannel = exports.DEFAULT_MAX_CHANNELS_PER_SOCKET = exports.PLUGIN_SCOPE_RETAIN_MAX_MS = exports.LocalRealtimeRouter = exports.collabDocs = exports.fileUploads = exports.notifications = exports.rooms = exports.typedDocuments = exports.workGraph = exports.pipeline = exports.ingest = exports.calls = exports.social = exports.activity = exports.reactions = exports.cursor = exports.presence = exports.chat = exports.defineFeature = exports.attachRealtime = exports.inMemoryAdapters = exports.createRealtimeServer = exports.RealtimeStartupError = exports.planRealtimeComposition = exports.crdtManifest = exports.config = exports.MemorySnapshotStore = exports.MemoryMetadataStore = exports.MemoryHotCache = exports.createSubscribeService = exports.SubscribeService = exports.AwarenessLedger = exports.IdleEvictionManager = exports.AwarenessCoalescer = exports.DocumentPresenceService = exports.DocumentMetadataService = exports.SnapshotManager = exports.CRDTService = void 0;
-exports.exportCanvasProjection = exports.createCanvasSeed = exports.dmLobbyAdmits = exports.WorkGraphStreamService = exports.PUBLISH_PROOF_SKEW_MS = exports.revokePublishProofs = exports.publishProofKey = exports.createAuthorityScope = exports.SERVICE_CHANNEL_PREFIXES = exports.baseChannel = exports.splitServiceChannel = exports.DEFAULT_INDEPENDENT_SERVICES = void 0;
+exports.GUEST_ALIAS_TTL_SECONDS = exports.GUEST_ALIAS_PATTERN = exports.mintGuestAlias = exports.RedisGuestAliasStore = exports.InMemoryGuestAliasStore = exports.createGuestAliasing = exports.exportCanvasProjection = exports.createCanvasSeed = exports.dmLobbyAdmits = exports.WorkGraphStreamService = exports.PUBLISH_PROOF_SKEW_MS = exports.revokePublishProofs = exports.publishProofKey = exports.createAuthorityScope = exports.SERVICE_CHANNEL_PREFIXES = exports.baseChannel = exports.splitServiceChannel = exports.DEFAULT_INDEPENDENT_SERVICES = void 0;
 const CRDTService_1 = __importDefault(require("./CRDTService"));
 exports.CRDTService = CRDTService_1.default;
 const SnapshotManager_1 = __importDefault(require("./SnapshotManager"));
@@ -160,4 +160,12 @@ __exportStar(require("./documentGrant"), exports);
 var canvasSeed_1 = require("./canvasSeed");
 Object.defineProperty(exports, "createCanvasSeed", { enumerable: true, get: function () { return canvasSeed_1.createCanvasSeed; } });
 Object.defineProperty(exports, "exportCanvasProjection", { enumerable: true, get: function () { return canvasSeed_1.exportCanvasProjection; } });
+// 0.159.0 — guest aliasing: a guest socket reads opaque ids, never a real user id.
+var guestAliases_1 = require("./guestAliases");
+Object.defineProperty(exports, "createGuestAliasing", { enumerable: true, get: function () { return guestAliases_1.createGuestAliasing; } });
+Object.defineProperty(exports, "InMemoryGuestAliasStore", { enumerable: true, get: function () { return guestAliases_1.InMemoryGuestAliasStore; } });
+Object.defineProperty(exports, "RedisGuestAliasStore", { enumerable: true, get: function () { return guestAliases_1.RedisGuestAliasStore; } });
+Object.defineProperty(exports, "mintGuestAlias", { enumerable: true, get: function () { return guestAliases_1.mintGuestAlias; } });
+Object.defineProperty(exports, "GUEST_ALIAS_PATTERN", { enumerable: true, get: function () { return guestAliases_1.GUEST_ALIAS_PATTERN; } });
+Object.defineProperty(exports, "GUEST_ALIAS_TTL_SECONDS", { enumerable: true, get: function () { return guestAliases_1.GUEST_ALIAS_TTL_SECONDS; } });
 //# sourceMappingURL=index.js.map

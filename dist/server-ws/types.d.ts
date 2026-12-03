@@ -82,6 +82,16 @@ export interface WsHandlerOptions {
     /** Fired after a client disconnects (for any reason). */
     onDisconnect?: (clientId: string) => void;
     /**
+     * 0.159.0: rewrite (or drop, with null) a parsed frame before its service
+     * reads it. Runs in the connection's frame order. Guest aliasing
+     * (`createGuestAliasing().transformInbound`) reverses a guest's opaque ids here.
+     */
+    transformInbound?: (args: {
+        clientId: string;
+        ctx: WsAuthContext | null;
+        message: Record<string, unknown>;
+    }) => Record<string, unknown> | null | Promise<Record<string, unknown> | null>;
+    /**
      * Ping interval in ms. Defaults to 30_000. Set to 0 to disable
      * server-side keepalive pings.
      */

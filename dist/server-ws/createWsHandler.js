@@ -102,7 +102,7 @@ function createWsHandler(opts) {
     // Lazy-require ws so consumers without server-side code never load it.
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const { WebSocketServer } = require('ws');
-    const { server, services, auth, onConnect, beforeConnect, onDisconnect, pingIntervalMs = DEFAULT_PING_INTERVAL_MS, generateClientId = defaultGenerateClientId, path, rejectUnmatched = false, maxPayload = types_1.DEFAULT_WS_MAX_PAYLOAD, independentServices: independentServiceNames = types_1.DEFAULT_INDEPENDENT_SERVICES, inboundRateLimit, maxQueueDepth = types_1.DEFAULT_WS_MAX_QUEUE_DEPTH, tokenExpiryGraceMs = types_1.DEFAULT_TOKEN_EXPIRY_GRACE_MS, allowedOrigins, insecureAllowAll: insecureFlag, } = opts;
+    const { server, services, auth, onConnect, beforeConnect, onDisconnect, pingIntervalMs = DEFAULT_PING_INTERVAL_MS, generateClientId = defaultGenerateClientId, path, rejectUnmatched = false, maxPayload = types_1.DEFAULT_WS_MAX_PAYLOAD, independentServices: independentServiceNames = types_1.DEFAULT_INDEPENDENT_SERVICES, inboundRateLimit, maxQueueDepth = types_1.DEFAULT_WS_MAX_QUEUE_DEPTH, tokenExpiryGraceMs = types_1.DEFAULT_TOKEN_EXPIRY_GRACE_MS, allowedOrigins, insecureAllowAll: insecureFlag, transformInbound, } = opts;
     // 0.147.0: fail closed. No auth hook meant every upgrade was admitted with
     // an empty context; no origin rule meant any web page could open a socket
     // with the visitor's cookies.
@@ -392,7 +392,20 @@ function createWsHandler(opts) {
         // holds this connection's next chat `send` behind it.
         let frameQueue = Promise.resolve();
         const lanes = new Map();
-        const handleFrame = async (msg) => {
+        const handleFrame = async (raw) => {
+            let msg = raw;
+            // 0.159.0: the host may rewrite a frame before any service reads it (guest aliasing reverses a guest's
+            // opaque ids here). A throw or null drops the frame silently.
+            if (msg && transformInbound) {
+                try {
+                    msg = await transformInbound({ clientId, ctx, message: msg });
+                }
+                catch {
+                    return;
+                }
+                if (!msg)
+                    return;
+            }
             if (!msg) {
                 (0, transport_1.wsSend)(ws, JSON.stringify({
                     type: 'error',

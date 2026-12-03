@@ -130,6 +130,7 @@ export function createWsHandler(opts: WsHandlerOptions): WsHandlerHandle {
         tokenExpiryGraceMs = DEFAULT_TOKEN_EXPIRY_GRACE_MS,
         allowedOrigins,
         insecureAllowAll: insecureFlag,
+        transformInbound,
     } = opts;
     // 0.147.0: fail closed. No auth hook meant every upgrade was admitted with
     // an empty context; no origin rule meant any web page could open a socket
@@ -378,7 +379,14 @@ export function createWsHandler(opts: WsHandlerOptions): WsHandlerHandle {
         let frameQueue: Promise<void> = Promise.resolve();
         const lanes = new Map<string, Promise<void>>();
 
-        const handleFrame = async (msg: Record<string, unknown> | null): Promise<void> => {
+        const handleFrame = async (raw: Record<string, unknown> | null): Promise<void> => {
+            let msg = raw;
+            // 0.159.0: the host may rewrite a frame before any service reads it (guest aliasing reverses a guest's
+            // opaque ids here). A throw or null drops the frame silently.
+            if (msg && transformInbound) {
+                try { msg = await transformInbound({ clientId, ctx, message: msg }); } catch { return; }
+                if (!msg) return;
+            }
             if (!msg) {
                 wsSend(ws, JSON.stringify({
                     type: 'error',

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.159.0 — 2026-12-02
+
+Guest aliasing: a guest's socket reads opaque participant ids, never a real user id. Additive: nothing changes unless a host wires the two hooks.
+
+- **`createGuestAliasing({ store, scopeOf, keep? })`** (`/server`) returns `filterClientMessage(inner?)` and `transformInbound`. For a socket whose auth context `scopeOf(ctx)` names a guest scope, the last-mile filter swaps every real user id in every frame (call invite / join / accepted / declined / cancelled / ended / participant-state / user-status / status / active-call / lobby-occupancy / call-meta / invite-expired / mute / remove / transfer-host, chat, presence, reactions: id fields, any key ending in `userId(s)`, compound media ids such as `<userId>-<stamp>:screen`, and the keys of id-keyed maps such as `invites`) for an alias `p_` + 22 base64url characters. The guest's own id stays. `transformInbound` reverses the aliases in the guest's frames before any service reads them, so services see real ids as before. Sockets that are not guests pass through untouched; the host's own filter runs first and its refusal stands.
+- **`GuestAliasStore`**: `InMemoryGuestAliasStore` and `RedisGuestAliasStore(redis, ttlSeconds = 12 h)`. The Redis store mints with HSETNX, so every node agrees on one alias per (scope, real id); aliases are random, never derived from the real id, and stable while the scope lives. `aliasFor(scope, realId)` also serves a host's REST answers (e.g. naming the lead's tile).
+- **`transformInbound`** is a new `WsHandlerOptions` / `attachRealtime` option: rewrite or drop (null, throw) a parsed frame before its service reads it, in the connection's frame order.
+- Tests: `test/server/guest-aliases.test.ts` (every outbound frame type, one alias per person, non-guests unchanged, two nodes over one Redis, and a guest in a real call over sockets addressing staff by alias).
+
 ## 0.158.0 — 2026-12-02
 
 Moderation and channel ownership for chat, and well-formed deck text. Additive: nothing changes unless a host turns it on or calls it.

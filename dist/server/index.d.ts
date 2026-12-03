@@ -89,4 +89,6 @@ export * from './authority';
 export { dmLobbyAdmits } from '../call/lobbyChannel';
 export * from "./documentGrant";
 export { createCanvasSeed, exportCanvasProjection } from "./canvasSeed";
+export { createGuestAliasing, InMemoryGuestAliasStore, RedisGuestAliasStore, mintGuestAlias, GUEST_ALIAS_PATTERN, GUEST_ALIAS_TTL_SECONDS, } from './guestAliases';
+export type { GuestAliasStore, GuestAliasRedis, GuestAliasing, GuestAliasingOptions, InboundTransform } from './guestAliases';
 //# sourceMappingURL=index.d.ts.map

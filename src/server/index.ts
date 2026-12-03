@@ -211,3 +211,14 @@ export { dmLobbyAdmits } from '../call/lobbyChannel';
 export * from "./documentGrant";
 
 export { createCanvasSeed, exportCanvasProjection } from "./canvasSeed";
+
+// 0.159.0 — guest aliasing: a guest socket reads opaque ids, never a real user id.
+export {
+    createGuestAliasing,
+    InMemoryGuestAliasStore,
+    RedisGuestAliasStore,
+    mintGuestAlias,
+    GUEST_ALIAS_PATTERN,
+    GUEST_ALIAS_TTL_SECONDS,
+} from './guestAliases';
+export type { GuestAliasStore, GuestAliasRedis, GuestAliasing, GuestAliasingOptions, InboundTransform } from './guestAliases';
