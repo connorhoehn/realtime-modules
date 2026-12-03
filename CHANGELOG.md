@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.159.1 — 2026-12-02
+
+Guest aliasing reads only named id fields. Found by the portal's interview walk: a host frame carrying `from: 'milo'` made the word `milo` an "id", and its alias then replaced `milo` inside other fields and keys of later frames, so the guest's page no longer recognised the assistant's lines.
+
+- An id is a value under a named id key (`userId`, `callerId`, `participantId`, `hostUserId`, `removedBy`, any key ending in `userId(s)`, ...) or a key of `invites` / `readBy`. The generic words `from`, `to`, `user`, `host`, `owner`, `caller`, `actor`, `author`, `presenter`, `sender` no longer count; `by` counts only in the call module's own frames (`type: 'call'`).
+- A known id is replaced inside id-bearing fields only (id keys, keys ending in `id`/`ids`, `channel`, `lobbyName`, `room`), whole or inside a compound media id. Free text (a message body, a display name) and ordinary object keys are never rewritten.
+- Tests: `test/server/guest-aliases.test.ts` gains "words that are not ids stay as they are".
+
 ## 0.159.0 — 2026-12-02
 
 Guest aliasing: a guest's socket reads opaque participant ids, never a real user id. Additive: nothing changes unless a host wires the two hooks.

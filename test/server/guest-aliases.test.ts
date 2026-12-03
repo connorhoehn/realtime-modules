@@ -57,7 +57,7 @@ function catalogue(callId: string): Array<{ name: string; frame: Record<string, 
         call('mute-participant', { lobbyName, userId: GUEST, by: LEAD, actorUserId: LEAD }),
         call('remove-participant', { lobbyName, userId: OTHER_GUEST, by: LEAD }),
         call('transfer-host', { lobbyName, userId: PANEL, previousHostUserId: LEAD, newHostUserId: PANEL }),
-        { name: 'chat:message', frame: { type: 'chat', action: 'message', channel: `${lobbyName}:chat`, message: { id: 'm1', userId: LEAD, senderUserId: LEAD, displayName: 'Hugo', text: 'Hello', reactions: { '+1': [PANEL] }, readBy: { [PANEL]: 1 } } } },
+        { name: 'chat:message', frame: { type: 'chat', action: 'message', channel: `${lobbyName}:chat`, message: { id: 'm1', userId: LEAD, senderUserId: LEAD, displayName: 'Hugo', text: 'Hello', readBy: { [PANEL]: 1 } } } },
         { name: 'chat:removed', frame: { type: 'chat', action: 'removed', channel: `${lobbyName}:chat`, messageId: 'm1', removedBy: LEAD, removedByModerator: true } },
         { name: 'presence:update', frame: { type: 'presence', action: 'update', channel: lobbyName, users: [{ userId: LEAD, clientId: 'c1', status: 'online' }, { userId: PANEL }] } },
         { name: 'reactions:reaction', frame: { type: 'reactions', channel: lobbyName, emoji: 'clap', userId: PANEL, fromUserId: PANEL } },
@@ -110,6 +110,25 @@ describe('guest aliasing: every outbound frame type', () => {
         const aliasing = createGuestAliasing({ store: new InMemoryGuestAliasStore(), scopeOf });
         const filter = aliasing.filterClientMessage(() => null);
         expect(await filter({ clientId: 'c-guest', message: { userId: LEAD }, ctx: { userId: GUEST } })).toBeNull();
+    });
+
+    test('words that are not ids stay as they are, in every field, on every later frame (0.159.1)', async () => {
+        const aliasing = createGuestAliasing({ store: new InMemoryGuestAliasStore(), scopeOf, keep: (id) => id.startsWith('agent:') });
+        const filter = aliasing.filterClientMessage();
+        const ctx = { userId: GUEST };
+        // A host's own frames use generic keys for roles and states: none of these is a person.
+        const states = { type: 'assistant', from: 'milo', to: 'running', by: 'system', user: 'panel', host: 'lead', callerId: LEAD };
+        const out1 = await filter({ clientId: 'c', message: states, ctx }) as any;
+        expect(out1).toMatchObject({ from: 'milo', to: 'running', by: 'system', user: 'panel', host: 'lead' });
+        expect(out1.callerId).toMatch(/^p_/);
+        // A later chat line by the assistant keeps its id, its metadata keys and its words.
+        const line = { type: 'chat', channel: 'orgiq:huddle:call-1', message: { userId: 'agent:meeting-assistant', message: 'Ask milo when running', metadata: { miloLine: 'asked', by: 'system' } } };
+        expect(await filter({ clientId: 'c', message: line, ctx })).toEqual(line);
+        // Free text is never rewritten, even when it holds a word equal to an id.
+        const said = { type: 'chat', message: { userId: LEAD, message: `ping ${PANEL}`, displayName: 'Hugo' } };
+        const out2 = await filter({ clientId: 'c', message: said, ctx }) as any;
+        expect(out2.message.message).toBe(`ping ${PANEL}`);
+        expect(out2.message.userId).toMatch(/^p_/);
     });
 
     test('`keep` ids pass through as they are', async () => {

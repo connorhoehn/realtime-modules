@@ -111,18 +111,31 @@ export class RedisGuestAliasStore implements GuestAliasStore {
     }
 }
 
-/** Keys whose string value (or array of strings) is a user id. Matched case-insensitively. */
+/**
+ * Keys whose string value (or array of strings) is a user id, matched case-insensitively, plus any key ending in
+ * `userId` / `userIds`. Only named id fields: a generic word (`from`, `to`, `user`, `host`) also carries states and
+ * names (`to: 'running'`, `from: 'milo'`), and aliasing such a word would rewrite every field that holds it.
+ */
 const ID_KEYS = new Set([
     'userid', 'userids', 'callerid', 'hostuserid', 'targetuserid', 'targetuserids', 'senderid', 'senderuserid',
     'authorid', 'actorid', 'actoruserid', 'ownerid', 'participantid', 'participantids', 'memberid', 'memberids',
-    'speakerid', 'activespeaker', 'activespeakerid', 'inviter', 'inviterid', 'invitedby', 'by', 'from', 'to',
-    'removedby', 'mutedby', 'presenter', 'presenterid', 'peerid', 'peeruserid', 'publisherid', 'subscriberid',
-    'createdby', 'updatedby', 'deletedby', 'pinnedby', 'resolvedby', 'winner', 'winneruserid', 'newhostuserid',
-    'previoushostuserid', 'requestedby', 'admittedby', 'addedby', 'host', 'owner', 'author', 'sender', 'user', 'actor', 'caller', 'users', 'members', 'participants', 'readby', 'typing',
+    'speakerid', 'activespeakerid', 'inviterid', 'invitedby', 'removedby', 'mutedby', 'presenterid', 'peerid',
+    'publisherid', 'subscriberid', 'createdby', 'updatedby', 'deletedby', 'pinnedby', 'resolvedby', 'requestedby',
+    'admittedby', 'addedby', 'participantuserids',
 ]);
-const isIdKey = (k: string): boolean => ID_KEYS.has(k) || k.endsWith('userid') || k.endsWith('userids');
+/** `by` is a user id in the call module's own frames (an invite's sender, who removed or muted someone); elsewhere it may be a role or a state. */
+const CALL_ONLY_ID_KEYS = new Set(['by']);
+const isIdKey = (k: string, callFrame: boolean): boolean =>
+    ID_KEYS.has(k) || k.endsWith('userid') || k.endsWith('userids') || (callFrame && CALL_ONLY_ID_KEYS.has(k));
 /** Objects whose KEYS are user ids. */
-const ID_KEYED = new Set(['invites', 'clients', 'users', 'members', 'participants', 'presence', 'readby', 'typing', 'seats', 'cursors']);
+const ID_KEYED = new Set(['invites', 'readby']);
+/**
+ * Fields that may hold a user id inside a longer string (a media id `<userId>-<stamp>:screen`, a channel or lobby
+ * named after a person): a known id is replaced inside these as well. Free text (a message, a display name) is
+ * never rewritten, so a word that happens to equal an id is left alone.
+ */
+const isIdBearingKey = (k: string, callFrame: boolean): boolean =>
+    isIdKey(k, callFrame) || k.endsWith('id') || k.endsWith('ids') || k === 'channel' || k === 'lobbyname' || k === 'room';
 
 export interface GuestAliasingOptions {
     store: GuestAliasStore;
@@ -148,21 +161,21 @@ export interface GuestAliasing {
 export type InboundTransform = (args: { clientId: string; ctx: WsAuthContext | null; message: Record<string, unknown> }) =>
     Record<string, unknown> | null | Promise<Record<string, unknown> | null>;
 
-function collectIds(value: unknown, key: string, out: Set<string>): void {
+function collectIds(value: unknown, key: string, out: Set<string>, callFrame: boolean): void {
     if (value == null) return;
     const k = key.toLowerCase();
-    if (typeof value === 'string') { if (isIdKey(k) && value) out.add(value); return; }
+    if (typeof value === 'string') { if (isIdKey(k, callFrame) && value) out.add(value); return; }
     if (Array.isArray(value)) {
         for (const v of value) {
-            if (typeof v === 'string') { if (isIdKey(k) && v) out.add(v); }
-            else collectIds(v, key, out);
+            if (typeof v === 'string') { if (isIdKey(k, callFrame) && v) out.add(v); }
+            else collectIds(v, key, out, callFrame);
         }
         return;
     }
     if (typeof value === 'object') {
         for (const [ck, cv] of Object.entries(value as Record<string, unknown>)) {
             if (ID_KEYED.has(k) && ck) out.add(ck);
-            collectIds(cv, ck, out);
+            collectIds(cv, ck, out, callFrame);
         }
     }
 }
@@ -173,12 +186,16 @@ function replaceIn(s: string, pairs: Array<[string, string]>): string {
     return out;
 }
 
-function rewrite(value: unknown, pairs: Array<[string, string]>): unknown {
-    if (typeof value === 'string') return replaceIn(value, pairs);
-    if (Array.isArray(value)) return value.map((v) => rewrite(v, pairs));
+/** Replace known ids inside id-bearing fields only: whole or inside a compound id; keys only of id-keyed maps. */
+function rewrite(value: unknown, pairs: Array<[string, string]>, key: string, callFrame: boolean, idField = false): unknown {
+    const k = key.toLowerCase();
+    const bearing = idField || isIdBearingKey(k, callFrame);
+    if (typeof value === 'string') return bearing ? replaceIn(value, pairs) : value;
+    if (Array.isArray(value)) return value.map((v) => rewrite(v, pairs, key, callFrame, bearing));
     if (value && typeof value === 'object') {
         const out: Record<string, unknown> = {};
-        for (const [k, v] of Object.entries(value as Record<string, unknown>)) out[replaceIn(k, pairs)] = rewrite(v, pairs);
+        const keyed = ID_KEYED.has(k);
+        for (const [ck, cv] of Object.entries(value as Record<string, unknown>)) out[keyed ? replaceIn(ck, pairs) : ck] = rewrite(cv, pairs, ck, callFrame);
         return out;
     }
     return value;
@@ -194,8 +211,9 @@ export function createGuestAliasing(opts: GuestAliasingOptions): GuestAliasing {
     const keep = opts.keep ?? (() => false);
 
     async function aliasFrame<T>(scope: string, selfId: string | undefined, frame: T): Promise<T> {
+        const callFrame = !!frame && typeof frame === 'object' && (frame as Record<string, unknown>).type === 'call';
         const found = new Set<string>();
-        collectIds(frame, '', found);
+        collectIds(frame, '', found, callFrame);
         const known = await store.entries(scope);
         const pairs = new Map<string, string>();
         for (const [real, alias] of Object.entries(known)) if (real !== selfId) pairs.set(real, alias);
@@ -211,8 +229,8 @@ export function createGuestAliasing(opts: GuestAliasingOptions): GuestAliasing {
         // A short id (one or two characters) would cut ordinary words; such an id is swapped only where it is a whole value.
         const long = orderPairs(new Map([...pairs].filter(([real]) => real.length >= 3)));
         const short = new Map([...pairs].filter(([real]) => real.length < 3));
-        const swapped = rewrite(frame, long);
-        return short.size ? swapWhole(swapped, short) as T : swapped as T;
+        const swapped = rewrite(frame, long, '', callFrame);
+        return short.size ? swapWhole(swapped, short, '', callFrame) as T : swapped as T;
     }
 
     async function unaliasFrame<T>(scope: string, frame: T): Promise<T> {
@@ -224,7 +242,7 @@ export function createGuestAliasing(opts: GuestAliasingOptions): GuestAliasing {
             const real = await store.realFor(scope, alias);
             if (real) pairs.set(alias, real);
         }
-        return pairs.size ? rewrite(frame, orderPairs(pairs)) as T : frame;
+        return pairs.size ? unrewrite(frame, orderPairs(pairs)) as T : frame;
     }
 
     return {
@@ -247,12 +265,27 @@ export function createGuestAliasing(opts: GuestAliasingOptions): GuestAliasing {
     };
 }
 
-function swapWhole(value: unknown, pairs: Map<string, string>): unknown {
-    if (typeof value === 'string') return pairs.get(value) ?? value;
-    if (Array.isArray(value)) return value.map((v) => swapWhole(v, pairs));
+function swapWhole(value: unknown, pairs: Map<string, string>, key: string, callFrame: boolean, idField = false): unknown {
+    const k = key.toLowerCase();
+    const bearing = idField || isIdKey(k, callFrame);
+    if (typeof value === 'string') return bearing ? pairs.get(value) ?? value : value;
+    if (Array.isArray(value)) return value.map((v) => swapWhole(v, pairs, key, callFrame, bearing));
     if (value && typeof value === 'object') {
         const out: Record<string, unknown> = {};
-        for (const [k, v] of Object.entries(value as Record<string, unknown>)) out[pairs.get(k) ?? k] = swapWhole(v, pairs);
+        const keyed = ID_KEYED.has(k);
+        for (const [ck, cv] of Object.entries(value as Record<string, unknown>)) out[keyed ? pairs.get(ck) ?? ck : ck] = swapWhole(cv, pairs, ck, callFrame);
+        return out;
+    }
+    return value;
+}
+
+/** A guest's frame: an alias is unmistakable (`p_` + 22 random characters), so it is turned back wherever it appears. */
+function unrewrite(value: unknown, pairs: Array<[string, string]>): unknown {
+    if (typeof value === 'string') return replaceIn(value, pairs);
+    if (Array.isArray(value)) return value.map((v) => unrewrite(v, pairs));
+    if (value && typeof value === 'object') {
+        const out: Record<string, unknown> = {};
+        for (const [k, v] of Object.entries(value as Record<string, unknown>)) out[replaceIn(k, pairs)] = unrewrite(v, pairs);
         return out;
     }
     return value;
