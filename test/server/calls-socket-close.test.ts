@@ -168,15 +168,20 @@ describe.each(storeCases)('calls() over sockets — no ghost participant after b
         expect(ended.filter((e) => e.callId === callId)).toHaveLength(1);
     });
 
-    it('DM: both sockets close with no hang-up → status is inactive once both are gone, onCallEnded once', async () => {
+    it('DM: both sockets close with no hang-up → held for the rejoin grace (D-9), then inactive, onCallEnded once', async () => {
         if (skip()) return;
         const lobby = `acme${rand()}:dm:u-a:u-b`;
         const { callId, a, b } = await liveCall(lobby);
         await closeAndSettle(a, b);
 
+        // D-9: the last socket went inside the first one's grace, so the call
+        // waits for them: still the lobby's call, with nobody's socket up.
+        expect(await status(lobby)).toMatchObject({ lobbyName: lobby, active: true, callId, participantCount: 0 });
+        expect(await storedCall(callId)).not.toBeNull();
+        expect(ended.filter((e) => e.callId === callId)).toHaveLength(0);
+        await sleep(GRACE_MS + 150);
         expect(await status(lobby)).toEqual({ lobbyName: lobby, active: false });
         expect(await storedCall(callId)).toBeNull();
-        await sleep(GRACE_MS + 150);
         expect(ended.filter((e) => e.callId === callId)).toHaveLength(1);
     });
 
@@ -234,8 +239,10 @@ describe.each(storeCases)('calls() over sockets — no ghost participant after b
         expect(s.reconnecting?.[0]?.userId).toBe('u-a');
 
         await closeAndSettle(b);
-        expect(await status(lobby)).toEqual({ lobbyName: lobby, active: false });
+        // D-9: held for the running grace, then gone.
+        expect(await status(lobby)).toMatchObject({ lobbyName: lobby, active: true, callId, participantCount: 0 });
         await sleep(GRACE_MS + 150);
+        expect(await status(lobby)).toEqual({ lobbyName: lobby, active: false });
         expect(await storedCall(callId)).toBeNull();
         expect(ended.filter((e) => e.callId === callId)).toHaveLength(1);
     });

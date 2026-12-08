@@ -108,7 +108,8 @@ describe('useConversationCall — caller', () => {
 
     const dock = conversationCallDockProps(r, ui)!;
     expect(dock).toMatchObject({ phase: 'calling', callingTo: 'Bob Stone', elapsedMs: null, participantCount: 1, localParticipantId: 'p-self-1' });
-    expect(dock.participants.map((p) => p.userId)).toEqual(['p-self-1']);
+    // M-10: a tile carries the person's user id; the media id rides apart.
+    expect(dock.participants.map((p) => [p.userId, p.mediaParticipantId])).toEqual([['u-alice', 'p-self-1']]);
     expectAllTargeted(g.sent);
   });
 
@@ -139,7 +140,7 @@ describe('useConversationCall — caller', () => {
     expect(dock.phase).toBe('active');
     expect(dock.participantCount).toBe(2);
     expect(typeof dock.elapsedMs).toBe('number');
-    expect(dock.participants[1]).toMatchObject({ id: 'p-bob', userId: 'p-bob', audioOn: false, isMuted: true, connection: 'connected' });
+    expect(dock.participants[1]).toMatchObject({ id: 'p-bob', userId: 'u-bob', mediaParticipantId: 'p-bob', audioOn: false, isMuted: true, connection: 'connected' });
     expectAllTargeted(g.sent);
   });
 
@@ -386,6 +387,40 @@ describe('useConversationCall — discovery', () => {
     expect(g.callFrames('watch').every((f) => f.lobbyName === LOBBY)).toBe(true);
     expect(g.callFrames('status')).toHaveLength(0);
     expect(g.callFrames('participant-state').length).toBeGreaterThan(before);
+  });
+
+  // D-9: nobody sends a dropped socket its call's `ended`. After a reconnect
+  // the server's first word on the lobby settles whether the call is on.
+  const liveThenReconnect = async () => {
+    const t = setup();
+    await act(async () => { await t.hook.result.current.start([{ userId: 'u-bob' }]); });
+    const callId = t.hook.result.current.call!.callId;
+    act(() => { t.m.set({ isJoined: true, connectionState: 'connected' }); });
+    act(() => { t.g.push('accepted', { callId, userId: 'u-bob', lobbyName: LOBBY }); });
+    t.g.gw.sessionEpoch = 2;
+    t.hook.rerender();
+    return { ...t, callId };
+  };
+  it('a reconnect that finds the lobby empty ends the call it held (D-9)', async () => {
+    const { g, hook, m } = await liveThenReconnect();
+    act(() => { g.push('lobby-occupancy', { lobbyName: LOBBY, active: false }); });
+    expect(hook.result.current.phase).toBe('ended');
+    expect(hook.result.current.ended?.reason).toBe('call-gone');
+    expect(m.calls).toContain('leave');
+  });
+  it('a reconnect that finds its call still on keeps it (D-9)', async () => {
+    const { g, hook, callId } = await liveThenReconnect();
+    act(() => { g.push('lobby-occupancy', { lobbyName: LOBBY, active: true, callId, participantUserIds: ['u-alice', 'u-bob'], participantCount: 2 }); });
+    expect(hook.result.current.phase).toBe('live');
+    // Later snapshots are discovery only, as before.
+    act(() => { g.push('lobby-occupancy', { lobbyName: LOBBY, active: false }); });
+    expect(hook.result.current.phase).toBe('live');
+  });
+  it('a reconnect whose re-announce is refused as not-in-call ends the call (D-9)', async () => {
+    const { g, hook, callId } = await liveThenReconnect();
+    act(() => { g.pushRaw({ type: 'error', service: 'call', message: 'Not in this call', code: 'not-in-call', action: 'participant-state', callId, lobbyName: LOBBY }); });
+    expect(hook.result.current.phase).toBe('ended');
+    expect(hook.result.current.ended?.reason).toBe('call-gone');
   });
 });
 

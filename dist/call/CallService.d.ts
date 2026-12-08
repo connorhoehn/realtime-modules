@@ -119,6 +119,21 @@ export declare class CallService {
      *  call's timer is pending. */
     private rejoinGraceInfo;
     private rejoinGraceMs;
+    /** D-9 — calls whose LAST socket dropped while a rejoin grace was
+     *  already running (two people's sockets went together: a network
+     *  blip, a laptop lid, a gateway restart). Those departed clients stay
+     *  on the store's roster so the call's record survives for a rejoin on
+     *  any node; the grace timer never counts them and purges them when it
+     *  decides. callId → the held clientIds. */
+    private graceHeldClients;
+    /** D-9 — a rejoin grace another node started for a call (callId →
+     *  when it runs out), so this node's last drop joins it rather than
+     *  ending the call at once. */
+    private crossNodeGraceUntil;
+    /** D-9 — one disconnect at a time per call, so two sockets dropping
+     *  together read each other's departure instead of both seeing one
+     *  survivor. */
+    private disconnectLocks;
     /** clientId → userId, captured while the socket is still mapped. Under
      *  attachRealtime the router has already forgotten a closed socket by
      *  the time `onClientDisconnect` runs, so the departure would be
@@ -418,6 +433,14 @@ export declare class CallService {
      * manually. Best-effort: failures to deliver are logged, not retried.
      */
     handleDisconnect(clientId: string): Promise<void>;
+    /** D-9 — serialize disconnects of one call (see `disconnectLocks`). */
+    private lockDisconnect;
+    /** D-9 — remember a rejoin grace another node started, so this node's
+     *  last drop of the same call joins it. A terminal departure clears it. */
+    private noteCrossNodeGrace;
+    /** D-9 — take the clients a joint-drop grace held on the store's roster
+     *  off it (the grace decided, or the call ended). */
+    private purgeGraceHeld;
     /**
      * The name attachRealtime's socket handler calls on close (the
      * realtime-examples gateway calls `handleDisconnect || onClientDisconnect`,

@@ -104,6 +104,9 @@ function useConversationCall(opts) {
     const setIncoming = (0, react_1.useCallback)((v) => { incomingRef.current = v; setIncomingState(v); }, []);
     const [discovered, setDiscovered] = (0, react_1.useState)(null);
     const discoveredRef = (0, react_1.useRef)(discovered);
+    /** D-9 (0.160.0): the call this hook held when its socket came back, until
+     *  the server's first word on the lobby says whether it is still on. */
+    const recheckRef = (0, react_1.useRef)(null);
     discoveredRef.current = discovered;
     const [roster, setRosterState] = (0, react_1.useState)({});
     const rosterRef = (0, react_1.useRef)(roster);
@@ -843,6 +846,14 @@ function useConversationCall(opts) {
                 // admitted, or the call is gone). End in a failed state with the
                 // reason instead of hanging on "Connecting…".
                 const code = failure.code;
+                // D-9: the re-announce after a reconnect refused because the call is
+                // gone — it ended while this socket was away.
+                if (failure.action === 'participant-state' && code === 'not-in-call'
+                    && failure.callId === a.callId && recheckRef.current === a.callId) {
+                    recheckRef.current = null;
+                    teardown('call-gone');
+                    return;
+                }
                 if ((failure.action === 'accepted' || failure.action === 'join') && failure.callId === a.callId) {
                     const message = code === 'not-in-call'
                         ? 'You could not join this call: it has ended or you were not admitted.'
@@ -881,9 +892,26 @@ function useConversationCall(opts) {
             const a = activeRef.current;
             const inThisCall = !!a && !!callId && callId === a.callId;
             const ring = incomingRef.current;
+            // D-9: the server's first word on the lobby after a reconnect. The call
+            // we held is on (its rejoin grace keeps it listed while everyone's
+            // socket is down), or it is gone and we end it here.
+            const callGoneAfterReconnect = (active, listed) => {
+                const held = recheckRef.current;
+                if (!held)
+                    return false;
+                recheckRef.current = null;
+                if (!a || a.callId !== held)
+                    return false;
+                if (active && listed === held)
+                    return false;
+                teardown('call-gone');
+                return true;
+            };
             switch (f.action) {
                 case 'active-call': {
                     if (d.lobbyName !== o.lobbyName)
+                        return;
+                    if (callGoneAfterReconnect(d.active === true, callId))
                         return;
                     if (a?.pageHuddle && d.active === true && callId) {
                         // The gateway seated us in the lobby's one huddle (our own id was
@@ -916,6 +944,8 @@ function useConversationCall(opts) {
                     // we are in hears one on every seat change.
                     const occ = (0, useLobbyCall_1.parseLobbyOccupancy)(d);
                     if (!occ || occ.lobbyName !== o.lobbyName)
+                        return;
+                    if (callGoneAfterReconnect(occ.active, occ.callId ?? undefined))
                         return;
                     if (!occ.active) {
                         setDiscovered(null);
@@ -1120,8 +1150,16 @@ function useConversationCall(opts) {
         wasConnected.current = isConnected;
         if (!(epochBumped || cameBack))
             return;
+        // D-9: ask after the call we hold. Its rejoin grace may have run out, or
+        // the server may have ended it, while this socket was gone; nobody sends
+        // a dropped socket its `ended`. The answer (the watch snapshot, or the
+        // `status` reply) settles it: see the `active-call` / `lobby-occupancy` cases.
+        const held = activeRef.current;
+        recheckRef.current = held && held.stageToken ? held.callId : null;
         if (discover)
             send({ service: 'call', action: 'watch', lobbyName: optsRef.current.lobbyName });
+        else if (recheckRef.current)
+            send({ service: 'call', action: 'status', lobbyName: optsRef.current.lobbyName });
         announceSelf();
     }, [epoch, connectionState, discover, send, announceSelf]);
     // ---- media joined: say so, apply the join state -----------------------------------

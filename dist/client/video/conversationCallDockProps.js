@@ -39,7 +39,8 @@ function conversationCallDockProps(s, ui) {
         const camera = ui.tile(p);
         const base = {
             id: p.id,
-            userId: p.id,
+            userId: p.userId,
+            mediaParticipantId: p.participantId,
             displayName: p.displayName,
             ...(p.avatarUrl ? { avatarUrl: p.avatarUrl } : {}),
             isMuted: !p.audioOn,

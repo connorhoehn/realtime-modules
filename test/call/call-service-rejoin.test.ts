@@ -145,3 +145,57 @@ describe('CallService — rejoin on another node (the seat is only in the shared
         await nodeB.dispose();
     });
 });
+
+describe('CallService — the last two sockets dropping together (D-9)', () => {
+    afterEach(() => { jest.useRealTimers(); });
+    const both: Record<string, string> = { ...users, 'c-alice2': 'u-alice' };
+    const stores: Array<[string, () => CallStateStore | undefined]> = [
+        ['no store', () => undefined],
+        ['InMemoryCallStateStore', () => new InMemoryCallStateStore()],
+        ['RedisCallStateStore (Redis double)', () => new RedisCallStateStore(new FakeRedis() as any)],
+    ];
+
+    test.each(stores)('%s: both drop at once, both come back inside the grace → the call lives with both', async (_n, make) => {
+        jest.useFakeTimers();
+        const router = makeRouter(both);
+        const svc = new CallService({ insecureAllowAll: true, messageRouter: router as any, logger: quiet, stateStore: make() });
+        await establish(svc, 'call-1', LOBBY, ['c-alice', 'u-alice'], [['c-bob', 'u-bob']]);
+        await Promise.all([svc.handleDisconnect('c-alice'), svc.handleDisconnect('c-bob')]);
+        await jest.advanceTimersByTimeAsync(3_000);
+
+        // Still the lobby's call while nobody's socket is up.
+        await svc.handleCallEvent('c-alice2', 'status', { lobbyName: LOBBY });
+        const held = router.sent.find((s) => s.clientId === 'c-alice2' && s.message.action === 'active-call')!.message.data;
+        expect(held).toMatchObject({ active: true, callId: 'call-1' });
+
+        await announce(svc, 'c-alice2', 'call-1', LOBBY, ['u-bob']);
+        await announce(svc, 'c-bob2', 'call-1', LOBBY, ['u-alice']);
+        router.sent.length = 0;
+        await jest.advanceTimersByTimeAsync(31_000);
+        expect(router.sent.filter((s) => s.message?.action === 'ended')).toHaveLength(0);
+        await svc.handleCallEvent('c-alice2', 'status', { lobbyName: LOBBY });
+        const reply = router.sent.find((s) => s.clientId === 'c-alice2' && s.message.action === 'active-call')!.message.data;
+        expect(reply).toMatchObject({ active: true, callId: 'call-1', participantCount: 2 });
+        await svc.dispose();
+    });
+
+    test.each(stores)('%s: both drop, one comes back → the grace still ends the call for them; a late re-announce is refused', async (_n, make) => {
+        jest.useFakeTimers();
+        const router = makeRouter(both);
+        const svc = new CallService({ insecureAllowAll: true, messageRouter: router as any, logger: quiet, stateStore: make() });
+        await establish(svc, 'call-1', LOBBY, ['c-alice', 'u-alice'], [['c-bob', 'u-bob']]);
+        await svc.handleDisconnect('c-alice');
+        await svc.handleDisconnect('c-bob');
+        await jest.advanceTimersByTimeAsync(2_000);
+        await announce(svc, 'c-alice2', 'call-1', LOBBY, ['u-bob']);
+        router.sent.length = 0;
+        await jest.advanceTimersByTimeAsync(31_000);
+        expect(endedTo(router.sent, 'c-alice2').map((s) => s.message.data.reason)).toEqual(['rejoin-grace-expired']);
+
+        // The client hook's re-check after a reconnect: the gone call refuses it.
+        router.sent.length = 0;
+        await announce(svc, 'c-bob2', 'call-1', LOBBY, ['u-alice']);
+        expect(router.sent.find((s) => s.clientId === 'c-bob2')?.message).toMatchObject({ type: 'error', code: 'not-in-call', action: 'participant-state', callId: 'call-1' });
+        await svc.dispose();
+    });
+});

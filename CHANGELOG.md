@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.160.0 — 2026-12-08
+
+A dock tile's `userId` is the person's user id, and a call whose last two sockets drop together waits for them; the client hook learns after a reconnect whether its call is still on. From the agent-portal ledger (M-10, D-9).
+
+- `conversationCallDockProps` (M-10): a tile's `userId` was the media participant id (`<userId>-<stamp>`), so every `*For(userId)` hook on the dock (`highlightFor`, `handFor`, `accessFor`) saw media ids and never matched a user. It is now `ConversationCallParticipant.userId`; the media id rides in the new optional `mediaParticipantId` field (optional so hosts that build their own tiles keep compiling). `id` (the tile key) is unchanged.
+- `CallService` (D-9): when a call's last socket drops while a rejoin grace is already running (the other person dropped moments before, on this node or another), the call joins that grace instead of ending at once. The held client stays on the state store's roster so a rejoin on any node still finds the call; the grace timer never counts it and purges it when it decides. One person back is not enough: the grace keeps running until a second one returns, and ends the call as before if nobody does. Disconnects of one call are serialized, so two sockets closing together read each other's departure. `status` and the lobby watch keep listing a held call while nobody's socket is up.
+- `useConversationCall` (D-9): after a reconnect it asks after the call it held. The first `active-call` / `lobby-occupancy` answer for its lobby that does not list that call, or a `not-in-call` refusal of its re-announce, ends the call with reason `call-gone` (nobody sends a dropped socket its call's `ended`). Later snapshots stay discovery only.
+- Tests: `test/call/call-service-rejoin.test.ts` gains "the last two sockets dropping together (D-9)" over no store, the in-memory store and the Redis double; `call-service-on-call-started.test.ts` and `test/server/calls-socket-close.test.ts` now expect the joint drop to be held, then end once at the grace's end; `useConversationCall.test.tsx` gains three reconnect cases; the dock tests check `userId` and `mediaParticipantId`.
+
 ## 0.159.1 — 2026-12-02
 
 Guest aliasing reads only named id fields. Found by the portal's interview walk: a host frame carrying `from: 'milo'` made the word `milo` an "id", and its alias then replaced `milo` inside other fields and keys of later frames, so the guest's page no longer recognised the assistant's lines.

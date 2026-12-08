@@ -135,7 +135,7 @@ describe('CallService — the end is announced from wherever the call is seen to
   // Both tabs close together. The roster in the store must lose both, or
   // the grace timer re-reads a roster of two, decides they "rejoined", and
   // the call lives on with nobody in it.
-  it('two people dropping together end the call, once, at the moment the last one dropped', async () => {
+  it('two people dropping together hold the call for the rejoin grace, then end it once (D-9)', async () => {
     jest.useFakeTimers();
     try {
       const onCallEnded = jest.fn();
@@ -151,13 +151,19 @@ describe('CallService — the end is announced from wherever the call is seen to
       // Alone now: the grace is armed for a possible rejoin.
       expect(onCallEnded).not.toHaveBeenCalled();
       await svc.handleDisconnect('c-bob');
-      // Nobody left anywhere (the store's roster lost both): over now.
-      expect(onCallEnded).toHaveBeenCalledTimes(1);
-      expect(onCallEnded.mock.calls[0]![0].endedAt).toBe(t0 + 5_000);
+      // D-9: the last socket went inside the first one's grace — the same
+      // outage. The call waits for them rather than ending at once.
+      expect(onCallEnded).not.toHaveBeenCalled();
+      expect(await store.getCall('call-1')).not.toBeNull();
       jest.setSystemTime(t0 + 35_000);
       await jest.advanceTimersByTimeAsync(31_000);
-      // The armed grace timer finds nothing to announce a second time.
+      // Nobody came back: over, once, dated when they dropped; the held
+      // roster entry never counts as a rejoin, and the store is clean.
       expect(onCallEnded).toHaveBeenCalledTimes(1);
+      expect(onCallEnded.mock.calls[0]![0].endedAt).toBe(t0 + 5_000);
+      await jest.advanceTimersByTimeAsync(31_000);
+      expect(onCallEnded).toHaveBeenCalledTimes(1);
+      expect(await store.getCall('call-1')).toBeNull();
       svc.dispose();
     } finally {
       jest.useRealTimers();

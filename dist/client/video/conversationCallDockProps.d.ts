@@ -61,8 +61,12 @@ export interface ConversationCallDockUi {
 }
 /** Structural mirror of ui-components' `CallDockParticipant`. */
 export interface ConversationCallDockParticipant {
+    /** Tile key: the media participant id when known, else the user id. */
     id: string;
+    /** The person's user id, never the media id, so `*For(userId)` hooks match. */
     userId: string;
+    /** The SFU participant id (`<userId>-<stamp>`), once they have joined media. */
+    mediaParticipantId?: string | null;
     displayName: string;
     avatarUrl?: string;
     isMuted?: boolean;

@@ -88,4 +88,21 @@ describe('conversationCallDockProps', () => {
     const d = conversationCallDockProps(state(), { ...ui, cameraMenuItems: [{ label: 'Blur background…', onSelect }] })!;
     expect(d.camera.extraItems).toEqual([{ label: 'Blur background…', onSelect }]);
   });
+
+  it('a tile keeps the user id; the media id rides in its own field (M-10)', () => {
+    const d = conversationCallDockProps(state({
+      call: {
+        ...state().call!,
+        participants: [
+          person({ id: 'me-171', userId: 'me', participantId: 'me-171', isLocal: true }),
+          person({ id: 'bob-172', userId: 'bob', participantId: 'bob-172' }),
+        ],
+      },
+    }), ui)!;
+    expect(d.participants.map((p) => [p.id, p.userId, p.mediaParticipantId])).toEqual([
+      ['me-171', 'me', 'me-171'],
+      ['bob-172', 'bob', 'bob-172'],
+    ]);
+    expect(d.localParticipantId).toBe('me-171');
+  });
 });

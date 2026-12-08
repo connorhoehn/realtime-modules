@@ -316,6 +316,21 @@ export class CallService {
      *  call's timer is pending. */
     private rejoinGraceInfo = new Map<string, { userId: string | null; clientId: string; until: number }>();
     private rejoinGraceMs = 30_000;
+    /** D-9 — calls whose LAST socket dropped while a rejoin grace was
+     *  already running (two people's sockets went together: a network
+     *  blip, a laptop lid, a gateway restart). Those departed clients stay
+     *  on the store's roster so the call's record survives for a rejoin on
+     *  any node; the grace timer never counts them and purges them when it
+     *  decides. callId → the held clientIds. */
+    private graceHeldClients = new Map<string, Set<string>>();
+    /** D-9 — a rejoin grace another node started for a call (callId →
+     *  when it runs out), so this node's last drop joins it rather than
+     *  ending the call at once. */
+    private crossNodeGraceUntil = new Map<string, number>();
+    /** D-9 — one disconnect at a time per call, so two sockets dropping
+     *  together read each other's departure instead of both seeing one
+     *  survivor. */
+    private disconnectLocks = new Map<string, Promise<void>>();
     /** clientId → userId, captured while the socket is still mapped. Under
      *  attachRealtime the router has already forgotten a closed socket by
      *  the time `onClientDisconnect` runs, so the departure would be
@@ -421,6 +436,7 @@ export class CallService {
                 (payload: string) => {
                     try {
                         const evt = JSON.parse(payload) as CrossNodeDepartedPayload;
+                        this.noteCrossNodeGrace(evt);
                         void this.handleCrossNodeDeparted(evt);
                     } catch (e: any) {
                         this.logger.warn(`[CallService] malformed cross-node departed payload: ${e?.message ?? e}`);
@@ -697,11 +713,16 @@ export class CallService {
     private registerParticipant(callId: string, clientId: string, callerId: string, lobbyName: string, targetUserIds: string[], mirror = true, channel?: string): void | Promise<void> {
         // F2 — a (re)registration during the rejoin grace window saves
         // the call: cancel the deferred teardown.
+        // D-9: after a joint drop (nobody left) one person back is not a
+        // call yet; the grace keeps running until a second one returns.
         const pendingEnd = this.rejoinGraceTimers.get(callId);
-        if (pendingEnd) {
+        const priorSize = this.activeCalls.get(callId)?.participantClientIds.size ?? 0;
+        const jointDrop = this.graceHeldClients.has(callId);
+        if (pendingEnd && (!jointDrop || priorSize + 1 >= 2)) {
             clearTimeout(pendingEnd);
             this.rejoinGraceTimers.delete(callId);
             this.rejoinGraceInfo.delete(callId);
+            this.purgeGraceHeld(callId);
             this.logger.info(`[CallService] rejoin within grace — cancelled deferred end for ${callId}`);
         }
         let state = this.activeCalls.get(callId);
@@ -947,6 +968,8 @@ export class CallService {
             this.rejoinGraceTimers.delete(callId);
         }
         this.rejoinGraceInfo.delete(callId);
+        this.purgeGraceHeld(callId);
+        this.crossNodeGraceUntil.delete(callId);
         this.clearInviteRegistryForCall(callId);
         void this.clearInviteRegistryForCallStore(callId);
         if (this.metaStore) {
@@ -1398,7 +1421,11 @@ export class CallService {
             const ids = new Set<string>(local ? Array.from(local.participantClientIds) : []);
             if (view) for (const cid of view.participantClientIds) ids.add(cid);
             const alive = await liveParticipants(Array.from(ids));
-            if (alive.length === 0) {
+            // D-9: a call whose last sockets dropped together is held for
+            // its rejoin grace; it is still the lobby's call, not a dead one.
+            const inGrace = alive.length === 0
+                && (this.rejoinGraceTimers.has(id) || (this.crossNodeGraceUntil.get(id) ?? 0) > now);
+            if (alive.length === 0 && !inGrace) {
                 // Restart makes every old local client ID dead. The public
                 // client sends status before participant-state, so preserve
                 // accepted store-only calls briefly while their users prove
@@ -2552,6 +2579,9 @@ export class CallService {
                 try { if (await this.isClientAliveHook(cid) === false) departed.add(cid); } catch { /* preserve unknown seats */ }
             }
         }
+        // D-9: a client a joint drop held on the store's roster is gone,
+        // whatever the liveness probes can tell.
+        for (const cid of this.graceHeldClients.get(callId) ?? []) if (cid !== clientId) departed.add(cid);
         if (this.messageRouter.isReady?.() === false) return false;
         let resumedAtomically = false;
         if (this.stateStore && typeof this.stateStore.resumeParticipant === 'function') {
@@ -3046,6 +3076,8 @@ export class CallService {
                 await this.handleDocumentDisconnect(callId, docMeta, clientId);
                 continue;
             }
+            const unlock = await this.lockDisconnect(callId);
+            try {
             const state = this.activeCalls.get(callId);
             // PR-W2.1 (completion) — when local cache is cold (cluster-
             // only entry from getCallsForClient), still publish the
@@ -3086,6 +3118,18 @@ export class CallService {
                 remainingAfterDeparture = Math.max(remainingAfterDeparture, localRemaining);
             }
             const callContinues = remainingAfterDeparture >= 2;
+            // D-9 — the last socket dropping while a rejoin grace is already
+            // running (locally, or on the node that holds the other socket)
+            // is the same outage as the first drop: join that grace instead
+            // of ending the call at once. Before 0.160.0 two sockets that
+            // closed together ended the call the moment the second one went.
+            const graceUntil = this.rejoinGraceTimers.has(callId)
+                ? (this.rejoinGraceInfo.get(callId)?.until ?? Date.now() + this.rejoinGraceMs)
+                : (this.crossNodeGraceUntil.get(callId) ?? 0);
+            const jointDrop = !callContinues
+                && this.rejoinGraceMs > 0
+                && remainingAfterDeparture === 0
+                && graceUntil > Date.now();
             // F2 — rejoin grace: a departure that would END the call
             // (<=1 remaining) defers teardown so a refreshing peer can
             // re-register. Treated like a continue for envelope +
@@ -3093,7 +3137,7 @@ export class CallService {
             // from the grace timer only if nobody comes back.
             const graceDeferred = !callContinues
                 && this.rejoinGraceMs > 0
-                && remainingAfterDeparture >= 1;
+                && (remainingAfterDeparture >= 1 || jointDrop);
 
             if (state) {
                 callerIdForPayload = state.callerId;
@@ -3199,7 +3243,15 @@ export class CallService {
                     });
                 }
             }
-            if (graceDeferred) {
+            if (jointDrop) {
+                // Join the running grace; it keeps its deadline and the
+                // person it first waited for.
+                if (!this.rejoinGraceTimers.has(callId)) {
+                    this.scheduleGraceEnd(callId, clientId, Math.max(0, graceUntil - Date.now()));
+                    this.rejoinGraceInfo.set(callId, { userId: departedUserId, clientId, until: graceUntil });
+                }
+                this.logger.info(`[CallService] call ${callId} lost its last socket ${clientId} during a rejoin grace; holding it until ${new Date(graceUntil).toISOString()}`);
+            } else if (graceDeferred) {
                 this.scheduleGraceEnd(callId, clientId);
                 this.rejoinGraceInfo.set(callId, {
                     userId: departedUserId,
@@ -3215,7 +3267,16 @@ export class CallService {
                 // survives. This is the same removal the clean-exit
                 // `ended`/`declined` path performs.
                 if (state) state.participantClientIds.delete(clientId);
-                if (this.stateStore) {
+                if (jointDrop) {
+                    // D-9 — removing the last roster entry deletes the call's
+                    // record, and a rejoin (on any node) then finds no call
+                    // to resume. Hold the departed client on the store's
+                    // roster; the grace timer never counts it and purges it.
+                    // (Without a store the set only marks the joint drop.)
+                    let held = this.graceHeldClients.get(callId);
+                    if (!held) { held = new Set(); this.graceHeldClients.set(callId, held); }
+                    held.add(clientId);
+                } else if (this.stateStore) {
                     // Both halves of the store: the call's roster AND the
                     // client's reverse index. Dropping only the index left
                     // the departed client on the roster, so when two people
@@ -3223,10 +3284,12 @@ export class CallService {
                     // roster of two, decided they had "rejoined", and the
                     // call lived on with nobody in it — a ghost call that
                     // never ended and a card that never stopped saying live.
-                    void this.stateStore.removeParticipant(callId, clientId)
+                    // Awaited (D-9): a disconnect of the same call waiting on
+                    // the lock must read this departure, not the old roster.
+                    await this.stateStore.removeParticipant(callId, clientId)
                         .catch((e: any) => this.logger.warn(`[CallService] stateStore.removeParticipant failed for ${callId}/${clientId}: ${e?.message ?? e}`));
                     if (typeof this.stateStore.removeClientFromCall === 'function') {
-                        void this.stateStore.removeClientFromCall(clientId, callId)
+                        await this.stateStore.removeClientFromCall(clientId, callId)
                             .catch((e: any) => this.logger.warn(`[CallService] stateStore.removeClientFromCall failed for ${clientId}/${callId}: ${e?.message ?? e}`));
                     }
                 }
@@ -3245,9 +3308,55 @@ export class CallService {
                     }
                 }
             }
+            } finally {
+                unlock();
+            }
         }
         this.clientToCalls.delete(clientId);
         this.participantUserIds.delete(clientId);
+    }
+
+    /** D-9 — serialize disconnects of one call (see `disconnectLocks`). */
+    private async lockDisconnect(callId: string): Promise<() => void> {
+        const prev = this.disconnectLocks.get(callId) ?? Promise.resolve();
+        let release!: () => void;
+        const mine = new Promise<void>((r) => { release = r; });
+        const tail = prev.then(() => mine);
+        this.disconnectLocks.set(callId, tail);
+        await prev;
+        return () => {
+            release();
+            if (this.disconnectLocks.get(callId) === tail) this.disconnectLocks.delete(callId);
+        };
+    }
+
+    /** D-9 — remember a rejoin grace another node started, so this node's
+     *  last drop of the same call joins it. A terminal departure clears it. */
+    private noteCrossNodeGrace(evt: CrossNodeDepartedPayload): void {
+        if (!evt || typeof evt.callId !== 'string') return;
+        if (evt.callContinues && typeof evt.rejoinGraceMs === 'number' && evt.rejoinGraceMs > 0) {
+            this.crossNodeGraceUntil.set(evt.callId, Date.now() + evt.rejoinGraceMs);
+        } else if (!evt.callContinues) {
+            this.crossNodeGraceUntil.delete(evt.callId);
+        }
+    }
+
+    /** D-9 — take the clients a joint-drop grace held on the store's roster
+     *  off it (the grace decided, or the call ended). */
+    private purgeGraceHeld(callId: string): void {
+        const held = this.graceHeldClients.get(callId);
+        if (!held) return;
+        this.graceHeldClients.delete(callId);
+        const store = this.stateStore;
+        if (!store) return;
+        for (const cid of held) {
+            void store.removeParticipant(callId, cid)
+                .catch((e: any) => this.logger.warn(`[CallService] purge of held ${cid} from ${callId} failed: ${e?.message ?? e}`));
+            if (typeof store.removeClientFromCall === 'function') {
+                void store.removeClientFromCall(cid, callId)
+                    .catch((e: any) => this.logger.warn(`[CallService] purge of held ${cid} index for ${callId} failed: ${e?.message ?? e}`));
+            }
+        }
     }
 
     /**
@@ -3267,7 +3376,7 @@ export class CallService {
      * Sends the synthetic `ended` to whoever is still around, fans the
      * terminal departure cross-node, and forgets the call.
      */
-    private scheduleGraceEnd(callId: string, departedClientId: string): void {
+    private scheduleGraceEnd(callId: string, departedClientId: string, delayMs: number = this.rejoinGraceMs): void {
         const existing = this.rejoinGraceTimers.get(callId);
         if (existing) clearTimeout(existing);
         // The call ended when they dropped; the grace is how long we waited
@@ -3288,11 +3397,16 @@ export class CallService {
                     try {
                         const view = await this.stateStore.getCall(callId);
                         if (view) {
-                            remaining = Math.max(remaining, view.participantClientIds.length);
-                            for (const cid of view.participantClientIds) roster.add(cid);
+                            // D-9: clients a joint drop held on the roster
+                            // are gone; they never count as a rejoin.
+                            const held = this.graceHeldClients.get(callId);
+                            const live = view.participantClientIds.filter((cid) => !held?.has(cid));
+                            remaining = Math.max(remaining, live.length);
+                            for (const cid of live) roster.add(cid);
                         }
                     } catch { /* local view stands */ }
                 }
+                this.purgeGraceHeld(callId);
                 // The grace is over either way: watchers see who is left.
                 if (state) this.publishCallLobbies(state);
                 if (remaining >= 2) return; // rejoined — call lives
@@ -3337,10 +3451,10 @@ export class CallService {
                 this.logger.info(`[CallService] rejoin grace expired — call ${callId} ended`);
                 this.forgetCall(callId, 'cancelled', departedAt);
             })();
-        }, this.rejoinGraceMs);
+        }, delayMs);
         if (typeof (timer as any).unref === 'function') (timer as any).unref();
         this.rejoinGraceTimers.set(callId, timer);
-        this.logger.info(`[CallService] call ${callId} entering rejoin grace (${this.rejoinGraceMs}ms) after ${departedClientId} dropped`);
+        this.logger.info(`[CallService] call ${callId} entering rejoin grace (${delayMs}ms) after ${departedClientId} dropped`);
     }
 
     // -----------------------------------------------------------------
