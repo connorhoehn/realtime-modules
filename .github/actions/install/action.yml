@@ -1,0 +1,65 @@
+name: Install dependencies
+description: >
+  Sets up Node 22 and runs npm ci with the private github: dependencies, then
+  removes the dependency token from the global git config so no later step can
+  read it. Run actions/checkout (with persist-credentials false) first.
+
+inputs:
+  packages-token:
+    description: >
+      A personal access token with read access to the connorhoehn dependency
+      repositories (pass secrets.GH_PACKAGES_TOKEN).
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: "Check the dependency token"
+      shell: bash
+      env:
+        GH_PACKAGES_TOKEN: ${{ inputs.packages-token }}
+      run: |
+        if [ -z "$GH_PACKAGES_TOKEN" ]; then
+          echo "::error::GH_PACKAGES_TOKEN secret is not set. npm ci cannot fetch the private github: dependencies without it. Create a PAT with read access to the connorhoehn dependency repositories and add it as a repository secret named GH_PACKAGES_TOKEN."
+          exit 1
+        fi
+    - name: "Let npm fetch github: dependencies"
+      shell: bash
+      env:
+        GH_PACKAGES_TOKEN: ${{ inputs.packages-token }}
+      run: |
+        git config --global url."https://x-access-token:${GH_PACKAGES_TOKEN}@github.com/".insteadOf "ssh://git@github.com/"
+        git config --global --add url."https://x-access-token:${GH_PACKAGES_TOKEN}@github.com/".insteadOf "git@github.com:"
+        git config --global --add url."https://x-access-token:${GH_PACKAGES_TOKEN}@github.com/".insteadOf "https://github.com/"
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      with:
+        node-version: 22
+        cache: npm
+    - name: npm ci
+      id: npm-ci
+      shell: bash
+      continue-on-error: true
+      run: npm ci
+    # The token is needed only to fetch the github: dependencies. Remove the
+    # rewritten URLs (they embed it) right after the install, whatever its
+    # outcome, so the typecheck, the build, the tests and any later dependency
+    # script cannot read the token from the global git config. (Composite
+    # steps cannot use if: always(), so npm ci continues on error and its
+    # outcome is checked after the cleanup.)
+    - name: "Remove the dependency token from git config"
+      shell: bash
+      run: |
+        sections=$(git config --global --name-only --get-regexp '^url\..*\.insteadof$' | sed 's/\.insteadof$//' | sort -u || true)
+        while IFS= read -r section; do
+          if [ -n "$section" ]; then git config --global --remove-section "$section"; fi
+        done <<< "$sections"
+        if git config --global --get-regexp '^url\.' >/dev/null; then
+          echo "::error::url rewrites are still in the global git config"
+          exit 1
+        fi
+    - name: "Fail if npm ci failed"
+      if: steps.npm-ci.outcome == 'failure'
+      shell: bash
+      run: |
+        echo "::error::npm ci failed (see the npm ci step above)"
+        exit 1

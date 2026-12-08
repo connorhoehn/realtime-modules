@@ -13,63 +13,96 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# One job ran everything and the jest suite alone took 28-45 minutes on a hosted
+# runner, so releases often had no finished run. The work is split into parallel
+# jobs: static checks and the build run beside a sharded jest suite.
+#
+# The github: dependencies (distributed-core, service-runtime, ...) are private
+# repositories. The workflow token only reads this repository, so a personal
+# access token with read access to the dependency repositories is required:
+# a classic PAT with the `repo` scope from an account that can read them,
+# stored as the GH_PACKAGES_TOKEN secret (repository or organisation level).
+# The install action (.github/actions/install) uses it for npm ci and then
+# removes it from the git config.
+
 jobs:
-  ci:
+  checks:
+    name: Typecheck, lint and contract
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # The checkout credential is scoped to this repo and would override the
           # dependency token in the rewritten github: URLs (npm ci "Repository not found").
           persist-credentials: false
-      # The github: dependencies (distributed-core, service-runtime, ...) are private
-      # repositories. The workflow token only reads this repository, so a personal
-      # access token with read access to the dependency repositories is required:
-      # a classic PAT with the `repo` scope from an account that can read them,
-      # stored as the GH_PACKAGES_TOKEN secret (repository or organisation level).
-      - name: "Check the dependency token"
-        env:
-          GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
-        run: |
-          if [ -z "$GH_PACKAGES_TOKEN" ]; then
-            echo "::error::GH_PACKAGES_TOKEN secret is not set. npm ci cannot fetch the private github: dependencies without it. Create a PAT with read access to the connorhoehn dependency repositories and add it as a repository secret named GH_PACKAGES_TOKEN."
-            exit 1
-          fi
-      - name: "Let npm fetch github: dependencies"
-        env:
-          GH_PACKAGES_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN }}
-        run: |
-          git config --global url."https://x-access-token:${GH_PACKAGES_TOKEN}@github.com/".insteadOf "ssh://git@github.com/"
-          git config --global --add url."https://x-access-token:${GH_PACKAGES_TOKEN}@github.com/".insteadOf "git@github.com:"
-          git config --global --add url."https://x-access-token:${GH_PACKAGES_TOKEN}@github.com/".insteadOf "https://github.com/"
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: ./.github/actions/install
         with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      # The token is needed only to fetch the github: dependencies. Remove the
-      # rewritten URLs (they embed it) right after the install, whatever its
-      # outcome, so the typecheck, the build, the tests and any later
-      # dependency script cannot read the token from the global git config.
-      - name: "Remove the dependency token from git config"
-        if: always()
-        run: |
-          sections=$(git config --global --name-only --get-regexp '^url\..*\.insteadof$' | sed 's/\.insteadof$//' | sort -u || true)
-          while IFS= read -r section; do
-            if [ -n "$section" ]; then git config --global --remove-section "$section"; fi
-          done <<< "$sections"
-          if git config --global --get-regexp '^url\.' >/dev/null; then
-            echo "::error::url rewrites are still in the global git config"
-            exit 1
-          fi
+          packages-token: ${{ secrets.GH_PACKAGES_TOKEN }}
       - name: Typecheck
         run: npm run typecheck
+      - name: Lint (strict compiler checks)
+        run: npm run lint
+      - name: Public contract typecheck
+        run: npm run check:contract
+
+  build:
+    name: Build and verify exports
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install
+        with:
+          packages-token: ${{ secrets.GH_PACKAGES_TOKEN }}
       # build runs verify:exports, which includes verify:browser-safe: every
       # client-facing subpath must bundle for the browser without Node imports.
       - name: Build and verify exports (browser-safe guard)
         run: npm run build
-      - name: Browser-safe client entries
-        run: npm run verify:browser-safe
+
+  test:
+    name: Jest (shard ${{ matrix.shard }}/6)
+    runs-on: ubuntu-latest
+    # The whole suite took 28-45 minutes on one runner; a sixth of it plus the
+    # ~2-minute install should finish well inside this.
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    env:
+      # jest.config.js defaults to 25% of the cores (one worker on a 4-core
+      # hosted runner); the runner has the memory for two.
+      JEST_MAX_WORKERS: "2"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/install
+        with:
+          packages-token: ${{ secrets.GH_PACKAGES_TOKEN }}
       - name: Test
-        run: npm test
+        run: npx jest --ci --shard=${{ matrix.shard }}/6
+
+  # A single required status for branch protection: green only when every job
+  # above (all six shards included) passed.
+  ci:
+    name: CI
+    if: always()
+    needs: [checks, build, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: All jobs passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "job results: $RESULTS"
+          for r in $RESULTS; do
+            if [ "$r" != "success" ]; then
+              echo "::error::a CI job did not succeed ($r)"
+              exit 1
+            fi
+          done
