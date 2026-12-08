@@ -107,7 +107,7 @@ describe('useConversationCall — caller', () => {
     expect(r.call!.participants.map((p) => [p.userId, p.state])).toEqual([['u-alice', 'in-call'], ['u-bob', 'ringing']]);
 
     const dock = conversationCallDockProps(r, ui)!;
-    expect(dock).toMatchObject({ phase: 'calling', callingTo: 'Bob Stone', elapsedMs: null, participantCount: 1, localParticipantId: 'p-self-1' });
+    expect(dock).toMatchObject({ phase: 'calling', callingTo: 'Bob Stone', elapsedMs: null, participantCount: 1, localParticipantId: 'u-alice' });
     // M-10: a tile carries the person's user id; the media id rides apart.
     expect(dock.participants.map((p) => [p.userId, p.mediaParticipantId])).toEqual([['u-alice', 'p-self-1']]);
     expectAllTargeted(g.sent);

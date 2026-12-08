@@ -104,7 +104,9 @@ export interface ConversationCallDockProps {
     phase: 'calling' | 'connecting' | 'active' | 'reconnecting' | 'ended' | 'error';
     callingTo?: string;
     participants: ConversationCallDockParticipant[];
+    /** The viewer's user id (the tile row matches it against each tile's `userId`). */
     localParticipantId: string;
+    /** The speaker's user id, never the viewer's. */
     activeSpeakerId: string | null;
     mic: DockDeviceControl;
     camera: DockDeviceControl;

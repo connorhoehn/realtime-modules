@@ -103,6 +103,54 @@ describe('conversationCallDockProps', () => {
       ['me-171', 'me', 'me-171'],
       ['bob-172', 'bob', 'bob-172'],
     ]);
-    expect(d.localParticipantId).toBe('me-171');
+    expect(d.localParticipantId).toBe('me');
+  });
+
+  // ui-components' tile row (CallDock) takes the tile whose userId equals
+  // localParticipantId as "You" and draws every other tile as remote; its
+  // ring placeholders skip an invitee whose user id already has a tile.
+  const tileRow = (d: NonNullable<ReturnType<typeof conversationCallDockProps>>) => {
+    const local = d.participants.find((p) => p.userId === d.localParticipantId) ?? null;
+    return [
+      ...(local ? [{ id: local.userId, isLocal: true }] : []),
+      ...d.participants.filter((p) => p.userId !== d.localParticipantId).map((p) => ({ id: p.userId, isLocal: false })),
+    ];
+  };
+
+  it('a three-person gallery marks exactly the viewer\'s tile local, matched by user id (G1)', () => {
+    const d = conversationCallDockProps(state({
+      call: {
+        participants: [
+          person({ id: 'u-vera-171', userId: 'u-vera', participantId: 'u-vera-171', displayName: 'Vera Green', isLocal: true }),
+          person({ id: 'u-ana-172', userId: 'u-ana', participantId: 'u-ana-172', displayName: 'Ana Ruiz' }),
+          // Seated by signalling, no media yet: the user id is the tile key.
+          person({ id: 'u-dev', userId: 'u-dev', participantId: null, displayName: 'Dev Patel' }),
+        ],
+        participantCount: 3,
+      },
+    }), ui)!;
+    expect(d.localParticipantId).toBe('u-vera');
+    expect(tileRow(d)).toEqual([
+      { id: 'u-vera', isLocal: true },
+      { id: 'u-ana', isLocal: false },
+      { id: 'u-dev', isLocal: false },
+    ]);
+    // M-10: a ring placeholder for someone already seated is skipped by user id.
+    const seated = new Set(d.participants.map((p) => p.userId));
+    expect(['u-vera', 'u-ana', 'u-dev'].every((u) => seated.has(u))).toBe(true);
+    expect(d.participants.map((p) => p.mediaParticipantId)).toEqual(['u-vera-171', 'u-ana-172', null]);
+  });
+
+  it('the speaking ring names the speaker by user id, and never the viewer, even when measured by media id', () => {
+    const call = {
+      participants: [
+        person({ id: 'me-171', userId: 'me', participantId: 'me-171', isLocal: true }),
+        person({ id: 'bob-172', userId: 'bob', participantId: 'bob-172' }),
+      ],
+      participantCount: 2,
+    };
+    expect(conversationCallDockProps(state({ call, activeSpeakerId: 'bob-172' }), ui)!.activeSpeakerId).toBe('bob');
+    expect(conversationCallDockProps(state({ call }), { ...ui, activeSpeakerId: 'me-171' })!.activeSpeakerId).toBeNull();
+    expect(conversationCallDockProps(state({ call }), { ...ui, activeSpeakerId: 'bob' })!.activeSpeakerId).toBe('bob');
   });
 });

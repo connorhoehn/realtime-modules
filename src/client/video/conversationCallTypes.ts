@@ -43,8 +43,9 @@ export type ConversationCallPhase =
 
 /** One person on (or being rung into) the call. */
 export interface ConversationCallParticipant {
-  /** Tile key: the media participant id when known, else the userId. The
-   *  dock matches `localParticipantId` and `activeSpeakerId` against it. */
+  /** The media participant id when known, else the userId. The dock props
+   *  (0.160.1) send `localParticipantId` and `activeSpeakerId` as user ids,
+   *  since ui-components' tile row matches them against each tile's `userId`. */
   id: string;
   userId: string;
   displayName: string;

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.160.1 — 2026-12-08
+
+The viewer's own tile reads "You" again. 0.160.0 moved a dock tile's `userId` to the person's user id, but `localParticipantId` stayed the media id; ui-components' tile row picks "You" as the tile whose `userId` equals `localParticipantId` and draws every other tile as remote, so in a call with media the viewer's tile showed as a remote "Vera Green, muted" (found by the portal's meeting-assistant walk, step G1).
+
+- `conversationCallDockProps`: `localParticipantId` is the viewer's user id, and `activeSpeakerId` goes out as the speaker's user id (a speaker measured by media id maps to its person), still never the viewer.
+- Tests: `conversationCallDockProps.test.tsx` gains "a three-person gallery marks exactly the viewer's tile local, matched by user id (G1)" (with M-10's ring placeholder still matched by user id) and a speaker-by-media-id case; the hook test expects `localParticipantId: 'u-alice'`.
+
 ## 0.160.0 — 2026-12-08
 
 A dock tile's `userId` is the person's user id, and a call whose last two sockets drop together waits for them; the client hook learns after a reconnect whether its call is still on. From the agent-portal ledger (M-10, D-9).

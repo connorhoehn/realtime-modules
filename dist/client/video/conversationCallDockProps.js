@@ -68,8 +68,14 @@ function conversationCallDockProps(s, ui) {
     });
     const remoteSharer = inCall.find((p) => !p.isLocal && p.screenSharing) ?? null;
     const activeSpeaker = ui.activeSpeakerId !== undefined ? ui.activeSpeakerId : s.activeSpeakerId;
+    // ui-components keys a dock tile by its userId (the tile row matches
+    // `localParticipantId` and `activeSpeakerId` against `userId`), so both go
+    // out as user ids. A speaker named by media id maps to its person.
+    const speakerUser = activeSpeaker
+        ? (inCall.find((p) => p.id === activeSpeaker || p.participantId === activeSpeaker)?.userId ?? activeSpeaker)
+        : null;
     // Your own tile never wears the speaking ring.
-    const otherSpeaker = activeSpeaker && activeSpeaker !== local?.id ? activeSpeaker : null;
+    const otherSpeaker = speakerUser && speakerUser !== local?.userId ? speakerUser : null;
     const { prefs, set, list } = s.devices;
     const timed = phase === 'active' || phase === 'reconnecting';
     // LVS refuses your publishing: the controls say why instead of doing nothing.
@@ -83,7 +89,8 @@ function conversationCallDockProps(s, ui) {
         phase,
         ...(phase === 'calling' && s.callingTo ? { callingTo: s.callingTo } : {}),
         participants,
-        localParticipantId: local?.id ?? '',
+        // The viewer's user id: the tile row draws the tile whose userId matches as "You" (G1, 0.160.1).
+        localParticipantId: local?.userId ?? '',
         activeSpeakerId: otherSpeaker,
         mic: {
             on: s.self.audioOn,
