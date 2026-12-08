@@ -49,12 +49,23 @@ function layoutDeck(spec, themeIn, fonts, options = {}) {
     const sourcesCtx = { m, theme, deckTheme, spec, options, findings: [], slideId: theme_1.SOURCES_SLIDE_ID };
     const membersOf = new Map();
     let pages = (0, rich_1.paginateSources)(sourcesCtx, sources);
+    let dense = false;
+    if (pages.length > 1) {
+        // A few rows past the page: the same rows in a denser table.
+        dense = true;
+        pages = (0, rich_1.paginateSources)(sourcesCtx, sources, true);
+    }
     if (pages.length > 1) {
         const groups = (0, DeckSpec_1.groupDeckSources)(sources);
         if (groups.length < sources.length) {
             for (const g of groups)
                 membersOf.set(g.row, g.sources);
             pages = (0, rich_1.paginateSources)(sourcesCtx, groups.map((g) => g.row));
+            dense = false;
+            if (pages.length > 1) {
+                dense = true;
+                pages = (0, rich_1.paginateSources)(sourcesCtx, groups.map((g) => g.row), true);
+            }
         }
     }
     const pageNote = (rows) => sourcesNote(rows.flatMap((r) => membersOf.get(r) ?? [r]));
@@ -89,7 +100,7 @@ function layoutDeck(spec, themeIn, fonts, options = {}) {
         const many = pages.length > 1;
         const closing = {
             id: p === 0 ? theme_1.SOURCES_SLIDE_ID : `${theme_1.SOURCES_SLIDE_ID}-${p + 1}`, layout: 'sources',
-            title: many ? `${theme_1.SOURCES_SLIDE_TITLE} (${p + 1} of ${pages.length})` : theme_1.SOURCES_SLIDE_TITLE, eyebrow: 'Grounded in', sources: rows,
+            title: many ? `${theme_1.SOURCES_SLIDE_TITLE} (${p + 1} of ${pages.length})` : theme_1.SOURCES_SLIDE_TITLE, eyebrow: 'Grounded in', sources: rows, ...(dense ? { dense } : {}),
         };
         scenes.push(scene(closing.id, spec.slides.length + p, closing.title, pageNote(rows), (ctx) => (0, rich_1.richSources)(ctx, closing)));
     });

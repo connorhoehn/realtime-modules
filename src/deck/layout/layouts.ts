@@ -38,6 +38,8 @@ export interface SourcesSlide {
   title: string;
   eyebrow: string;
   sources: DeckSource[];
+  /** Smaller type and tighter rows, so a list a few rows past one page still fits it. */
+  dense?: boolean;
 }
 
 export type LayoutFn<S> = (ctx: LayoutContext, slide: S) => SceneElement[];

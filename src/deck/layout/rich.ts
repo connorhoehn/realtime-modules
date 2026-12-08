@@ -529,21 +529,137 @@ function bulletRows(ctx: LayoutContext, region: string, items: string[], f: Fram
   return [boundEach(fill(ctx, region, f, items, { size: base, max: Math.max(base, ts.subtitle.size + 6), maxGap: 48, color: inkOn(on, [L.c.text]), bullets: true, gap: RG.bulletGap, pitch: RG.bulletPitch }, 'bullet'), paths, kind)];
 }
 
+/** Row geometry of the bullets layout, shared with `slideCapacity`. */
+export const BULLET_ROWS = {
+  /** Space between rows (it opens toward `maxGap` when rows have room). */
+  gap: 6,
+  maxGap: 14,
+  /** Space above and below the text in a row. */
+  vpad: 6,
+  /** Inset of the marker from the row's left edge. */
+  inset: 14,
+  /** Space between the marker and the text, and the text's right inset. */
+  space: 16,
+  /** Line pitch of row text. */
+  pitch: 1.3,
+} as const;
+
+/** The base size of bullet rows: body plus one. */
+export function bulletRowBase(theme: DeckThemeSpec): number { return theme.typeScale.body.size + 1; }
+/** The marker chip's side for row text at `size`: one line's pitch plus a little. */
+export function bulletChip(size: number): number { return Math.round(size * BULLET_ROWS.pitch); }
+/** The text column of a bullet row in a body `w` wide, for row text at `size`. */
+export function bulletTextWidth(w: number, size: number): number { return w - BULLET_ROWS.inset - bulletChip(size) - 2 * BULLET_ROWS.space; }
+
+/**
+ * Bullets as designed rows: each item a row with a numbered marker chip, the
+ * first (the lead) set larger and emphasised, a colour band on the slide's
+ * edge. Bold styles fill the rows (the lead on the accent, the rest in
+ * alternating tints; playful chips cycle the series colours); editorial sets
+ * serif numerals on rules with a dark band; minimal keeps hairlines and an
+ * accent bar on the lead. Rows take the height their text needs, grow
+ * together while there is room, and share any space left; when the text does
+ * not fit at the base size, rows shrink in proportion and each overflowing
+ * row is reported (`bullet n`).
+ */
 const bulletsLayout: LayoutFn<PlainSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
-  const out = heading(ctx, slide);
-  const B = bodyRegion(ctx);
+  const R = BULLET_ROWS;
+  const out: SceneElement[] = [];
   const items = slide.bullets ?? [];
+  const bold = L.style === 'bold';
+  // The colour band on the slide's left edge, under everything.
+  if (items.length && L.style !== 'minimal') {
+    const corporate = ctx.deckTheme.style === 'corporate';
+    const bandFill = bold ? L.c.accent : L.dark ? L.c.surface : L.c.text;
+    out.push(rect({ x: 0, y: 0, w: corporate ? 8 : 14, h: STAGE_HEIGHT }, bandFill, bold && L.preset.gradients ? { gradient: { to: L.deep, angle: 90 as const } } : {}));
+  }
+  out.push(...heading(ctx, slide));
   if (!items.length) return out;
-  // Numbered rows filling the body: a marker column, the text, a hairline between rows.
-  const b = ctx.deckTheme.typeScale.body;
-  const rowH = B.h / Math.max(items.length, 3);
+  const B = bodyRegion(ctx);
+  const n = items.length;
+  const base = bulletRowBase(ctx.deckTheme);
+  // Growth is measured in bold, wider than any run a bullet carries, so emphasis never re-wraps a grown row past its frame.
+  const textH = (i: number, size: number, style: FontStyle = 'regular'): number => textHeight(ctx, bulletTextWidth(B.w, size), items[i]!, size, i === 0 && n > 1 ? L.head : L.font, style, R.pitch);
+  const need = (i: number, size: number, style: FontStyle = 'regular'): number => Math.max(textH(i, size, style), bulletChip(size)) + 2 * R.vpad;
+  const total = (sizes: number[], style: FontStyle = 'regular'): number => sizes.reduce((a, s, i) => a + need(i, s, style), 0) + (n - 1) * R.gap;
+  // Type scale: everything grows together; the lead grows further while it keeps its line count.
+  const kmax = n <= 3 ? 1.5 : n <= 5 ? 1.3 : 1.15;
+  const leadLines = (size: number): number => Math.round(textH(0, size, 'bold') / (size * R.pitch));
+  let sizes = items.map(() => base);
+  search: for (let k = kmax; k >= 1 - 1e-9; k = Math.round((k - 0.05) * 100) / 100) {
+    const rest = Math.round(base * k);
+    // The lead grows first where it keeps its line count; while the rest grow too, it may take a line more.
+    const leads: Array<[number, boolean]> = n > 1 ? [[1.35, false], [1.2, false], ...(k > 1 ? [[1.35, true], [1.2, true]] as Array<[number, boolean]> : []), [1, true]] : [[1, true]];
+    for (const [lead, wrap] of leads) {
+      const first = Math.round(rest * lead);
+      if (!wrap && leadLines(first) > leadLines(rest)) continue;
+      const cand = items.map((_t, i) => (i === 0 ? first : rest));
+      const grown = cand.some((s) => s !== base);
+      if (total(cand, grown ? 'bold' : 'regular') <= B.h + EPSILON) { sizes = cand; break search; }
+    }
+  }
+  const needs = sizes.map((s, i) => need(i, s));
+  const used = total(sizes);
+  // Spare height goes to the rows equally (up to a third of the body each); too little scales them down.
+  // Spare height first opens the gaps, then goes to the rows equally (up to a third of the body each);
+  // too little scales the rows down.
+  const spare = B.h - used;
+  const gap = spare > 0 && n > 1 ? Math.min(R.maxGap, R.gap + (spare * 0.3) / (n - 1)) : R.gap;
+  const left = spare - (gap - R.gap) * (n - 1);
+  const heights = spare >= -EPSILON
+    ? needs.map((h) => Math.min(h + left / n, Math.max(h, B.h / 3)))
+    : needs.map((h) => (h * (B.h - (n - 1) * R.gap)) / (used - (n - 1) * R.gap));
+  const tint2 = mixHex(L.c.accent, L.c.background, Math.min(0.97, L.preset.tint + (1 - L.preset.tint) * 0.45));
+  const playful = ctx.deckTheme.style === 'playful';
+  const corporate = ctx.deckTheme.style === 'corporate';
+  let y = B.y;
   items.forEach((item, i) => {
-    const y = B.y + i * rowH;
-    if (i > 0) out.push(hline(B.x + 56, B.x + B.w, y, L.c.rule, 0.75));
-    out.push(put(ctx, `bullet ${i + 1} marker`, { x: B.x, y: y + 8, w: 48, h: 36 }, String(i + 1).padStart(2, '0'), { size: items.length <= 4 ? 26 : 22, font: L.head, style: 'bold', color: inkOn(L.c.background, [L.c.accent, L.c.text], true), pitch: 1.3, role: 'caption' }));
-    const box = fill(ctx, `bullet ${i + 1}`, { x: B.x + 56, y: y + 10, w: B.w - 56, h: rowH - 14 }, item, { size: b.size + (items.length <= 4 ? 5 : 1), max: b.size + (items.length <= 4 ? 11 : 5), color: L.c.text, pitch: 1.3 }, 'bullet');
-    out.push(bound(box, `bullets[${i}]`, 'runs'));
+    const h = heights[i]!;
+    const f = { x: B.x, y, w: B.w, h };
+    const size = sizes[i]!;
+    const lead = i === 0 && n > 1;
+    const chip = bulletChip(size);
+    // The row's ground and the colour its text and marker sit on.
+    let on = L.c.background;
+    if (bold) {
+      on = lead ? L.c.accent : i % 2 === 1 ? L.tint : tint2;
+      const r = L.radius > 0 ? { radius: Math.min(L.radius, h / 2) } : {};
+      out.push(rect(f, on, { ...r, ...(lead && L.preset.gradients ? { gradient: { to: L.deep, angle: 0 as const } } : {}) }));
+    } else if (L.style === 'editorial') {
+      if (lead) {
+        on = L.tint;
+        out.push(rect(f, on), rect({ x: f.x, y: f.y, w: f.w, h: 4 }, L.c.accent));
+      } else out.push(hline(f.x, f.x + f.w, f.y, L.c.rule, 0.75));
+    } else {
+      if (lead) out.push(rect({ x: f.x, y: f.y, w: 4, h }, L.c.accent));
+      else out.push(hline(f.x + R.inset, f.x + f.w, f.y, L.c.rule, 0.75));
+    }
+    const mx = f.x + R.inset;
+    const tx = mx + chip + R.space;
+    const region = { x: tx, y: f.y + R.vpad, w: f.x + f.w - R.space - tx, h: Math.max(0, h - 2 * R.vpad) };
+    const ink = inkOn(on, lead && bold ? [L.c.accentInk] : [L.c.text]);
+    const box = put(ctx, `bullet ${i + 1}`, region, item, { size, font: lead ? L.head : L.font, color: ink, pitch: R.pitch }, 'bullet');
+    // Centred in the row, the frame still reaching the row's foot so a run's re-wrap has the slack.
+    const room = Math.min((region.h - box.usedHeight) / 2, region.h - textH(i, size, 'bold'));
+    const top = room > 0 ? r2(region.y + room) : box.y;
+    // The marker, centred on the text: a filled chip (bold styles) or a numeral (editorial, minimal).
+    const cy = top + Math.min(box.usedHeight, region.h) / 2;
+    const label = String(i + 1).padStart(2, '0');
+    if (bold) {
+      const markSize = Math.round(chip * 0.46);
+      const chipFill = lead ? L.c.accentInk : playful ? L.c.series[i % L.c.series.length]! : L.c.accent;
+      const chipInk = inkOn(chipFill, lead ? [L.c.accent] : [L.c.accentInk, '#FFFFFF', L.c.text], true);
+      if (playful) out.push(ellipse(mx + chip / 2, cy, chip / 2, chipFill));
+      else out.push(rect({ x: mx, y: cy - chip / 2, w: chip, h: chip }, chipFill, { radius: corporate ? 2 : Math.round(chip / 4) }));
+      out.push(put(ctx, `bullet ${i + 1} marker`, { x: mx, y: cy - (markSize * 1.2) / 2, w: chip, h: markSize * 1.2 }, label, { size: markSize, font: L.head, style: 'bold', color: chipInk, align: 'center', pitch: 1.2, role: 'caption' }));
+    } else {
+      const num = Math.round(chip * 0.78);
+      const numColor = inkOn(on, [L.c.accent, L.c.text], true);
+      out.push(put(ctx, `bullet ${i + 1} marker`, { x: mx - 2, y: cy - (num * 1.15) / 2, w: chip + R.space - 4, h: num * 1.15 }, label, { size: num, font: L.head, style: L.style === 'editorial' ? 'regular' : 'bold', color: numColor, pitch: 1.15, role: 'caption' }));
+    }
+    out.push(bound({ ...box, y: top, h: r2(region.y + region.h - top) }, `bullets[${i}]`, 'runs'));
+    y += h + gap;
   });
   return out;
 };
@@ -712,13 +828,13 @@ function shares(ctx: LayoutContext, rows: string[][]): number[] {
 }
 
 /** A table with a header band and zebra rows, inked for contrast on each band. */
-function themedTable(ctx: LayoutContext, L: Look, rows: TableCell[][], colShares: number[], f: Frame): SceneElement {
+function themedTable(ctx: LayoutContext, L: Look, rows: TableCell[][], colShares: number[], f: Frame, dense = false): SceneElement {
   const band = L.style === 'minimal' ? L.c.background : L.style === 'editorial' ? (L.dark ? L.c.surface : L.c.text) : L.c.accent;
   const zebra = L.style === 'bold' ? L.tint : mixHex(L.c.surface, L.c.background, 0.4);
   const head = inkOn(band, L.style === 'minimal' ? [L.c.accent, L.c.text] : [L.c.accentInk, L.c.background]);
   const inked = rows.map((r, i) => r.map((c): TableCell => ({ ...c, color: i === 0 ? head : inkOn(i % 2 === 0 ? zebra : L.c.background, [c.color, L.c.text]) })));
-  const fs = 15;
-  const padding = Math.max(8, Math.min(16, (f.h / rows.length - fs * RULES.tablePitch) / 2 - 1));
+  const fs = dense ? DENSE_TABLE.size : 15;
+  const padding = Math.max(dense ? DENSE_TABLE.padding : 8, Math.min(16, (f.h / rows.length - fs * RULES.tablePitch) / 2 - 1));
   return layoutTable(ctx, ctx.theme, inked, colShares, f2(f), band, { zebra: L.style === 'minimal' ? null : zebra, headerRule: L.style === 'minimal' ? L.c.text : null, fontSize: fs, padding });
 }
 
@@ -1205,12 +1321,14 @@ function sourceRows(ctx: LayoutContext, L: Look, sources: SourcesSlide['sources'
 }
 
 const SOURCE_SHARES = [0.58, 0.42];
+/** The dense table of a Sources slide that runs a few rows past one page: caption-sized type, tight rows. */
+const DENSE_TABLE = { size: 13, padding: 5 } as const;
 
 /**
  * Splits the deck's sources into Sources pages: as many rows as fit the body
  * region once the table's padding has tightened to its floor, in order.
  */
-export function paginateSources(ctx: LayoutContext, sources: SourcesSlide['sources']): Array<SourcesSlide['sources']> {
+export function paginateSources(ctx: LayoutContext, sources: SourcesSlide['sources'], dense = false): Array<SourcesSlide['sources']> {
   const L = lookOf(ctx);
   const B = bodyRegion(ctx);
   const mark = ctx.findings.length;
@@ -1218,7 +1336,7 @@ export function paginateSources(ctx: LayoutContext, sources: SourcesSlide['sourc
   let page: SourcesSlide['sources'] = [];
   for (const s of sources) {
     const next = [...page, s];
-    const table = themedTable(ctx, L, sourceRows(ctx, L, next), SOURCE_SHARES, B) as TableElement;
+    const table = themedTable(ctx, L, sourceRows(ctx, L, next), SOURCE_SHARES, B, dense) as TableElement;
     if (page.length && table.h > B.h + 0.01) { pages.push(page); page = [s]; } else page = next;
   }
   pages.push(page);
@@ -1229,6 +1347,6 @@ export function paginateSources(ctx: LayoutContext, sources: SourcesSlide['sourc
 export const richSources: LayoutFn<SourcesSlide> = (ctx, slide) => {
   const L = lookOf(ctx);
   const out = heading(ctx, slide);
-  out.push(themedTable(ctx, L, sourceRows(ctx, L, slide.sources), SOURCE_SHARES, bodyRegion(ctx)));
+  out.push(themedTable(ctx, L, sourceRows(ctx, L, slide.sources), SOURCE_SHARES, bodyRegion(ctx), slide.dense));
   return out;
 };

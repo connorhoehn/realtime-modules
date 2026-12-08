@@ -10,7 +10,7 @@
 
 import type { SlideLayout } from '../DeckSpec';
 import { Measurer, type FontMetrics } from './metrics';
-import { RICH_LAYOUT_GEOMETRY as RG, fieldTextFrame, richBodyFrame } from './rich';
+import { BULLET_ROWS, RICH_LAYOUT_GEOMETRY as RG, bulletChip, bulletRowBase, bulletTextWidth, fieldTextFrame, richBodyFrame } from './rich';
 import { RULES } from './rules';
 import { STAGE_WIDTH } from './scene';
 import { DEFAULT_GRID, styleComposition, type DeckThemeSpec } from './themes';
@@ -84,14 +84,12 @@ export function slideCapacity(layout: SlideLayout, theme: DeckThemeSpec, fonts: 
       break;
     }
     case 'bullets': {
-      // One numbered row per item, rows sharing the body; text at body + 5 for up to four items, body + 1 above.
-      let items = 0;
-      for (let n = 1; n <= 20; n += 1) {
-        const size = ts.body.size + (n <= 4 ? 5 : 1);
-        if (B.h / Math.max(n, 3) - 14 + 1e-9 >= size * 1.3) items = n;
-      }
-      const size = ts.body.size + 1;
-      regions.push({ ...region('bullet n', B.w - 56, B.h / Math.max(items, 3) - 14, size, size * 1.3), items });
+      // One row per item at the base size: a one-line row is the taller of a line and the marker chip, plus padding.
+      const size = bulletRowBase(theme);
+      const line = size * BULLET_ROWS.pitch;
+      const row = Math.max(line, bulletChip(size)) + 2 * BULLET_ROWS.vpad;
+      const items = Math.max(0, Math.floor((B.h + BULLET_ROWS.gap) / (row + BULLET_ROWS.gap) + 1e-9));
+      regions.push({ ...region('bullet n', bulletTextWidth(B.w, size), row - 2 * BULLET_ROWS.vpad, size, line), items });
       break;
     }
     case 'two-column': {

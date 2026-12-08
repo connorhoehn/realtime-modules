@@ -11,6 +11,6 @@ export { parsePath, transformPath, pathData, type PathCommand } from './path';
 export { ICON_NAMES, ICON_PATHS, ICON_CATALOGUE, ICON_CATEGORIES, type DeckIconName, type DeckIconCategory } from './icon-data';
 export { iconElement, isIconName, iconSvg, type IconSvgOptions } from './icons';
 export { GRAPHICS, GRAPHIC_NAMES, GRAPHIC_CATEGORIES, GRAPHICS_CATALOGUE, isGraphicName, graphicElements, graphicSvg, graphicTones, decorationOf, placeDecoration, defaultPlacement, CORNER_BLEEDS, type DeckGraphicName, type DeckGraphicCategory, type GraphicTone, type GraphicOptions, type GraphicSvgOptions, type DecorationPlacement, } from './graphics';
-export { RICH_LAYOUT_GEOMETRY, richBodyFrame, richTitleZone, fieldTextFrame } from './rich';
+export { BULLET_ROWS, RICH_LAYOUT_GEOMETRY, bulletChip, bulletRowBase, bulletTextWidth, richBodyFrame, richTitleZone, fieldTextFrame } from './rich';
 export { editableRegions, getAtPath, setAtPath, setInDeck, isEditablePath, parseFieldPath, pathKind, regionText, EDITABLE_PATHS, REGION_PAD, type EditableRegion, type EditableRegionOptions, type RegionTextStyle, } from './regions';
 //# sourceMappingURL=index.d.ts.map

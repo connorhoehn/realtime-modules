@@ -62,15 +62,12 @@ function slideCapacity(layout, theme, fonts) {
             break;
         }
         case 'bullets': {
-            // One numbered row per item, rows sharing the body; text at body + 5 for up to four items, body + 1 above.
-            let items = 0;
-            for (let n = 1; n <= 20; n += 1) {
-                const size = ts.body.size + (n <= 4 ? 5 : 1);
-                if (B.h / Math.max(n, 3) - 14 + 1e-9 >= size * 1.3)
-                    items = n;
-            }
-            const size = ts.body.size + 1;
-            regions.push({ ...region('bullet n', B.w - 56, B.h / Math.max(items, 3) - 14, size, size * 1.3), items });
+            // One row per item at the base size: a one-line row is the taller of a line and the marker chip, plus padding.
+            const size = (0, rich_1.bulletRowBase)(theme);
+            const line = size * rich_1.BULLET_ROWS.pitch;
+            const row = Math.max(line, (0, rich_1.bulletChip)(size)) + 2 * rich_1.BULLET_ROWS.vpad;
+            const items = Math.max(0, Math.floor((B.h + rich_1.BULLET_ROWS.gap) / (row + rich_1.BULLET_ROWS.gap) + 1e-9));
+            regions.push({ ...region('bullet n', (0, rich_1.bulletTextWidth)(B.w, size), row - 2 * rich_1.BULLET_ROWS.vpad, size, line), items });
             break;
         }
         case 'two-column': {

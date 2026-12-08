@@ -88,12 +88,32 @@ export declare function heading(ctx: LayoutContext, slide: {
     eyebrow?: string;
     title: string;
 }, zone?: Frame, on?: string): SceneElement[];
+/** Row geometry of the bullets layout, shared with `slideCapacity`. */
+export declare const BULLET_ROWS: {
+    /** Space between rows (it opens toward `maxGap` when rows have room). */
+    readonly gap: 6;
+    readonly maxGap: 14;
+    /** Space above and below the text in a row. */
+    readonly vpad: 6;
+    /** Inset of the marker from the row's left edge. */
+    readonly inset: 14;
+    /** Space between the marker and the text, and the text's right inset. */
+    readonly space: 16;
+    /** Line pitch of row text. */
+    readonly pitch: 1.3;
+};
+/** The base size of bullet rows: body plus one. */
+export declare function bulletRowBase(theme: DeckThemeSpec): number;
+/** The marker chip's side for row text at `size`: one line's pitch plus a little. */
+export declare function bulletChip(size: number): number;
+/** The text column of a bullet row in a body `w` wide, for row text at `size`. */
+export declare function bulletTextWidth(w: number, size: number): number;
 /** Every layout key, designed. */
 export declare const RICH_LAYOUTS: Record<PlainSlide['layout'], LayoutFn<PlainSlide>>;
 /**
  * Splits the deck's sources into Sources pages: as many rows as fit the body
  * region once the table's padding has tightened to its floor, in order.
  */
-export declare function paginateSources(ctx: LayoutContext, sources: SourcesSlide['sources']): Array<SourcesSlide['sources']>;
+export declare function paginateSources(ctx: LayoutContext, sources: SourcesSlide['sources'], dense?: boolean): Array<SourcesSlide['sources']>;
 export declare const richSources: LayoutFn<SourcesSlide>;
 //# sourceMappingURL=rich.d.ts.map

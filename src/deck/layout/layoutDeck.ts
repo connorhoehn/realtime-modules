@@ -51,11 +51,19 @@ export function layoutDeck(spec: DeckSpec, themeIn: DeckThemeSpec | LayoutTheme,
   const sourcesCtx: LayoutContext = { m, theme, deckTheme, spec, options, findings: [], slideId: SOURCES_SLIDE_ID };
   const membersOf = new Map<DeckSource, DeckSource[]>();
   let pages = paginateSources(sourcesCtx, sources);
+  let dense = false;
+  if (pages.length > 1) {
+    // A few rows past the page: the same rows in a denser table.
+    dense = true;
+    pages = paginateSources(sourcesCtx, sources, true);
+  }
   if (pages.length > 1) {
     const groups = groupDeckSources(sources);
     if (groups.length < sources.length) {
       for (const g of groups) membersOf.set(g.row, g.sources);
       pages = paginateSources(sourcesCtx, groups.map((g) => g.row));
+      dense = false;
+      if (pages.length > 1) { dense = true; pages = paginateSources(sourcesCtx, groups.map((g) => g.row), true); }
     }
   }
   const pageNote = (rows: DeckSource[]): string => sourcesNote(rows.flatMap((r) => membersOf.get(r) ?? [r]));
@@ -88,7 +96,7 @@ export function layoutDeck(spec: DeckSpec, themeIn: DeckThemeSpec | LayoutTheme,
     const many = pages.length > 1;
     const closing: SourcesSlide = {
       id: p === 0 ? SOURCES_SLIDE_ID : `${SOURCES_SLIDE_ID}-${p + 1}`, layout: 'sources',
-      title: many ? `${SOURCES_SLIDE_TITLE} (${p + 1} of ${pages.length})` : SOURCES_SLIDE_TITLE, eyebrow: 'Grounded in', sources: rows,
+      title: many ? `${SOURCES_SLIDE_TITLE} (${p + 1} of ${pages.length})` : SOURCES_SLIDE_TITLE, eyebrow: 'Grounded in', sources: rows, ...(dense ? { dense } : {}),
     };
     scenes.push(scene(closing.id, spec.slides.length + p, closing.title, pageNote(rows), (ctx) => richSources(ctx, closing)));
   });

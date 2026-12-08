@@ -1,6 +1,6 @@
 # Deck layout: the scene model
 
-`layoutDeck(spec, theme, fonts, options?)` (`theme` a `DeckThemeSpec`, or the older `LayoutTheme`) turns a validated `DeckSpec` into one **scene** per slide (plus the Sources slide: when one row per source overflows it, sources of one conversation (`group`, else `documentId`) collapse into one row; only if those still overflow does it paginate into `sources`, `sources-2`, ... titled "Sources (1 of 2)") and a list of **findings**. Four painters read the scenes: `./deck/paint-pptx`, `./deck/paint-svg`, `./deck/paint-pdf` and `./deck/paint-png`. Layout is written once; painters switch on element kind only and never on the slide layout.
+`layoutDeck(spec, theme, fonts, options?)` (`theme` a `DeckThemeSpec`, or the older `LayoutTheme`) turns a validated `DeckSpec` into one **scene** per slide (plus the Sources slide: when one row per source overflows it, the same rows first try a denser table (`dense`, about twelve rows); past that, sources of one conversation (`group`, else `documentId`) collapse into one row; only if those still overflow does it paginate into `sources`, `sources-2`, ... titled "Sources (1 of 2)") and a list of **findings**. Four painters read the scenes: `./deck/paint-pptx`, `./deck/paint-svg`, `./deck/paint-pdf` and `./deck/paint-png`. Layout is written once; painters switch on element kind only and never on the slide layout.
 
 ## Units and stage
 
@@ -61,6 +61,10 @@ A painter converts units, maps colours and fonts to its format, and draws. It ma
 | `closing` | `closing: { line, nextSteps?, contact? }` | line 100, 1 to 3 steps of 120, contact 100 | the closing line at the title size, next steps as bullets, the contact at the bottom |
 
 Charts also take `stacked-bar` (the axis holds each label's positive and negative totals) and `pie` (one series, values 0 or more, at most 6 slices; wedges are `polygon` parts and a legend with shares; PowerPoint gets a native pie). A layout's payload is refused on any other layout. The new layouts do not draw `bullets`. Region names in findings: `figure n value`, `figure n label`, `table`, `left points`, `verdict`, `step n label`, `item n`, `closing line`, `next steps`, `contact`, and so on.
+
+## Bullets
+
+`bullets` draws designed rows (`BULLET_ROWS`): a numbered marker per row, the first row the lead (larger, in the headline face, emphasised), a colour band on the left edge (not in minimal). Bold styles fill the rows (lead on the accent, the rest in alternating tints; playful chips cycle the series colours), editorial sets serif numerals on rules with the lead in a tinted panel, minimal keeps hairlines and an accent bar on the lead. Rows take the height their text needs and grow while there is room (measured in bold, so runs never re-wrap past a frame); when the text does not fit at the base size (body + 1), rows shrink in proportion and each overflowing row is a `bullet n` finding.
 
 ## Capacity
 

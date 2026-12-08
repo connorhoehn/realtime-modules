@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.162.0 — 2026-12-08
+
+Bullets slides look designed in every deck style, and a Sources list a few rows past one page stays on one slide (ledger K-1, W-13).
+
+- A bullets slide used to be a plain numbered list on the background. Each bullet is now a row with a numbered marker, and the first bullet leads: it is set larger (in the headline face) and emphasised. Bold fills every row (the lead on the accent with a gradient, the rest in two alternating tints) with accent chips and an accent band down the slide's left edge; playful rounds the rows, uses round chips and cycles them through the series colours; corporate keeps square chips, near-square rows and a narrow solid band; editorial sets serif numerals on hairline rules, the lead in a tinted panel under an accent rule, with a dark band on the left edge; minimal keeps hairlines and puts an accent bar beside the lead.
+- Rows take the height their text needs, grow together (and the lead further) while there is room, then open the gaps and share what is left. Growth is measured in bold, so styled runs never re-wrap a grown row past its frame. When the text does not fit at the base size, rows shrink in proportion and each overflowing row is still reported as `bullet n`. Eight one-line bullets fit, as before; `slideCapacity('bullets')` reports the new row geometry, and `BULLET_ROWS`, `bulletRowBase`, `bulletChip` and `bulletTextWidth` are exported from `./deck/layout`.
+- A Sources slide that runs past one page first tries the same rows in a denser table (13 pt type, tighter rows; `SourcesSlide.dense`), which holds about twelve rows, before collapsing sources by conversation and only then paginating. A deck citing nine separate records (the Work status deck) now has one Sources slide instead of eight rows plus one.
+- Same layout output for SVG, PNG, PDF and .pptx; no painter changes. Tests: `test/deck/designedBullets.test.ts`; layout and region snapshots recaptured.
+
 ## 0.161.0 — 2026-12-08
 
 A deck that quotes many messages keeps one Sources slide (ledger CO-7). The Sources slide paginated at about eight one-line rows, so a deck citing more than that spilled onto "Sources (2 of 2)". Now, when one row per source would overflow the page, the slide compacts: sources of the same conversation collapse into one row reading "12 citations from Ana, Ben, Chen +2 more" with the conversation's name in the document cell. Twenty-four messages from three conversations fit one slide in every style. Decks whose rows already fit render unchanged; the speaker notes still list every source.
