@@ -5,8 +5,10 @@ import { type DeckLayout, type Scene } from './scene';
 import { type LayoutTheme } from './rules';
 import type { DeckThemeSpec } from './themes';
 /**
- * Lays out every slide of `spec`, then the Sources slide (paginated into
- * `sources`, `sources-2`, ... titled "Sources (1 of 2)" when the rows overflow one). `spec` must already
+ * Lays out every slide of `spec`, then the Sources slide (compacted to one row
+ * per conversation or document when one row per source overflows the page, and
+ * paginated into `sources`, `sources-2`, ... titled "Sources (1 of 2)" only when
+ * the compact rows overflow too). `spec` must already
  * have passed `validateDeckSpec`, and `theme` (a `DeckThemeSpec`, or the older
  * `LayoutTheme`) `validateDeckTheme`; a deck that names its theme by `{ ref }`
  * gets the theme its host resolved. `fonts` must cover the theme's embedded

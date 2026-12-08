@@ -3,7 +3,7 @@
 // Pure and deterministic: no file system, network, clock or randomness, so the
 // same spec, theme and metrics give deep-equal scenes, in Node or a browser.
 
-import { deckSources, plainSlide, plainText, type DeckSlide, type DeckSource, type DeckSpec } from '../DeckSpec';
+import { deckSources, groupDeckSources, plainSlide, plainText, type DeckSlide, type DeckSource, type DeckSpec } from '../DeckSpec';
 import { SOURCES_SLIDE_ID, SOURCES_SLIDE_TITLE } from '../theme';
 import { footerElements, footerLine, type LayoutContext, type LayoutOptions, type SourcesSlide } from './layouts';
 import { Measurer, type FontMetrics } from './metrics';
@@ -29,8 +29,10 @@ function notesFor(slide: DeckSlide): string {
 const isThemeSpec = (t: DeckThemeSpec | LayoutTheme): t is DeckThemeSpec => typeof (t as DeckThemeSpec).colors === 'object';
 
 /**
- * Lays out every slide of `spec`, then the Sources slide (paginated into
- * `sources`, `sources-2`, ... titled "Sources (1 of 2)" when the rows overflow one). `spec` must already
+ * Lays out every slide of `spec`, then the Sources slide (compacted to one row
+ * per conversation or document when one row per source overflows the page, and
+ * paginated into `sources`, `sources-2`, ... titled "Sources (1 of 2)" only when
+ * the compact rows overflow too). `spec` must already
  * have passed `validateDeckSpec`, and `theme` (a `DeckThemeSpec`, or the older
  * `LayoutTheme`) `validateDeckTheme`; a deck that names its theme by `{ ref }`
  * gets the theme its host resolved. `fonts` must cover the theme's embedded
@@ -41,9 +43,22 @@ export function layoutDeck(spec: DeckSpec, themeIn: DeckThemeSpec | LayoutTheme,
   const theme = isThemeSpec(themeIn) ? layoutThemeOf(themeIn) : themeIn;
   const findings: LayoutFinding[] = [];
   const m = new Measurer(fonts);
-  // The Sources slide paginates: as many rows as fit, then "Sources (2 of 2)".
+  // The Sources slide holds one row per source while they fit one page. Past that, it
+  // compacts: sources of one conversation (`group`) or document collapse into one row.
+  // Only when even the compact rows overflow does it paginate: "Sources (2 of 2)".
+  // The speaker notes list every source either way.
   const sources = deckSources(spec);
-  const pages = paginateSources({ m, theme, deckTheme, spec, options, findings: [], slideId: SOURCES_SLIDE_ID }, sources);
+  const sourcesCtx: LayoutContext = { m, theme, deckTheme, spec, options, findings: [], slideId: SOURCES_SLIDE_ID };
+  const membersOf = new Map<DeckSource, DeckSource[]>();
+  let pages = paginateSources(sourcesCtx, sources);
+  if (pages.length > 1) {
+    const groups = groupDeckSources(sources);
+    if (groups.length < sources.length) {
+      for (const g of groups) membersOf.set(g.row, g.sources);
+      pages = paginateSources(sourcesCtx, groups.map((g) => g.row));
+    }
+  }
+  const pageNote = (rows: DeckSource[]): string => sourcesNote(rows.flatMap((r) => membersOf.get(r) ?? [r]));
   const total = spec.slides.length + pages.length;
   // Runs are keyed by their plain text, deck-wide: an agenda listing a slide's styled title styles it too.
   const runs: RunsByText = collectRuns(spec.slides.flatMap((s) => [s.title, ...(s.bullets ?? [])]));
@@ -75,7 +90,7 @@ export function layoutDeck(spec: DeckSpec, themeIn: DeckThemeSpec | LayoutTheme,
       id: p === 0 ? SOURCES_SLIDE_ID : `${SOURCES_SLIDE_ID}-${p + 1}`, layout: 'sources',
       title: many ? `${SOURCES_SLIDE_TITLE} (${p + 1} of ${pages.length})` : SOURCES_SLIDE_TITLE, eyebrow: 'Grounded in', sources: rows,
     };
-    scenes.push(scene(closing.id, spec.slides.length + p, closing.title, sourcesNote(rows), (ctx) => richSources(ctx, closing)));
+    scenes.push(scene(closing.id, spec.slides.length + p, closing.title, pageNote(rows), (ctx) => richSources(ctx, closing)));
   });
 
   return { stage: { width: STAGE_WIDTH, height: STAGE_HEIGHT }, scenes, findings };

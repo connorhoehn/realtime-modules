@@ -21,7 +21,7 @@ const textOf = (scene: Scene, s: string): TextElement => texts(scene).find((e) =
 
 // 20 slides, each citing its own document; every third carries a human label.
 const SOURCES = Array.from({ length: 20 }, (_v, i) => ({
-  documentId: i % 2 ? `initiative:p-project-${i}` : 'report:jobs-by-status',
+  documentId: i % 2 ? `initiative:p-project-${i}` : `report:jobs-${i}`,
   ...(i % 2 ? {} : { anchor: `week-${i}` }),
   title: `Evidence ${i + 1}: a citation title long enough to be realistic`,
   ...(i % 3 === 0 ? { documentLabel: `Project ${i} initiative` } : {}),
@@ -68,8 +68,8 @@ describe('the Sources slide paginates', () => {
       .flatMap((p) => p.elements.find((e): e is TableElement => e.kind === 'table')!.rows.slice(1));
     expect(rows[0]!.cells[1]).toMatchObject({ text: 'Project 0 initiative', style: 'regular' });
     expect(rows[1]!.cells[1]).toMatchObject({ text: 'initiative:p-project-1', style: 'italic' });
-    expect(rows[2]!.cells[1]).toMatchObject({ text: 'report:jobs-by-status#week-2', style: 'italic' });
-    expect(deck.scenes.find((s) => s.id === 'sources')!.notes).toContain('Project 0 initiative (report:jobs-by-status#week-0)');
+    expect(rows[2]!.cells[1]).toMatchObject({ text: 'report:jobs-2#week-2', style: 'italic' });
+    expect(deck.scenes.find((s) => s.id === 'sources')!.notes).toContain('Project 0 initiative (report:jobs-0#week-0)');
   });
 
   it('validates documentLabel: kept, trimmed to 160 characters, optional', () => {

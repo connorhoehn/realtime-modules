@@ -17,6 +17,7 @@
 
 import {
   deckSources,
+  sourcesSlideRows,
   type DeckSlide,
   type PlainSlide,
   plainSlide,
@@ -284,8 +285,11 @@ export function renderSlideSvg(spec: DeckSpec, index: number): string {
 
   if (index === spec.slides.length) {
     const sources = deckSources(spec);
+    // Past one slide's worth of rows, sources of one conversation or document share a row.
+    const rows = sourcesSlideRows(sources);
+    const compact = rows.length < sources.length;
     return frame(spec, palette, bulletsSvg(
-      sources.map((source) => `${source.title} — ${source.documentId}${source.anchor ? `#${source.anchor}` : ''}`),
+      rows.map((source) => `${source.title} — ${compact ? source.documentLabel ?? source.documentId : `${source.documentId}${source.anchor ? `#${source.anchor}` : ''}`}`),
       palette,
       { x: MARGIN, y: px(BODY_Y_IN) + 18, w: CONTENT_WIDTH },
     ), {

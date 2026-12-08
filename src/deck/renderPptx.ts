@@ -28,6 +28,7 @@ declare namespace PptxGenJS { type Slide = InstanceType<PptxGenJSClass['Slide']>
 type PptxGenJS = InstanceType<PptxGenJSClass>;
 import {
   deckSources,
+  sourcesSlideRows,
   type DeckSlide,
   type PlainSlide,
   plainSlide,
@@ -233,6 +234,10 @@ export async function renderPptx(spec: DeckSpec): Promise<Buffer> {
 
   // The Sources slide: the deck saying, on the record, what it stands on.
   const sources = deckSources(spec);
+  // Past one slide's worth of rows, sources of one conversation or document share a row;
+  // the speaker notes still list every source.
+  const rows = sourcesSlideRows(sources);
+  const compact = rows.length < sources.length;
   const closing = pptx.addSlide({ masterName: MASTER_NAME });
   addFurniture(closing, palette, {
     eyebrow: 'Grounded in',
@@ -241,8 +246,8 @@ export async function renderPptx(spec: DeckSpec): Promise<Buffer> {
     footer: footerText(spec.title, total, total),
   });
   closing.addText(
-    sources.map((source) => ({
-      text: citationLine(source),
+    rows.map((source) => ({
+      text: compact ? `${source.title} — ${source.documentLabel ?? source.documentId}` : citationLine(source),
       options: { bullet: { code: '2022' }, breakLine: true },
     })),
     {

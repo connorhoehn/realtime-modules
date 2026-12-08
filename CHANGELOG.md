@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.161.0 — 2026-12-08
+
+A deck that quotes many messages keeps one Sources slide (ledger CO-7). The Sources slide paginated at about eight one-line rows, so a deck citing more than that spilled onto "Sources (2 of 2)". Now, when one row per source would overflow the page, the slide compacts: sources of the same conversation collapse into one row reading "12 citations from Ana, Ben, Chen +2 more" with the conversation's name in the document cell. Twenty-four messages from three conversations fit one slide in every style. Decks whose rows already fit render unchanged; the speaker notes still list every source.
+
+- `DeckSource` gains two optional fields: `group` (the conversation or collection the document belongs to, by a human name, at most 160 characters) and `author` (at most 80). Sources without a `group` collapse by `documentId`, so several anchors of one document share a row.
+- `groupDeckSources(sources)` returns the compact rows with the sources each stands for; `sourcesSlideRows(sources)` and `SOURCES_ROWS_PER_SLIDE` (8) give the rows a single-slide renderer shows.
+- `layoutDeck` tries the compact rows before paginating, and paginates them only if they still overflow. `renderSlideSvg` (and so the preview) and `renderPptx` show the compact rows past eight sources; the .pptx notes keep the full list.
+- Tests: `test/deck/compactSources.test.ts` (grouping, the one-slide layout in every style, SVG and .pptx, validation). `polish.test.ts`'s pagination fixture now cites distinct documents so it still paginates.
+
 ## 0.160.1 — 2026-12-08
 
 The viewer's own tile reads "You" again. 0.160.0 moved a dock tile's `userId` to the person's user id, but `localParticipantId` stayed the media id; ui-components' tile row picks "You" as the tile whose `userId` equals `localParticipantId` and draws every other tile as remote, so in a call with media the viewer's tile showed as a remote "Vera Green, muted" (found by the portal's meeting-assistant walk, step G1).

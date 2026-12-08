@@ -90,6 +90,15 @@ export interface DeckSource {
    * de-emphasised). Optional; at most 160 characters.
    */
   documentLabel?: string;
+  /**
+   * The collection the document belongs to, by a human name ("#launch-planning"):
+   * when the Sources slide would spill onto a second page, sources sharing a
+   * group collapse into one row naming the group. Without it, sources of the
+   * same `documentId` collapse. Optional; at most 160 characters.
+   */
+  group?: string;
+  /** Who wrote the cited document or message; a collapsed Sources row names its authors. Optional; at most 80 characters. */
+  author?: string;
 }
 
 /** `stacked-bar` stacks the series per label; `pie` takes one series of non-negative values, one slice per label. */
@@ -329,7 +338,7 @@ const SLIDE_KEYS: ReadonlySet<string> = new Set([
   'figures', 'table', 'comparison', 'timeline', 'agenda', 'closing', 'items', 'matrix', 'people', 'funnel', 'decoration', 'notes', 'sources',
 ]);
 const THEME_REF_KEYS: ReadonlySet<string> = new Set(['ref']);
-const SOURCE_KEYS: ReadonlySet<string> = new Set(['documentId', 'anchor', 'title', 'documentLabel']);
+const SOURCE_KEYS: ReadonlySet<string> = new Set(['documentId', 'anchor', 'title', 'documentLabel', 'group', 'author']);
 const CHART_KEYS: ReadonlySet<string> = new Set(['kind', 'labels', 'series']);
 const CHART_KINDS: ReadonlySet<string> = new Set(['bar', 'line', 'stacked-bar', 'pie']);
 const SERIES_KEYS: ReadonlySet<string> = new Set(['name', 'values']);
@@ -951,6 +960,8 @@ function validateSources(raw: unknown, at: string, errors: string[]): DeckSource
     const title = clean(entry.title);
     const anchor = clean(entry.anchor);
     const documentLabel = clean(entry.documentLabel);
+    const group = clean(entry.group);
+    const author = clean(entry.author);
     if (!documentId) { errors.push(`${where}.documentId: required`); return; }
     if (!title) { errors.push(`${where}.title: required`); return; }
     out.push({
@@ -958,6 +969,8 @@ function validateSources(raw: unknown, at: string, errors: string[]): DeckSource
       ...(anchor ? { anchor: anchor.slice(0, 120) } : {}),
       title: title.slice(0, 160),
       ...(documentLabel ? { documentLabel: documentLabel.slice(0, 160) } : {}),
+      ...(group ? { group: group.slice(0, 160) } : {}),
+      ...(author ? { author: author.slice(0, 80) } : {}),
     });
   });
   if (!out.length) errors.push(`${at}.sources: no usable source survived validation`);
@@ -1003,6 +1016,58 @@ export function deckSources(spec: DeckSpec): DeckSource[] {
     }
   }
   return [...seen.values()];
+}
+
+/** Rows one Sources slide holds when each row is one line; past it the slide compacts (`groupDeckSources`). */
+export const SOURCES_ROWS_PER_SLIDE = 8;
+
+/** One row of a compact Sources slide: the row as shown, and every source it stands for. */
+export interface DeckSourceGroup {
+  row: DeckSource;
+  sources: DeckSource[];
+}
+
+const AUTHORS_SHOWN = 3;
+
+/**
+ * The compact Sources layout: sources of the same `group` (or, without one, the
+ * same `documentId`) collapse into one row, in first-cited order. A row standing
+ * for one source is that source unchanged; a collapsed row reads "N citations
+ * from Ana, Ben, Chen +2 more" and names the group (or the shared document label,
+ * or the bare document) in its document cell. Deterministic.
+ */
+export function groupDeckSources(sources: readonly DeckSource[]): DeckSourceGroup[] {
+  const groups = new Map<string, DeckSource[]>();
+  for (const source of sources) {
+    const key = source.group !== undefined ? `group:${source.group}` : `doc:${source.documentId}`;
+    const members = groups.get(key);
+    if (members) members.push(source); else groups.set(key, [source]);
+  }
+  return [...groups.values()].map((members): DeckSourceGroup => {
+    const first = members[0]!;
+    if (members.length === 1) return { row: first, sources: members };
+    const authors = [...new Set(members.map((m) => m.author).filter((a): a is string => !!a))];
+    const named = authors.length > AUTHORS_SHOWN
+      ? `${authors.slice(0, AUTHORS_SHOWN).join(', ')} +${authors.length - AUTHORS_SHOWN} more`
+      : authors.join(', ');
+    const labels = new Set(members.map((m) => m.documentLabel));
+    const label = first.group ?? (labels.size === 1 ? first.documentLabel : undefined);
+    const row: DeckSource = {
+      documentId: first.documentId,
+      title: `${members.length} citations${named ? ` from ${named}` : ''}`,
+      ...(label ? { documentLabel: label } : {}),
+      ...(first.group ? { group: first.group } : {}),
+    };
+    return { row, sources: members };
+  });
+}
+
+/**
+ * The rows a single-slide Sources renderer (SVG preview, .pptx) shows: every
+ * source while they fit `SOURCES_ROWS_PER_SLIDE`, the compact rows past it.
+ */
+export function sourcesSlideRows(sources: readonly DeckSource[]): DeckSource[] {
+  return sources.length > SOURCES_ROWS_PER_SLIDE ? groupDeckSources(sources).map((g) => g.row) : [...sources];
 }
 
 // ---------------------------------------------------------------------------

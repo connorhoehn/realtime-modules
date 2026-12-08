@@ -27,8 +27,10 @@ function notesFor(slide) {
 }
 const isThemeSpec = (t) => typeof t.colors === 'object';
 /**
- * Lays out every slide of `spec`, then the Sources slide (paginated into
- * `sources`, `sources-2`, ... titled "Sources (1 of 2)" when the rows overflow one). `spec` must already
+ * Lays out every slide of `spec`, then the Sources slide (compacted to one row
+ * per conversation or document when one row per source overflows the page, and
+ * paginated into `sources`, `sources-2`, ... titled "Sources (1 of 2)" only when
+ * the compact rows overflow too). `spec` must already
  * have passed `validateDeckSpec`, and `theme` (a `DeckThemeSpec`, or the older
  * `LayoutTheme`) `validateDeckTheme`; a deck that names its theme by `{ ref }`
  * gets the theme its host resolved. `fonts` must cover the theme's embedded
@@ -39,9 +41,23 @@ function layoutDeck(spec, themeIn, fonts, options = {}) {
     const theme = isThemeSpec(themeIn) ? (0, rules_1.layoutThemeOf)(themeIn) : themeIn;
     const findings = [];
     const m = new metrics_1.Measurer(fonts);
-    // The Sources slide paginates: as many rows as fit, then "Sources (2 of 2)".
+    // The Sources slide holds one row per source while they fit one page. Past that, it
+    // compacts: sources of one conversation (`group`) or document collapse into one row.
+    // Only when even the compact rows overflow does it paginate: "Sources (2 of 2)".
+    // The speaker notes list every source either way.
     const sources = (0, DeckSpec_1.deckSources)(spec);
-    const pages = (0, rich_1.paginateSources)({ m, theme, deckTheme, spec, options, findings: [], slideId: theme_1.SOURCES_SLIDE_ID }, sources);
+    const sourcesCtx = { m, theme, deckTheme, spec, options, findings: [], slideId: theme_1.SOURCES_SLIDE_ID };
+    const membersOf = new Map();
+    let pages = (0, rich_1.paginateSources)(sourcesCtx, sources);
+    if (pages.length > 1) {
+        const groups = (0, DeckSpec_1.groupDeckSources)(sources);
+        if (groups.length < sources.length) {
+            for (const g of groups)
+                membersOf.set(g.row, g.sources);
+            pages = (0, rich_1.paginateSources)(sourcesCtx, groups.map((g) => g.row));
+        }
+    }
+    const pageNote = (rows) => sourcesNote(rows.flatMap((r) => membersOf.get(r) ?? [r]));
     const total = spec.slides.length + pages.length;
     // Runs are keyed by their plain text, deck-wide: an agenda listing a slide's styled title styles it too.
     const runs = (0, emphasis_1.collectRuns)(spec.slides.flatMap((s) => [s.title, ...(s.bullets ?? [])]));
@@ -75,7 +91,7 @@ function layoutDeck(spec, themeIn, fonts, options = {}) {
             id: p === 0 ? theme_1.SOURCES_SLIDE_ID : `${theme_1.SOURCES_SLIDE_ID}-${p + 1}`, layout: 'sources',
             title: many ? `${theme_1.SOURCES_SLIDE_TITLE} (${p + 1} of ${pages.length})` : theme_1.SOURCES_SLIDE_TITLE, eyebrow: 'Grounded in', sources: rows,
         };
-        scenes.push(scene(closing.id, spec.slides.length + p, closing.title, sourcesNote(rows), (ctx) => (0, rich_1.richSources)(ctx, closing)));
+        scenes.push(scene(closing.id, spec.slides.length + p, closing.title, pageNote(rows), (ctx) => (0, rich_1.richSources)(ctx, closing)));
     });
     return { stage: { width: scene_1.STAGE_WIDTH, height: scene_1.STAGE_HEIGHT }, scenes, findings };
 }

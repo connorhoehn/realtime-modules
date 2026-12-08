@@ -56,6 +56,15 @@ export interface DeckSource {
      * de-emphasised). Optional; at most 160 characters.
      */
     documentLabel?: string;
+    /**
+     * The collection the document belongs to, by a human name ("#launch-planning"):
+     * when the Sources slide would spill onto a second page, sources sharing a
+     * group collapse into one row naming the group. Without it, sources of the
+     * same `documentId` collapse. Optional; at most 160 characters.
+     */
+    group?: string;
+    /** Who wrote the cited document or message; a collapsed Sources row names its authors. Optional; at most 80 characters. */
+    author?: string;
 }
 /** `stacked-bar` stacks the series per label; `pie` takes one series of non-negative values, one slice per label. */
 export interface DeckChart {
@@ -275,6 +284,26 @@ export declare function assertDeckSpec(input: unknown): DeckSpec;
 export declare function parseDeckSpecJson(text: string): unknown;
 /** Every distinct document a deck cites, first-cited first — the Sources slide's content. */
 export declare function deckSources(spec: DeckSpec): DeckSource[];
+/** Rows one Sources slide holds when each row is one line; past it the slide compacts (`groupDeckSources`). */
+export declare const SOURCES_ROWS_PER_SLIDE = 8;
+/** One row of a compact Sources slide: the row as shown, and every source it stands for. */
+export interface DeckSourceGroup {
+    row: DeckSource;
+    sources: DeckSource[];
+}
+/**
+ * The compact Sources layout: sources of the same `group` (or, without one, the
+ * same `documentId`) collapse into one row, in first-cited order. A row standing
+ * for one source is that source unchanged; a collapsed row reads "N citations
+ * from Ana, Ben, Chen +2 more" and names the group (or the shared document label,
+ * or the bare document) in its document cell. Deterministic.
+ */
+export declare function groupDeckSources(sources: readonly DeckSource[]): DeckSourceGroup[];
+/**
+ * The rows a single-slide Sources renderer (SVG preview, .pptx) shows: every
+ * source while they fit `SOURCES_ROWS_PER_SLIDE`, the compact rows past it.
+ */
+export declare function sourcesSlideRows(sources: readonly DeckSource[]): DeckSource[];
 export type DeckReviseTargetField = 'title' | 'eyebrow' | 'subtitle' | 'bullets' | 'columns' | 'chart' | 'quote' | 'image' | 'notes';
 export interface DeckReviseTarget {
     field: DeckReviseTargetField;

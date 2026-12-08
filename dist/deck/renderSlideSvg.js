@@ -265,7 +265,10 @@ function renderSlideSvg(spec, index) {
     }
     if (index === spec.slides.length) {
         const sources = (0, DeckSpec_1.deckSources)(spec);
-        return frame(spec, palette, bulletsSvg(sources.map((source) => `${source.title} — ${source.documentId}${source.anchor ? `#${source.anchor}` : ''}`), palette, { x: MARGIN, y: px(theme_1.BODY_Y_IN) + 18, w: CONTENT_WIDTH }), {
+        // Past one slide's worth of rows, sources of one conversation or document share a row.
+        const rows = (0, DeckSpec_1.sourcesSlideRows)(sources);
+        const compact = rows.length < sources.length;
+        return frame(spec, palette, bulletsSvg(rows.map((source) => `${source.title} — ${compact ? source.documentLabel ?? source.documentId : `${source.documentId}${source.anchor ? `#${source.anchor}` : ''}`}`), palette, { x: MARGIN, y: px(theme_1.BODY_Y_IN) + 18, w: CONTENT_WIDTH }), {
             eyebrow: 'Grounded in',
             title: theme_1.SOURCES_SLIDE_TITLE,
             titleSize: 28,

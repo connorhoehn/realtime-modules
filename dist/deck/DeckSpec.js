@@ -4,7 +4,7 @@
 // package is queued in docs/ui-components-queue.md — do not fork behaviour here.
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.MAX_PERSON_ROLE_CHARS = exports.MAX_PERSON_NAME_CHARS = exports.MAX_PEOPLE = exports.MIN_PEOPLE = exports.MAX_MATRIX_AXIS_CHARS = exports.MAX_PROCESS_STEPS = exports.MIN_PROCESS_STEPS = exports.MAX_CARDS = exports.MIN_CARDS = exports.MAX_ITEM_TEXT_CHARS = exports.MAX_ITEM_TITLE_CHARS = exports.MAX_CONTACT_CHARS = exports.MAX_NEXT_STEP_CHARS = exports.MAX_NEXT_STEPS = exports.MAX_CLOSING_LINE_CHARS = exports.MAX_AGENDA_ITEM_CHARS = exports.MAX_AGENDA_ITEMS = exports.MAX_TIMELINE_DETAIL_CHARS = exports.MAX_TIMELINE_LABEL_CHARS = exports.MAX_TIMELINE_DATE_CHARS = exports.MAX_TIMELINE_STEPS = exports.MIN_TIMELINE_STEPS = exports.MAX_VERDICT_CHARS = exports.MAX_COMPARISON_TITLE_CHARS = exports.MAX_COMPARISON_POINT_CHARS = exports.MAX_COMPARISON_POINTS = exports.MAX_TABLE_CELL_CHARS = exports.MAX_TABLE_COLUMNS = exports.MAX_TABLE_ROWS = exports.MAX_FIGURE_DELTA_CHARS = exports.MAX_FIGURE_LABEL_CHARS = exports.MAX_FIGURE_VALUE_CHARS = exports.MAX_FIGURES = exports.MIN_FIGURES = exports.MAX_PIE_SLICES = exports.MAX_SOURCES_PER_SLIDE = exports.MAX_QUOTE_CHARS = exports.MAX_CHART_SERIES = exports.MAX_CHART_LABELS = exports.MAX_NOTES_CHARS = exports.MAX_EYEBROW_CHARS = exports.MAX_SUBTITLE_CHARS = exports.MAX_TITLE_CHARS = exports.MAX_BULLET_CHARS = exports.MAX_BULLETS_PER_SLIDE = exports.MAX_SLIDES = exports.DECK_DECORATION_PLACEMENTS = exports.DECK_EMPHASES = exports.DECK_THEME_RULE = exports.THEME_REF_PATTERN = void 0;
-exports.REVISE_TARGET_FIELDS = exports.SLIDE_ID_PATTERN = exports.MAX_STORY_BULLETS = exports.MAX_ASSET_ID_CHARS = exports.MAX_IMAGE_URL_CHARS = exports.MAX_FUNNEL_DETAIL_CHARS = exports.MAX_FUNNEL_LABEL_CHARS = exports.MAX_FUNNEL_STAGES = exports.MIN_FUNNEL_STAGES = exports.MAX_PERSON_DETAIL_CHARS = void 0;
+exports.REVISE_TARGET_FIELDS = exports.SOURCES_ROWS_PER_SLIDE = exports.SLIDE_ID_PATTERN = exports.MAX_STORY_BULLETS = exports.MAX_ASSET_ID_CHARS = exports.MAX_IMAGE_URL_CHARS = exports.MAX_FUNNEL_DETAIL_CHARS = exports.MAX_FUNNEL_LABEL_CHARS = exports.MAX_FUNNEL_STAGES = exports.MIN_FUNNEL_STAGES = exports.MAX_PERSON_DETAIL_CHARS = void 0;
 exports.plainText = plainText;
 exports.textRuns = textRuns;
 exports.plainSlide = plainSlide;
@@ -13,6 +13,8 @@ exports.validateDeckSpec = validateDeckSpec;
 exports.assertDeckSpec = assertDeckSpec;
 exports.parseDeckSpecJson = parseDeckSpecJson;
 exports.deckSources = deckSources;
+exports.groupDeckSources = groupDeckSources;
+exports.sourcesSlideRows = sourcesSlideRows;
 exports.validateReviseTarget = validateReviseTarget;
 exports.describeReviseTarget = describeReviseTarget;
 // The contract a model answers with when it drafts a presentation, and the
@@ -127,7 +129,7 @@ const SLIDE_KEYS = new Set([
     'figures', 'table', 'comparison', 'timeline', 'agenda', 'closing', 'items', 'matrix', 'people', 'funnel', 'decoration', 'notes', 'sources',
 ]);
 const THEME_REF_KEYS = new Set(['ref']);
-const SOURCE_KEYS = new Set(['documentId', 'anchor', 'title', 'documentLabel']);
+const SOURCE_KEYS = new Set(['documentId', 'anchor', 'title', 'documentLabel', 'group', 'author']);
 const CHART_KEYS = new Set(['kind', 'labels', 'series']);
 const CHART_KINDS = new Set(['bar', 'line', 'stacked-bar', 'pie']);
 const SERIES_KEYS = new Set(['name', 'values']);
@@ -952,6 +954,8 @@ function validateSources(raw, at, errors) {
         const title = clean(entry.title);
         const anchor = clean(entry.anchor);
         const documentLabel = clean(entry.documentLabel);
+        const group = clean(entry.group);
+        const author = clean(entry.author);
         if (!documentId) {
             errors.push(`${where}.documentId: required`);
             return;
@@ -965,6 +969,8 @@ function validateSources(raw, at, errors) {
             ...(anchor ? { anchor: anchor.slice(0, 120) } : {}),
             title: title.slice(0, 160),
             ...(documentLabel ? { documentLabel: documentLabel.slice(0, 160) } : {}),
+            ...(group ? { group: group.slice(0, 160) } : {}),
+            ...(author ? { author: author.slice(0, 80) } : {}),
         });
     });
     if (!out.length)
@@ -1013,6 +1019,52 @@ function deckSources(spec) {
         }
     }
     return [...seen.values()];
+}
+/** Rows one Sources slide holds when each row is one line; past it the slide compacts (`groupDeckSources`). */
+exports.SOURCES_ROWS_PER_SLIDE = 8;
+const AUTHORS_SHOWN = 3;
+/**
+ * The compact Sources layout: sources of the same `group` (or, without one, the
+ * same `documentId`) collapse into one row, in first-cited order. A row standing
+ * for one source is that source unchanged; a collapsed row reads "N citations
+ * from Ana, Ben, Chen +2 more" and names the group (or the shared document label,
+ * or the bare document) in its document cell. Deterministic.
+ */
+function groupDeckSources(sources) {
+    const groups = new Map();
+    for (const source of sources) {
+        const key = source.group !== undefined ? `group:${source.group}` : `doc:${source.documentId}`;
+        const members = groups.get(key);
+        if (members)
+            members.push(source);
+        else
+            groups.set(key, [source]);
+    }
+    return [...groups.values()].map((members) => {
+        const first = members[0];
+        if (members.length === 1)
+            return { row: first, sources: members };
+        const authors = [...new Set(members.map((m) => m.author).filter((a) => !!a))];
+        const named = authors.length > AUTHORS_SHOWN
+            ? `${authors.slice(0, AUTHORS_SHOWN).join(', ')} +${authors.length - AUTHORS_SHOWN} more`
+            : authors.join(', ');
+        const labels = new Set(members.map((m) => m.documentLabel));
+        const label = first.group ?? (labels.size === 1 ? first.documentLabel : undefined);
+        const row = {
+            documentId: first.documentId,
+            title: `${members.length} citations${named ? ` from ${named}` : ''}`,
+            ...(label ? { documentLabel: label } : {}),
+            ...(first.group ? { group: first.group } : {}),
+        };
+        return { row, sources: members };
+    });
+}
+/**
+ * The rows a single-slide Sources renderer (SVG preview, .pptx) shows: every
+ * source while they fit `SOURCES_ROWS_PER_SLIDE`, the compact rows past it.
+ */
+function sourcesSlideRows(sources) {
+    return sources.length > exports.SOURCES_ROWS_PER_SLIDE ? groupDeckSources(sources).map((g) => g.row) : [...sources];
 }
 exports.REVISE_TARGET_FIELDS = [
     'title', 'eyebrow', 'subtitle', 'bullets', 'columns', 'chart', 'quote', 'image', 'notes',

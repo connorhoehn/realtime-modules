@@ -210,6 +210,10 @@ async function renderPptx(spec) {
     });
     // The Sources slide: the deck saying, on the record, what it stands on.
     const sources = (0, DeckSpec_1.deckSources)(spec);
+    // Past one slide's worth of rows, sources of one conversation or document share a row;
+    // the speaker notes still list every source.
+    const rows = (0, DeckSpec_1.sourcesSlideRows)(sources);
+    const compact = rows.length < sources.length;
     const closing = pptx.addSlide({ masterName: MASTER_NAME });
     addFurniture(closing, palette, {
         eyebrow: 'Grounded in',
@@ -217,8 +221,8 @@ async function renderPptx(spec) {
         titleSize: 28,
         footer: (0, theme_1.footerText)(spec.title, total, total),
     });
-    closing.addText(sources.map((source) => ({
-        text: citationLine(source),
+    closing.addText(rows.map((source) => ({
+        text: compact ? `${source.title} — ${source.documentLabel ?? source.documentId}` : citationLine(source),
         options: { bullet: { code: '2022' }, breakLine: true },
     })), {
         x: theme_1.MARGIN_IN, y: theme_1.BODY_Y_IN, w: theme_1.CONTENT_WIDTH_IN, h: theme_1.BODY_HEIGHT_IN,
