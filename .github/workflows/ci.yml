@@ -22,8 +22,11 @@ concurrency:
 # access token with read access to the dependency repositories is required:
 # a classic PAT with the `repo` scope from an account that can read them,
 # stored as the GH_PACKAGES_TOKEN secret (repository or organisation level).
-# The install action (.github/actions/install) uses it for npm ci and then
-# removes it from the git config.
+# Prefer a fine-grained token limited to Contents: read on those repositories;
+# a classic `repo` token can also write to every repository its account can.
+# The install action (.github/actions/install) uses it only for npm ci, which
+# runs with install scripts off (so no package code can read it from the git
+# config), and then removes it from the git config.
 
 jobs:
   checks:

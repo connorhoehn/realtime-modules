@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+No shipped code changed; CI and notes only.
+
+- **CI install**: `npm ci` (in `.github/actions/install`) runs with install scripts off and is retried with backoff. 0.161.0's "Typecheck, lint and contract" job failed inside `npm ci`: preparing the github: dependency distributed-core ran a nested `npm install` that compiled its devDependency lz4 with node-gyp, and the compile failed on the Node 22.23.5 headers ("'StackTrace' has not been declared") in that one job while the seven other jobs of the same run, on the same Node, passed. So it was flaky rather than a broken dependency, but nothing here needs lz4. `npm_config_ignore_scripts` is set in the step's environment because only the environment reaches npm's nested git-dependency installs. It also means no package's install script runs while the dependency token is in the git config. The github: dependencies track their `dist/`, so skipping their `prepare` loses nothing.
+- **Breaking-change notes added** to 0.160.0 and 0.160.1 below: they changed what `userId`, `localParticipantId` and `activeSpeakerId` on the dock props mean.
+- **A viewer on two devices** (G-R3): since 0.160.1 both seats of one person carry the same `userId`, and `localParticipantId` is that user id. `conversationCallDockProps` passes both seats through with `isLocal` true only on this device's seat (new test: "the viewer seated on two devices", `conversationCallDockProps.test.tsx`). ui-components' `CallDock` before 2.562.1 dropped every seat whose `userId` matched `localParticipantId` except the first, so the viewer's other device had no tile. Use ui-components 2.562.1 or later with 0.160.1 or later.
+
 ## 0.162.0 — 2026-12-08
 
 Bullets slides look designed in every deck style, and a Sources list a few rows past one page stays on one slide (ledger K-1, W-13).
@@ -20,12 +28,16 @@ A deck that quotes many messages keeps one Sources slide (ledger CO-7). The Sour
 
 ## 0.160.1 — 2026-12-08
 
+**BREAKING (in a patch release):** `ConversationCallDockProps.localParticipantId` is now the viewer's user id, not the viewer's media participant id, and `activeSpeakerId` is the speaker's user id, not their media participant id. A host that compares either with `participants[].id` (the seat id) or with a media id no longer matches anything. Compare them with `participants[].userId` instead, and find the viewer's own seat with `participants[].isLocal` (one person on two devices has two seats with the same `userId`). A dock from ui-components needs 2.562.1 or later to draw both of those seats.
+
 The viewer's own tile reads "You" again. 0.160.0 moved a dock tile's `userId` to the person's user id, but `localParticipantId` stayed the media id; ui-components' tile row picks "You" as the tile whose `userId` equals `localParticipantId` and draws every other tile as remote, so in a call with media the viewer's tile showed as a remote "Vera Green, muted" (found by the portal's meeting-assistant walk, step G1).
 
 - `conversationCallDockProps`: `localParticipantId` is the viewer's user id, and `activeSpeakerId` goes out as the speaker's user id (a speaker measured by media id maps to its person), still never the viewer.
 - Tests: `conversationCallDockProps.test.tsx` gains "a three-person gallery marks exactly the viewer's tile local, matched by user id (G1)" (with M-10's ring placeholder still matched by user id) and a speaker-by-media-id case; the hook test expects `localParticipantId: 'u-alice'`.
 
 ## 0.160.0 — 2026-12-08
+
+**BREAKING (in a minor release):** `ConversationCallDockParticipant.userId` is now the person's user id; it was the media participant id (`<userId>-<stamp>`). A host that read the media id from `userId` must read the new `mediaParticipantId` instead; one that passed `userId` to a `*For(userId)` lookup keyed by user id now gets matches. This release left `localParticipantId` as the media id, so ui-components drew the viewer's own tile as a remote person; skip 0.160.0 and take 0.160.1 or later, which carries the second half of this change.
 
 A dock tile's `userId` is the person's user id, and a call whose last two sockets drop together waits for them; the client hook learns after a reconnect whether its call is still on. From the agent-portal ledger (M-10, D-9).
 

@@ -109,13 +109,44 @@ describe('conversationCallDockProps', () => {
   // ui-components' tile row (CallDock) takes the tile whose userId equals
   // localParticipantId as "You" and draws every other tile as remote; its
   // ring placeholders skip an invitee whose user id already has a tile.
+  // ui-components' CallDock (2.562.1): "You" is the seat marked isLocal (else
+  // the first whose userId is localParticipantId); every other seat is a tile,
+  // the viewer's other devices included.
   const tileRow = (d: NonNullable<ReturnType<typeof conversationCallDockProps>>) => {
-    const local = d.participants.find((p) => p.userId === d.localParticipantId) ?? null;
+    const local =
+      d.participants.find((p) => p.isLocal && p.userId === d.localParticipantId) ??
+      d.participants.find((p) => p.userId === d.localParticipantId) ??
+      null;
     return [
       ...(local ? [{ id: local.userId, isLocal: true }] : []),
-      ...d.participants.filter((p) => p.userId !== d.localParticipantId).map((p) => ({ id: p.userId, isLocal: false })),
+      ...d.participants.filter((p) => p !== local).map((p) => ({ id: p.userId, isLocal: false })),
     ];
   };
+
+  it('the viewer seated on two devices: both seats go out with one user id, only this device is isLocal (G-R3)', () => {
+    const d = conversationCallDockProps(state({
+      call: {
+        participants: [
+          person({ id: 'u-vera-171', userId: 'u-vera', participantId: 'u-vera-171', displayName: 'Vera Green', isLocal: false, cameraOn: false }),
+          person({ id: 'u-vera-172', userId: 'u-vera', participantId: 'u-vera-172', displayName: 'Vera Green', isLocal: true }),
+          person({ id: 'u-ana-173', userId: 'u-ana', participantId: 'u-ana-173', displayName: 'Ana Ruiz' }),
+        ],
+        participantCount: 3,
+      },
+    }), ui)!;
+    expect(d.localParticipantId).toBe('u-vera');
+    expect(d.participants.map((p) => [p.id, p.userId, p.isLocal])).toEqual([
+      ['u-vera-171', 'u-vera', false],
+      ['u-vera-172', 'u-vera', true],
+      ['u-ana-173', 'u-ana', false],
+    ]);
+    // Three tiles: this device is You, the other device and Ana are remote.
+    expect(tileRow(d)).toEqual([
+      { id: 'u-vera', isLocal: true },
+      { id: 'u-vera', isLocal: false },
+      { id: 'u-ana', isLocal: false },
+    ]);
+  });
 
   it('a three-person gallery marks exactly the viewer\'s tile local, matched by user id (G1)', () => {
     const d = conversationCallDockProps(state({

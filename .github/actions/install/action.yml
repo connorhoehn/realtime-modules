@@ -35,11 +35,45 @@ runs:
       with:
         node-version: 22
         cache: npm
+    # npm ci with no install scripts, retried with backoff.
+    #
+    # npm_config_ignore_scripts is set in the environment, not passed as
+    # --ignore-scripts, because npm prepares each github: dependency (for
+    # example distributed-core) by running a nested `npm install` in a fresh
+    # clone, and only the environment reaches that nested install. That matters
+    # twice:
+    # - The rewritten git URLs above embed the dependency token, so any
+    #   install script of any package (ours or a transitive one) could read it
+    #   from the global git config while npm ci runs. With scripts off, no
+    #   package code runs during the install.
+    # - The 0.161.0 run failed here: preparing distributed-core installed its
+    #   devDependency lz4 and compiled it with node-gyp, and the compile broke
+    #   on the node headers ("'StackTrace' has not been declared") in one job
+    #   while seven others on the same Node 22.23.5 passed. The exact cause
+    #   was not pinned down (one guess is node-gyp's header download racing
+    #   between parallel nested installs); with scripts off nothing compiles,
+    #   and nothing here needs lz4.
+    # Nothing in this build needs an install script: the github: dependencies
+    # track their dist/ (their prepare is `test -f dist/... || npm run build`),
+    # esbuild and unrs-resolver take their binaries from platform packages,
+    # and the rest (protobufjs, @scarf/scarf, fsevents) are notices or macOS-only.
+    # The retry covers network failures fetching the git dependencies.
     - name: npm ci
       id: npm-ci
       shell: bash
       continue-on-error: true
-      run: npm ci
+      env:
+        npm_config_ignore_scripts: "true"
+      run: |
+        for attempt in 1 2 3; do
+          if npm ci --no-audit --no-fund; then exit 0; fi
+          if [ "$attempt" = 3 ]; then break; fi
+          delay=$((attempt * attempt * 15))
+          echo "::warning::npm ci attempt $attempt failed; retrying in ${delay}s"
+          rm -rf node_modules
+          sleep "$delay"
+        done
+        exit 1
     # The token is needed only to fetch the github: dependencies. Remove the
     # rewritten URLs (they embed it) right after the install, whatever its
     # outcome, so the typecheck, the build, the tests and any later dependency
