@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-No shipped code changed; CI and notes only.
+- **MediaStore** (`./fileupload`, additive): a content-addressed store for media and model files. `FolderMediaStore` is its folder backend: `put` (stream or buffer, hashed while streaming, one object per sha256, optional `maxBytes` and MIME `type`), `stat`, `open` with an inclusive byte range, `url` (the host's route, `/media/<sha256>` by default; the interface allows a signed URL later), `list` by logical-key prefix, `link` and `resolve` (logical key to sha256). `createMediaHandler(store)` is a framework-free `(req, res, sha256?)` handler serving GET/HEAD with `Range` (200, 206, 416), `Accept-Ranges`, the stored `Content-Type`, an ETag of the sha256 and an immutable cache header. No cloud backend ships (no cloud SDK); the interface comment maps one. `FileBlobStore` and `FileUploadService` are unchanged.
+
+Otherwise no shipped code changed; CI and notes only.
 
 - **CI install**: `npm ci` (in `.github/actions/install`) runs with install scripts off and is retried with backoff. 0.161.0's "Typecheck, lint and contract" job failed inside `npm ci`: preparing the github: dependency distributed-core ran a nested `npm install` that compiled its devDependency lz4 with node-gyp, and the compile failed on the Node 22.23.5 headers ("'StackTrace' has not been declared") in that one job while the seven other jobs of the same run, on the same Node, passed. So it was flaky rather than a broken dependency, but nothing here needs lz4. `npm_config_ignore_scripts` is set in the step's environment because only the environment reaches npm's nested git-dependency installs. It also means no package's install script runs while the dependency token is in the git config. The github: dependencies track their `dist/`, so skipping their `prepare` loses nothing.
 - **Breaking-change notes added** to 0.160.0 and 0.160.1 below: they changed what `userId`, `localParticipantId` and `activeSpeakerId` on the dock props mean.
