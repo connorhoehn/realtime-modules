@@ -120,6 +120,41 @@ character who holds facts two or three `deflections` for everything else.
 and `agent` with a `model` and a `gate`, the files that must exist before the
 agent may do anything but write them.
 
+**Visits.** A character can come into the round, raise a few points, answer what
+they are asked and leave. That is an event with `"does": "visit"`, `who`, and
+`"mode": "cue"`: once it is due it waits until the lead lets them in.
+
+```json
+{
+  "id": "rosa-visits", "when": { "after": "rosa-calls", "minutes": 8 }, "who": "rosa", "does": "visit", "mode": "cue", "required": true,
+  "visit": {
+    "title": "Rosa comes by", "reason": "She wants a date she can give her guests",
+    "opens": "Have you got a minute? It is about Saturday.",
+    "points": [
+      { "id": "date", "point": "She needs one date", "stored": "What date do I give my guests?" },
+      { "id": "again", "point": "Will it happen again", "stored": "And how do I know this will not happen next month?" }
+    ],
+    "closes": "Good, that helps. Thank you.", "maxLines": 5
+  }
+}
+```
+
+Two to four points, the same for everyone who plays the pack. A host may write
+the words as they are needed; the stored ones are for when it does not, so each
+must make sense with nothing else around it. A line is at most 200 characters.
+`"needs": "release"` keeps a visit back until a release has run. A character's
+`intro` is their one sentence when the team is introduced, and `voice.live` is
+the voice for words nobody recorded.
+
+**Stages** are the round's parts for the panel's run sheet, in an optional
+`stages.json`: `[{ "id": "testing", "title": "Testing", "at": 14 }]`. A visit
+belongs to the stage its minute falls in, or to the one it names in `stage`.
+
+**A release** is an optional `release.json`: the workspace `file` the participant
+releases, the function it `provides`, what they are told (`says`), and the
+`check` script that tries it on the files in `on`, within `seconds`. The script
+and its files are the panel's, so they are kept outside `assets/`.
+
 **The assistant** in the round, when the host has one, does small pieces of work
 that somebody asks it for: a chart, a sorted table. The panel may always ask.
 The participant may only when `pack.json` says so, with
@@ -153,7 +188,7 @@ for an editor or a model; `properties.cast` is the part for `cast.json`, and so 
 files, so hash those too and pass them in. A changed CSV is then a changed pack:
 
 ```ts
-const contentHashes = Object.fromEntries(packContentPaths(pack).map((path) => [path, sha256(readFileSync(join(folder, path)))]));
+const contentHashes = Object.fromEntries(packFilePaths(pack).map((path) => [path, sha256(readFileSync(join(folder, path)))]));
 const hash = packHash(pack, contentHashes);
 ```
 
@@ -183,6 +218,15 @@ send(participantView(pack, state));                                       // the
 - **Two servers.** Both may write a firing down; the first counts. Before
   speaking a line, read the state again and act only when the event's
   `settled.seq` is your own entry's.
+- **Visits.** `let-in` brings a visitor in, `later` puts them off, `skip` leaves
+  them out. While somebody is in (`state.here`), `steer` tells them what to press
+  on and `thank` sends them off. `introduce` has the team say who they are, and
+  the participant may `ask-in` a character. One character is in at a time. The
+  host writes `cast.said` and `cast.left`; what comes `after` a visit counts from
+  when they left.
+- **Releases.** The host writes `release.made` when the participant releases and
+  `release.ran` with the check's result. `participantView` gives the versions and
+  why one did not start, never the numbers.
 - **Holds.** `hold` with an event stops that event; `hold` with `"all"` stops the
   round's clock. `release` alone ends the round's hold, and an event held by
   itself is released by name.

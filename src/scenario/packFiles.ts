@@ -16,7 +16,9 @@ export const PART_FILES: readonly PartFile[] = [
   { file: 'cast.json', part: 'cast' },
   { file: 'facts.json', part: 'facts' },
   { file: 'events.json', part: 'events' },
+  { file: 'stages.json', part: 'stages', optional: true },
   { file: 'workspace.json', part: 'workspace', optional: true },
+  { file: 'release.json', part: 'release', optional: true },
   { file: 'flaws.json', part: 'panelOnly.flaws' },
   { file: 'rubric.json', part: 'panelOnly.rubric' },
 ];
@@ -27,4 +29,10 @@ export const PACK_FILE = 'pack.json';
 export function packContentPaths(pack: ScenarioPack): string[] {
   const paths = [...pack.assets, ...(pack.workspace?.files ?? [])].map((file) => file.path);
   return [...new Set(paths)].sort();
+}
+
+/** Every file of the folder the pack names, each once: the participant's, and the panel's own that try a release. */
+export function packFilePaths(pack: ScenarioPack): string[] {
+  const { release } = pack;
+  return [...new Set([...packContentPaths(pack), ...(release ? [release.check, ...release.on] : [])])].sort();
 }

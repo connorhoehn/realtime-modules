@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **`./scenario`: characters who come in.** An event can be a `visit`: a character joins, raises two to four points, answers and leaves. It waits for the lead (`let-in`, `later`, `skip`, `steer`, `thank`), and one character is in the room at a time. `introduce` has the team say who they are, and the participant may `ask-in` a character. New log entries `cast.introduced`, `cast.joined`, `cast.said`, `cast.left`, `scenario.event-later`, `scenario.steered` and `scenario.thanked`; new in `ScenarioState`: `here`, `said`, `steers`, `introduced`, `introductions`, and `visit` on an event, whose status is then `pending`, `waiting`, `in`, `left` or `skipped`.
+- **`./scenario`: stages and releases.** Optional `stages.json` and `release.json`. `release.made` and `release.ran` are entries, `ScenarioState.releases` has what came of them, and `releaseResult` reads what a check script printed. `packFilePaths` lists every file a pack names, the check's included; `packHash` now asks for the hashes of those.
+- **`participantView`** gains `inRoom`, `said`, `introduced`, `release` and `releases`, and holds no visit, point or number. Pages that build it by hand add the new fields. A pack without any of this plays, and hashes, as before.
+
 ## 0.166.0 — 2026-12-22
 
 - **`./scenario`: a teammate who does not know is on the record.** `ScenarioState.deflections` lists each time somebody said they do not know, with its moment, and `participantView(...).deflections` gives the participant the words that were said to them. Before, only the voice said it, so without one it reached nobody. Pages that build either object by hand add the new list.

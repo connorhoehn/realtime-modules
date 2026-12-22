@@ -1,0 +1,9 @@
+{
+  "id": "release-drill",
+  "version": "1",
+  "title": "Ship a small filter",
+  "minutes": 60,
+  "surfaces": ["workspace"],
+  "competencies": [{ "id": "releasing", "name": "Lives with what they release" }],
+  "assets": []
+}

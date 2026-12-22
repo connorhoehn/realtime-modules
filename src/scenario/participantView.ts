@@ -48,6 +48,23 @@ export interface ParticipantDeflection {
   text: string;
 }
 
+/** Something a character said while they were in the room. */
+export interface ParticipantLine {
+  castId: CastId;
+  at: number;
+  text: string;
+}
+
+/** One version the participant released. How it did is for whoever tried it to say. */
+export interface ParticipantRelease {
+  version: number;
+  at: number;
+  /** Missing until it was tried. */
+  started?: boolean;
+  /** Why it did not start, in one line. */
+  problem?: string;
+}
+
 export interface ParticipantScenario {
   id: string;
   title: string;
@@ -68,6 +85,16 @@ export interface ParticipantScenario {
   events: ParticipantEvent[];
   facts: ParticipantFact[];
   deflections: ParticipantDeflection[];
+  /** Which characters are in the room now. */
+  inRoom: { castId: CastId; since: number }[];
+  /** What they said while they were in, in order. */
+  said: ParticipantLine[];
+  /** Whether the team has been introduced. */
+  introduced: boolean;
+  /** What there is to release, when the round has it. */
+  release?: { file: string; provides: string; says: string };
+  /** In the order they were made. */
+  releases: ParticipantRelease[];
 }
 
 export function participantView(pack: ScenarioPack, state: ScenarioState): ParticipantScenario {
@@ -109,5 +136,15 @@ export function participantView(pack: ScenarioPack, state: ScenarioState): Parti
       const text = pack.cast.find(({ id }) => id === castId)?.deflections[index];
       return text === undefined ? [] : [{ castId, at: said.at, text }];
     }),
+    inRoom: state.here ? [{ castId: state.here.castId, since: state.here.since.at }] : [],
+    said: state.said.map(({ castId, text, said }) => ({ castId, at: said.at, text })),
+    introduced: state.introduced !== undefined,
+    ...(begun && pack.release ? { release: { file: pack.release.file, provides: pack.release.provides, says: pack.release.says } } : {}),
+    releases: state.releases.map(({ version, made, ok, problem }) => ({
+      version,
+      at: made.at,
+      ...(ok === undefined ? {} : { started: ok }),
+      ...(ok === false && problem !== undefined ? { problem } : {}),
+    })),
   };
 }

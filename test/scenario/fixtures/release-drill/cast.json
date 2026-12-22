@@ -1,0 +1,12 @@
+[
+  {
+    "id": "odile", "name": "Odile Marsh", "role": "Tests what the team makes", "side": "team", "portrait": "odile.jpg",
+    "voice": { "speaker": "Serena", "live": { "voice": "marin", "style": "Dry, unhurried." } },
+    "intro": "I am Odile, I test what you make.",
+    "deflections": ["I would have to look that up."]
+  },
+  {
+    "id": "pavel", "name": "Pavel Lind", "role": "Runs the servers", "side": "team", "portrait": "pavel.jpg",
+    "voice": { "speaker": "Ryan" }, "intro": "Pavel here, I keep things running.", "deflections": ["No idea, sorry."]
+  }
+]

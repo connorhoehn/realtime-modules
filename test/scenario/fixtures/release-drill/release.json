@@ -1,0 +1,1 @@
+{ "file": "filter.ipynb", "provides": "is_circular", "says": "Define is_circular(letter). It returns True for a circular.", "check": "release/check.py", "on": ["release/week.csv"], "seconds": 60 }

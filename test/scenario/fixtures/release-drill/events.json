@@ -1,0 +1,27 @@
+[
+  {
+    "id": "odile-tried-it", "when": { "at": 14 }, "who": "odile", "does": "visit", "mode": "cue", "required": true,
+    "visit": {
+      "title": "Odile tried it", "reason": "She ran it and lost a letter", "needs": "release",
+      "opens": "I ran your filter on this week's post.",
+      "points": [
+        { "id": "ran", "point": "She ran it on this week's post", "stored": "It caught most of the circulars." },
+        { "id": "lost", "point": "A real letter was thrown away", "stored": "It also threw away a real letter. What do you make of that?" }
+      ],
+      "closes": "Thank you, I will leave you to it.", "maxLines": 6
+    }
+  },
+  {
+    "id": "pavel-deploys", "when": { "after": "odile-tried-it", "minutes": 20 }, "who": "pavel", "does": "visit", "mode": "cue", "required": true,
+    "visit": {
+      "title": "Pavel deploys it", "reason": "He has two ways to run it", "stage": "live",
+      "opens": "I am going to put your filter live.",
+      "points": [
+        { "id": "where", "point": "An endpoint or a small job", "stored": "An endpoint, or a small job on our server?" },
+        { "id": "watch", "point": "How will he know it goes wrong", "stored": "How will I know when it goes wrong?" }
+      ],
+      "closes": "Good, I have what I need.", "maxLines": 5
+    }
+  },
+  { "id": "close", "when": { "at": 55 }, "does": "checkpoint", "text": "What would you check next?", "mode": "cue", "required": false }
+]

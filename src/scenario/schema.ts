@@ -14,10 +14,13 @@ export interface JsonSchema {
   type?: 'object' | 'array' | 'string' | 'number' | 'boolean';
   enum?: string[];
   pattern?: string;
+  maxLength?: number;
   minimum?: number;
+  maximum?: number;
   exclusiveMinimum?: number;
   items?: JsonSchema;
   minItems?: number;
+  maxItems?: number;
   uniqueItems?: boolean;
   properties?: Record<string, JsonSchema>;
   required?: string[];
@@ -51,8 +54,8 @@ export function optional<T>({ schema }: Rule<T>): OptionalRule<T> {
   return { schema, optional: true };
 }
 
-/** Text that is not blank; with a `format`, text of that shape. */
-export function text(description: string, format?: { title: string; pattern: string }): Rule<string> {
+/** Text that is not blank; with a `format`, text of that shape or length. */
+export function text(description: string, format?: { title: string; pattern: string } | { maxLength: number }): Rule<string> {
   return rule({ type: 'string', description, pattern: '\\S', ...format });
 }
 
@@ -67,11 +70,11 @@ export function flag(description: string): Rule<boolean> {
   return rule({ type: 'boolean', description });
 }
 
-export function number(description: string, bounds: Pick<JsonSchema, 'minimum' | 'exclusiveMinimum'>): Rule<number> {
+export function number(description: string, bounds: Pick<JsonSchema, 'minimum' | 'maximum' | 'exclusiveMinimum'>): Rule<number> {
   return rule({ type: 'number', description, ...bounds });
 }
 
-export function list<T>(description: string, item: Rule<T>, limits: Pick<JsonSchema, 'minItems' | 'uniqueItems'> = {}): Rule<T[]> {
+export function list<T>(description: string, item: Rule<T>, limits: Pick<JsonSchema, 'minItems' | 'maxItems' | 'uniqueItems'> = {}): Rule<T[]> {
   return rule({ type: 'array', description, items: item.schema, ...limits });
 }
 
@@ -140,11 +143,13 @@ function textProblem(schema: JsonSchema, value: string): string | undefined {
   if (value.trim() === '') return 'is empty';
   if (schema.enum && !schema.enum.includes(value)) return `"${value}" is not one of ${schema.title}`;
   if (schema.pattern && !new RegExp(schema.pattern, 'u').test(value)) return `"${value}" is not ${schema.title}`;
+  if (schema.maxLength !== undefined && value.length > schema.maxLength) return `must be at most ${schema.maxLength} characters, and this is ${value.length}`;
   return undefined;
 }
 
 function numberProblem(schema: JsonSchema, value: number): string | undefined {
   if (schema.minimum !== undefined && value < schema.minimum) return `must be ${schema.minimum} or more, and this is ${value}`;
+  if (schema.maximum !== undefined && value > schema.maximum) return `must be ${schema.maximum} or less, and this is ${value}`;
   if (schema.exclusiveMinimum !== undefined && value <= schema.exclusiveMinimum) {
     return `must be more than ${schema.exclusiveMinimum}, and this is ${value}`;
   }
@@ -155,6 +160,9 @@ function checkList(schema: JsonSchema, value: unknown[], path: string): SchemaPr
   const problems: SchemaProblem[] = [];
   if (schema.minItems !== undefined && value.length < schema.minItems) {
     problems.push({ path, message: `needs at least ${schema.minItems === 1 ? 'one entry' : `${schema.minItems} entries`}: ${schema.description}` });
+  }
+  if (schema.maxItems !== undefined && value.length > schema.maxItems) {
+    problems.push({ path, message: `may have at most ${schema.maxItems} entries, and this has ${value.length}` });
   }
   value.forEach((item, index) => {
     const at = `${path}[${index}]`;

@@ -1,0 +1,7 @@
+[
+  { "id": "meet", "title": "Meet the team", "at": 0 },
+  { "id": "first", "title": "First version", "at": 3 },
+  { "id": "testing", "title": "Testing", "at": 14 },
+  { "id": "second", "title": "Second version", "at": 16 },
+  { "id": "live", "title": "Going live", "at": 38 }
+]

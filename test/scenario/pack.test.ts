@@ -64,7 +64,7 @@ describe('validatePack', () => {
     ['a line nobody says', (pack) => { delete pack.events[0].who; },
       ['events[0].who is missing, and "does": "say" needs it: the id of the character who does it (in "open")']],
     ['a field with a slip in its name', (pack) => { pack.cast[1].portrait_url = 'x'; },
-      ['cast[1].portrait_url is not a field here; the fields are id, name, role, side, portrait, voice, deflections (in "tom")']],
+      ['cast[1].portrait_url is not a field here; the fields are id, name, role, side, portrait, voice, intro, deflections (in "tom")']],
     ['a word that is not a choice', (pack) => { pack.events[4].mode = 'manual'; },
       ['events[4].mode "manual" is not one of "auto" (the clock), "cue" (the lead, once it is due) (in "close")']],
     ['a version that is a number', (pack) => { pack.version = 1; }, ['version must be text in quotes, and this is a number']],

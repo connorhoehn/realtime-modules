@@ -217,7 +217,7 @@ describe('facts and deflections', () => {
       return round.log.at(-1)?.data?.index;
     });
     expect(said).toEqual([0, 1, 0]);
-    expect(round.state.cast).toEqual([{ castId: 'ines', nextDeflection: 1 }, { castId: 'tom' }]);
+    expect(round.state.cast).toEqual([{ castId: 'ines', name: 'Ines', nextDeflection: 1 }, { castId: 'tom', name: 'Tom' }]);
   });
 
   it('keeps each time somebody said they do not know, with its moment and who asked for it', () => {

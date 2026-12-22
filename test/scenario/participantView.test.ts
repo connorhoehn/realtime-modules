@@ -73,6 +73,7 @@ it('gives no head start, and hides a hold on one event but not on the round', ()
   expect(participantView(round.pack, round.state)).toEqual({
     id: 'steering-rehearsal', title: 'Rehearse the steering meeting', status: 'waiting', minutes: 30, minutesLeft: 30, at: START,
     surfaces: ['deck', 'notes'], cast: [], assets: [], events: [], facts: [], deflections: [],
+    inRoom: [], said: [], introduced: false, releases: [],
   });
   round.command({ type: 'start' });
   const free = participantView(round.pack, round.state);

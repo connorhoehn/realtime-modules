@@ -4,7 +4,8 @@
 // `validatePack.ts`.
 
 import type {
-  CastMember, PackAgent, PackAsset, PackAssistant, PackCompetency, PackEvent, PackFact, PackFlaw, PackRubric, PackWorkspace, ScenarioPack,
+  CastMember, PackAgent, PackAsset, PackAssistant, PackCompetency, PackEvent, PackFact, PackFlaw, PackLiveVoice, PackPoint, PackRelease, PackRubric,
+  PackStage, PackVisit, PackWorkspace, ScenarioPack,
 } from './ScenarioPack';
 import { choice, either, flag, list, number, object, optional, text, type JsonSchema, type Rule } from './schema';
 
@@ -29,6 +30,16 @@ const ASSET_PATH = {
   pattern: `^${INSIDE}assets/${SEGMENTS}`,
 };
 
+/** The check and what it reads are not the participant's, so they stay out of the folder that is. */
+const PANEL_PATH = {
+  title: `a file in the pack's folder and outside its assets, written like "release/check.py": ${NO_WAY_OUT}`,
+  pattern: `^(?!assets/)${INSIDE}${SEGMENTS}`,
+};
+
+/** What a character says in one go. Longer than this is a speech, and nobody can answer it. */
+export const MAX_LINE_CHARS = 200;
+const line = (description: string): Rule<string> => text(description, { maxLength: MAX_LINE_CHARS });
+
 const id = (what: string): Rule<string> => text(`the id of ${what}`, ID);
 const assetPath = text('where the file is, in the pack\'s folder', ASSET_PATH);
 
@@ -46,7 +57,12 @@ const castMember = object<CastMember>('one character', {
   voice: object<CastMember['voice']>('the voice their lines are spoken in, for example { "speaker": "Serena" }', {
     speaker: text('the name of a voice the host can speak with'),
     instruct: optional(text('how the voice should sound')),
+    live: optional(object<PackLiveVoice>('the voice for words that were not recorded', {
+      voice: text('a voice the host\'s speech service has'),
+      style: optional(text('how it should sound')),
+    })),
   }),
+  intro: optional(line('who they are and what they do, in one sentence, for when the team is introduced')),
   deflections: list('stored ways of saying "I don\'t know that", used in turn', text('one of these ways')),
 });
 
@@ -71,6 +87,21 @@ const fact = object<PackFact>('one thing a character knows', {
 
 const minutes = (description: string): Rule<number> => number(description, { minimum: 0 });
 
+const visit = object<PackVisit>('why they come in, and what they have to raise', {
+  title: text('what the panel calls it, in a few words'),
+  reason: text('why they want to join, in one line for the lead'),
+  needs: optional(choice('what has to have happened first', { release: 'a release has run' })),
+  stage: optional(id('the stage it belongs to')),
+  opens: line('the stored first line'),
+  points: list('what must be said or asked, in order', object<PackPoint>('one point', {
+    id: id('this point'),
+    point: text('what has to come across'),
+    stored: line('stored words that do it'),
+  }), { minItems: 2, maxItems: 4 }),
+  closes: line('the stored last line'),
+  maxLines: number('how many lines they may say before they leave', { minimum: 3, maximum: 8 }),
+});
+
 const event = object<PackEvent>('one event', {
   id: id('this event'),
   when: either(
@@ -89,13 +120,30 @@ const event = object<PackEvent>('one event', {
   does: choice('what happens', {
     say: 'a character says something', drop: 'a file arrives',
     ask: 'the participant is asked something', checkpoint: 'the participant shows where they are',
+    visit: 'a character joins, raises a few points and leaves',
   }),
   text: optional(text('the exact words')),
   assetId: optional(id('the file that arrives')),
   mode: choice('who fires it', { auto: 'the clock', cue: 'the lead, once it is due' }),
   required: flag('whether every round must have it to be compared with the others'),
+  visit: optional(visit),
 }, {
-  does: { say: ['who', 'text'], drop: ['assetId'], ask: ['text'], checkpoint: ['text'] },
+  does: { say: ['who', 'text'], drop: ['assetId'], ask: ['text'], checkpoint: ['text'], visit: ['who', 'visit'] },
+});
+
+const stage = object<PackStage>('one part of the round', {
+  id: id('this stage'),
+  title: text('its name, as the panel reads it'),
+  at: minutes('the minute it is planned to begin'),
+});
+
+const release = object<PackRelease>('what the participant releases, and how it is tried', {
+  file: text('the workspace file that is released', WORKSPACE_PATH),
+  provides: text('the function it must define', { title: 'a function\'s name', pattern: '^[A-Za-z_][A-Za-z0-9_]*$' }),
+  says: text('what the participant is told about it, in one sentence'),
+  check: text('the script that tries a release', PANEL_PATH),
+  on: list('the files the script reads', text('one file', PANEL_PATH)),
+  seconds: number('how long the check may take', { minimum: 1, maximum: 600 }),
 });
 
 const agent = object<PackAgent>('the AI agent the participant may use', {
@@ -151,7 +199,9 @@ export const SCENARIO_PACK_SCHEMA: JsonSchema = {
     assets: list('the files the participant gets', asset),
     facts: list('what the characters know and tell only when asked', fact),
     events: list('what happens, and when', event),
+    stages: optional(list('the round\'s parts, in order', stage)),
     workspace: optional(workspace),
+    release: optional(release),
     assistant: optional(assistant),
     panelOnly: object<ScenarioPack['panelOnly']>('what only the panel may see', {
       flaws: list('the mistakes planted in the material', flaw),

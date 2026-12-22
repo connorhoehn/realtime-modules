@@ -1,5 +1,5 @@
 import { digest } from 'lib0/hash/sha256';
-import { packContentPaths } from './packFiles';
+import { packFilePaths } from './packFiles';
 import type { ScenarioPack } from './ScenarioPack';
 
 /**
@@ -8,12 +8,12 @@ import type { ScenarioPack } from './ScenarioPack';
  * version, and refuses to play the version again once the hash differs.
  *
  * A pack names its files and does not hold them. Give `contentHashes`, from each
- * path in `packContentPaths(pack)` to a hash of that file's bytes, and a changed
+ * path in `packFilePaths(pack)` to a hash of that file's bytes, and a changed
  * file changes the pack's hash too. A path that is left out throws, because the
  * hash would then vouch for a file nobody read.
  */
 export function packHash(pack: ScenarioPack, contentHashes?: Record<string, string>): string {
-  const files = contentHashes && packContentPaths(pack).map((path) => {
+  const files = contentHashes && packFilePaths(pack).map((path) => {
     if (!Object.hasOwn(contentHashes, path)) throw new Error(`packHash: no content hash was given for "${path}"`);
     return [path, contentHashes[path]];
   });

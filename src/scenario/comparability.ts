@@ -1,8 +1,11 @@
 import type { EventId } from './ScenarioPack';
-import type { ScenarioHold, ScenarioPace, ScenarioState } from './ScenarioState';
+import type { ScenarioEventStatus, ScenarioHold, ScenarioPace, ScenarioState } from './ScenarioState';
 
 /** An event this many round minutes after its time counts as late, and as early before it. Less is the pause before a line is spoken. */
 export const LATE_AFTER_MINUTES = 1;
+
+/** A visit has been faced once somebody was let in. */
+const HAPPENED: readonly ScenarioEventStatus[] = ['fired', 'in', 'left'];
 
 export interface EventShift {
   eventId: EventId;
@@ -22,6 +25,8 @@ export interface Comparability {
   /** Events held by themselves, with each hold's length and reason. */
   held: { eventId: EventId; holds: ScenarioHold[] }[];
   skipped: { eventId: EventId; required: boolean; reason?: string }[];
+  /** Points of the visits that happened and were not raised, so this participant was not asked them. */
+  notRaised: { eventId: EventId; points: string[] }[];
   /** Times the whole round stood still. Nobody lost working time, so these make nothing late. */
   pauses: ScenarioHold[];
   paces: ScenarioPace[];
@@ -34,9 +39,9 @@ export interface Comparability {
  */
 export function comparability(state: ScenarioState): Comparability {
   const required = state.events.filter(({ event }) => event.required);
-  const notFaced = required.filter(({ status }) => status !== 'fired').map(({ event }) => event.id);
+  const notFaced = required.filter(({ status }) => !HAPPENED.includes(status)).map(({ event }) => event.id);
   const shifts = state.events.flatMap(({ event, status, settled, plannedMinute }) => (
-    status === 'fired' && settled && plannedMinute !== undefined
+    HAPPENED.includes(status) && settled && plannedMinute !== undefined
       ? [{ eventId: event.id, minutes: settled.minute - plannedMinute }]
       : []
   ));
@@ -54,6 +59,10 @@ export function comparability(state: ScenarioState): Comparability {
       required: event.required,
       ...(settled?.reason === undefined ? {} : { reason: settled.reason }),
     })),
+    notRaised: state.events.flatMap(({ event, visit, status }) => {
+      const points = HAPPENED.includes(status) ? (visit?.points ?? []).filter(({ made }) => !made).map(({ id }) => id) : [];
+      return points.length > 0 ? [{ eventId: event.id, points }] : [];
+    }),
     pauses: state.holds,
     paces: state.paces,
   };

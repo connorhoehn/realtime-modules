@@ -6,12 +6,18 @@
 // stops while the whole round is held, and runs slower or faster with the pace.
 // An `at` is the time of day, in milliseconds.
 
-import type { CastId, FactId, PackEvent } from './ScenarioPack';
+import type { CastId, EventId, FactId, PackEvent, PackStage } from './ScenarioPack';
+import type { ReleaseResult } from './releaseResult';
 import type { SessionLogActor } from './sessionLog';
 
 export type ScenarioStatus = 'waiting' | 'running' | 'held' | 'ended';
 
-export type ScenarioEventStatus = 'pending' | 'due' | 'held' | 'fired' | 'skipped';
+/**
+ * A visit has words of its own: it is `waiting` when it is due and the lead has
+ * not let them in, `in` while they are in the room, and then `left`. The other
+ * events are `due`, `held` or `fired`. Both can be `pending` or `skipped`.
+ */
+export type ScenarioEventStatus = 'pending' | 'due' | 'held' | 'fired' | 'skipped' | 'waiting' | 'in' | 'left';
 
 /** One log entry that changed the round: when, by whom, and why. */
 export interface ScenarioMoment {
@@ -44,8 +50,85 @@ export interface ScenarioEventState {
   dueMinute?: number;
   /** Holds on this event alone. A hold on the whole round is in `ScenarioState.holds`. */
   holds: ScenarioHold[];
-  /** When it fired or was skipped. */
+  /** When it fired or was skipped. For a visit, when they were let in. */
   settled?: ScenarioMoment;
+  /** Only for a visit. */
+  visit?: ScenarioVisitState;
+}
+
+export interface ScenarioVisitState {
+  /** In the pack's order. */
+  points: { id: string; made?: ScenarioMoment }[];
+  /** How many lines they have said. */
+  lines: number;
+  /** The last time the lead put it off, by how many minutes. */
+  later?: { minutes: number; set: ScenarioMoment };
+  left?: ScenarioMoment;
+}
+
+/** Why somebody is in the room: a visit of the pack, the participant (or the lead) asked for them, or the team is introduced. */
+export type ScenarioPresenceReason = 'visit' | 'asked' | 'introduction';
+
+/** Who is in the room now. One character at a time. */
+export interface ScenarioPresence {
+  castId: CastId;
+  why: ScenarioPresenceReason;
+  /** The visit they are here for. */
+  eventId?: EventId;
+  since: ScenarioMoment;
+  /** The lead thanked them: they say goodbye and leave. */
+  thanked?: ScenarioMoment;
+}
+
+/** Something a character said while they were in the room. */
+export interface ScenarioCastLine {
+  castId: CastId;
+  why: ScenarioPresenceReason;
+  eventId?: EventId;
+  text: string;
+  /** The visit's points this line made. */
+  points: string[];
+  /** Written for this moment, or the pack's own words. */
+  from: 'model' | 'stored';
+  said: ScenarioMoment;
+}
+
+/** What the lead wants a character to do. Never shown to the participant. */
+export interface ScenarioSteer {
+  castId: CastId;
+  eventId?: EventId;
+  words: string;
+  given: ScenarioMoment;
+}
+
+export interface ScenarioIntroduction {
+  castId: CastId;
+  said?: ScenarioMoment;
+}
+
+/** One version the participant released, and what came of trying it. */
+export interface ScenarioRelease {
+  version: number;
+  file: string;
+  sha: string;
+  made: ScenarioMoment;
+  ran?: ScenarioMoment;
+  /** Whether it started and the check could finish. Missing until it ran. */
+  ok?: boolean;
+  /** Panel only. */
+  result?: ReleaseResult;
+  /** Why it did not start, in one line. */
+  problem?: string;
+}
+
+/** `now` follows the clock, and waits while somebody of an earlier stage is waiting or in the room. */
+export type ScenarioStageStatus = 'ahead' | 'now' | 'past';
+
+export interface ScenarioStageState {
+  stage: PackStage;
+  status: ScenarioStageStatus;
+  /** The visits that belong to it. */
+  visits: EventId[];
 }
 
 export interface ScenarioFactState {
@@ -56,6 +139,7 @@ export interface ScenarioFactState {
 
 export interface ScenarioCastState {
   castId: CastId;
+  name: string;
   /** Which of the member's `deflections` is said next. Missing when the member has none. */
   nextDeflection?: number;
 }
@@ -98,6 +182,18 @@ export interface ScenarioState {
   cast: ScenarioCastState[];
   /** In the order they were said. */
   deflections: ScenarioDeflection[];
+  /** In the pack's order; empty when the pack has no stages. */
+  stages: ScenarioStageState[];
+  /** When the lead had the team introduced. */
+  introduced?: ScenarioMoment;
+  /** Everyone who has something to say about themselves, in the pack's order. */
+  introductions: ScenarioIntroduction[];
+  here?: ScenarioPresence;
+  /** What visitors said, in order. Lines of the pack's other events are not here. */
+  said: ScenarioCastLine[];
+  steers: ScenarioSteer[];
+  /** In the order they were made. */
+  releases: ScenarioRelease[];
   /** Holds on the whole round. */
   holds: ScenarioHold[];
   paces: ScenarioPace[];
