@@ -2,6 +2,7 @@
 
 import * as Y from 'yjs';
 import { digest } from 'lib0/hash/sha256';
+import { encodeUtf8 } from 'lib0/string';
 import { ColumnNames } from './formulaNames';
 import { firstKeys } from './rowOrder';
 import { DEFAULT_SHEET_NAME, cellKey, columnKey, rowKey, toStoredCell, type StoredColumn } from './stored';
@@ -30,7 +31,7 @@ export function seedSheet(ydoc: Y.Doc, seed: SheetSeed, name: string = DEFAULT_S
     const names = new ColumnNames(columns);
 
     const draft = new Y.Doc();
-    const hash: Uint8Array = digest(new TextEncoder().encode(JSON.stringify([name, columns, rows])));
+    const hash: Uint8Array = digest(encodeUtf8(JSON.stringify([name, columns, rows])));
     draft.clientID = new DataView(hash.buffer, hash.byteOffset).getUint32(0);
     draft.transact(() => {
         const root = draft.getMap(name);

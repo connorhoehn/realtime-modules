@@ -53,6 +53,8 @@ export const CLIENT_ENTRIES = [
     './deck/layout',
     './typed-documents',
     './work-graph',
+    './sheet',
+    './sheet/client',
 ];
 
 // Subpaths that run only in Node, and why.

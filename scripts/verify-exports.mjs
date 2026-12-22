@@ -123,6 +123,7 @@ const HOOK_SUBPATHS = [
     './client/hangout-rooms',
     './client/meeting',
     './client/pipelines',
+    './sheet/client',
 ];
 const prose = [
     readme,

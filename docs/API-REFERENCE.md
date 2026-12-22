@@ -47,6 +47,8 @@ Every key in the package `exports` map is one entry point. Import from the narro
 | `./typed-documents` | Comments, reviews, items and workflow events for documents |
 | `./work-graph` | Work-graph event, sharing and cursor contracts |
 | `./work-graph/server` | Work-graph snapshot and replay cursor issuing and verification |
+| `./sheet` | A shared spreadsheet in a Y.Doc: `openSheet`, `seedSheet`, formulas (`evaluate`), a personal sort and filter (`viewRows`) and CSV in and out; no React, browser-safe ([recipe](./recipes/shared-sheet.md)) |
+| `./sheet/client` | `useSharedSheet`: one person at that sheet, with their own undo and view and everyone else's active cell |
 | `./deck` | Slide-deck model, validation, SVG preview and `.pptx` rendering |
 | `./deck/layout` | Deck scene model and `layoutDeck` (positioned text with both paragraph forms, shapes, charts, tables, fitting findings); browser-safe, font metrics supplied by the caller |
 | `./deck/fonts` | Node only: the bundled Carlito and Liberation Sans files and their fontkit metrics (`loadBundledFonts`) |

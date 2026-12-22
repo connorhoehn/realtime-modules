@@ -112,6 +112,12 @@
       "work-graph/server": [
         "dist/work-graph/server.d.ts"
       ],
+      "sheet": [
+        "dist/sheet/index.d.ts"
+      ],
+      "sheet/client": [
+        "dist/sheet/client.d.ts"
+      ],
       "deck": [
         "dist/deck/index.d.ts"
       ],
@@ -284,6 +290,14 @@
       "types": "./dist/work-graph/server.d.ts",
       "default": "./dist/work-graph/server.js"
     },
+    "./sheet": {
+      "types": "./dist/sheet/index.d.ts",
+      "default": "./dist/sheet/index.js"
+    },
+    "./sheet/client": {
+      "types": "./dist/sheet/client.d.ts",
+      "default": "./dist/sheet/client.js"
+    },
     "./deck": {
       "types": "./dist/deck/index.d.ts",
       "default": "./dist/deck/index.js"
@@ -442,7 +456,8 @@
         "./adapters/tiptap",
         "./agent-streaming/client",
         "./client/pipelines",
-        "./client/documents"
+        "./client/documents",
+        "./sheet/client"
       ],
       "_note": "./client/ws re-exports GatewaySocketProvider, which is a React component — the subpath is Yjs-free, not React-free."
     },
