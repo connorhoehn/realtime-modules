@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **`./scenario`: a pack says whether the participant may ask the assistant for work.** `ScenarioPack.assistant?: { participantMayAsk: boolean }` (`PackAssistant`), checked by `validatePack` and `packFromFiles`, in `SCENARIO_PACK_SCHEMA`, and explained in `docs/scenario-packs.md`. A pack that leaves it out does not allow it, and its hash is what it was.
+
 ## 0.163.0 — 2026-12-22
 
 **New subpath `./scenario`**: simulated rounds as data. A scenario pack is a folder (brief, cast, files, facts, timed events, what the panel looks for), and the engine checks it and plays it. Pure and browser-safe: no I/O, timers or React.

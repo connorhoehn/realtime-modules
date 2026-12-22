@@ -4,7 +4,7 @@
 // `validatePack.ts`.
 
 import type {
-  CastMember, PackAgent, PackAsset, PackCompetency, PackEvent, PackFact, PackFlaw, PackRubric, PackWorkspace, ScenarioPack,
+  CastMember, PackAgent, PackAsset, PackAssistant, PackCompetency, PackEvent, PackFact, PackFlaw, PackRubric, PackWorkspace, ScenarioPack,
 } from './ScenarioPack';
 import { choice, either, flag, list, number, object, optional, text, type JsonSchema, type Rule } from './schema';
 
@@ -112,6 +112,10 @@ const workspace = object<PackWorkspace>('the container behind the workspace surf
   agent: optional(agent),
 });
 
+const assistant = object<PackAssistant>('the assistant that is in the round with everybody', {
+  participantMayAsk: flag('whether the participant may ask it for small pieces of work; without this only the panel may'),
+});
+
 const flaw = object<PackFlaw>('one planted mistake', {
   id: id('this flaw'),
   title: text('its name, in a few words'),
@@ -148,6 +152,7 @@ export const SCENARIO_PACK_SCHEMA: JsonSchema = {
     facts: list('what the characters know and tell only when asked', fact),
     events: list('what happens, and when', event),
     workspace: optional(workspace),
+    assistant: optional(assistant),
     panelOnly: object<ScenarioPack['panelOnly']>('what only the panel may see', {
       flaws: list('the mistakes planted in the material', flaw),
       rubric: list('how to judge each competency', rubric),

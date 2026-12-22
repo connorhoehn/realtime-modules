@@ -106,6 +106,19 @@ describe('validatePack', () => {
     ]);
   });
 
+  it('checks what the pack says about the assistant, and needs nothing said', () => {
+    expect(fixturePack().assistant).toBeUndefined();
+    expect(broken((pack) => { pack.assistant = { participantMayAsk: true }; })).toEqual([]);
+    expect(broken((pack) => { pack.assistant = { participantMayAsk: false }; })).toEqual([]);
+    expect(broken((pack) => { pack.assistant = {}; })).toEqual([
+      'assistant.participantMayAsk is missing: whether the participant may ask it for small pieces of work; without this only the panel may',
+    ]);
+    expect(broken((pack) => { pack.assistant = { participantMayAsk: 'yes', name: 'Ada' }; })).toEqual([
+      'assistant.participantMayAsk must be true or false, and this is text in quotes',
+      'assistant.name is not a field here; the fields are participantMayAsk',
+    ]);
+  });
+
   it('gives every problem at once, those the schema finds first', () => {
     expect(broken((pack) => {
       delete pack.title;

@@ -31,6 +31,8 @@ export interface ScenarioPack {
   facts: PackFact[];
   events: PackEvent[];
   workspace?: PackWorkspace;
+  /** The assistant that is in the round with everybody, when the host has one. */
+  assistant?: PackAssistant;
   /** What only the panel may see. `participantView` never reads it. */
   panelOnly: { flaws: PackFlaw[]; rubric: PackRubric[] };
 }
@@ -115,6 +117,20 @@ export interface PackAgent {
   model: string;
   /** Workspace files that must exist before the agent may do anything but write them. */
   gate?: string[];
+}
+
+/**
+ * The host's own assistant: it hears the round and does small pieces of work
+ * that somebody asks it for, where everybody can see them. It is not the
+ * workspace's agent, which belongs to the participant's work.
+ */
+export interface PackAssistant {
+  /**
+   * Whether the participant may ask it for work. A pack that does not say so
+   * does not allow it: help is part of what a round measures, so it is the same
+   * for everyone who plays the pack. The panel may always ask.
+   */
+  participantMayAsk: boolean;
 }
 
 /** A mistake planted in the material. */

@@ -120,6 +120,12 @@ character who holds facts two or three `deflections` for everything else.
 and `agent` with a `model` and a `gate`, the files that must exist before the
 agent may do anything but write them.
 
+**The assistant** in the round, when the host has one, does small pieces of work
+that somebody asks it for: a chart, a sorted table. The panel may always ask.
+The participant may only when `pack.json` says so, with
+`"assistant": { "participantMayAsk": true }`. Leave it out where doing that work
+is what the round is about, or where the characters are the ones to ask.
+
 **A version that has been used never changes.** Edit the pack, raise `version`.
 
 `exemplar/` (example answers) and `voices/` (recorded lines) may sit in the same
