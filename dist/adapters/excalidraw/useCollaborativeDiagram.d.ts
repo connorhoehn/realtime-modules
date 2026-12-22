@@ -1,21 +1,8 @@
 import * as Y from 'yjs';
+import { type AwarenessLike } from '../../client/useAwarenessRecord';
 import { ExcalidrawYjsBinding } from './ExcalidrawYjsBinding';
 import type { DiagramCollaborator, DiagramElement, DiagramIdentity, DiagramPresence } from './types';
-/**
- * Structural view of a `y-protocols` Awareness instance.
- *
- * Typed structurally so this module compiles (and ships) without `y-protocols`
- * installed — it is an optional peer, and a consumer using the binding
- * headlessly should not be forced to install it.
- */
-export interface AwarenessLike {
-    clientID: number;
-    getStates(): Map<number, Record<string, unknown>>;
-    getLocalState(): Record<string, unknown> | null;
-    setLocalStateField(field: string, value: unknown): void;
-    on(event: 'change' | 'update', cb: (...args: unknown[]) => void): void;
-    off(event: 'change' | 'update', cb: (...args: unknown[]) => void): void;
-}
+export type { AwarenessLike };
 /** Awareness top-level key. Sibling of `user` / `cursor` / `call`. */
 export declare const DIAGRAM_AWARENESS_KEY = "diagram";
 export interface UseCollaborativeDiagramOptions {

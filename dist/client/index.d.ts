@@ -19,6 +19,7 @@ export type { UseAgentStreamOptions, UseAgentStreamReturn, Message, ToolCall, Bu
 export type { ConnectionState, GatewayError, GatewayMessage, UseWebSocketReturn, ChatMessage, PresenceStatus, PresenceEntry, Reaction, ActivityEvent, ChatModeration, } from './types';
 export { removedByModerator } from './types';
 export { GatewaySocketProvider, GatewayContext, useGateway, useGatewayOptional, useFeatures, createGatewayRest, httpBaseFromSocketUrl, } from './GatewaySocketProvider';
+export { inertGateway } from './inertGateway';
 export type { PinnedMessage } from './GatewaySocketProvider';
 export { usePins } from './usePins';
 export type { UsePinsResult } from './usePins';

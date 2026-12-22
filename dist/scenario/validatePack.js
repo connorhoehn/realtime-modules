@@ -1,0 +1,229 @@
+"use strict";
+// Whether a pack may be played, and if not, everything that is wrong with it at
+// once. People and models write packs by hand, so a message names the thing, says
+// what is wrong with it, and lists what would have been right.
+//
+// The schema says what each field may hold. The checks below say what only the
+// whole pack can: ids that exist, files that are where they should be, events
+// that can happen. They skip the parts the schema has already refused, so one
+// mistake gives one message.
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.validatePack = validatePack;
+exports.findProblems = findProblems;
+const packSchema_1 = require("./packSchema");
+const schema_1 = require("./schema");
+const sessionLog_1 = require("./sessionLog");
+function validatePack(input) {
+    const problems = findProblems(input, (path) => path || 'pack');
+    return problems.length > 0 ? { ok: false, problems } : { ok: true, pack: input };
+}
+/** Everything wrong with a pack. `show` writes a place the way the reader knows it, in the paths and inside the messages. */
+function findProblems(input, show) {
+    const problems = (0, schema_1.checkSchema)(packSchema_1.SCENARIO_PACK_SCHEMA, input);
+    if ((0, schema_1.isRecord)(input)) {
+        const parts = new PackParts(input, problems.map((problem) => problem.path), show);
+        for (const check of CHECKS)
+            check(parts, (path, message) => { problems.push({ path, message }); });
+    }
+    return problems.map(({ path, message }) => ({ path: show(path), message }));
+}
+/** Reads a pack that may be broken: only the parts the schema passed come out as what they should be. */
+class PackParts {
+    pack;
+    broken;
+    show;
+    constructor(pack, broken, show) {
+        this.pack = pack;
+        this.broken = broken;
+        this.show = show;
+    }
+    get minutes() {
+        return this.sound('minutes') ? this.pack.minutes : undefined;
+    }
+    get surfaces() {
+        return Array.isArray(this.pack.surfaces) ? this.pack.surfaces.filter((name) => typeof name === 'string') : undefined;
+    }
+    /** The sound entries of a list, each with its place in the pack. */
+    list(path) {
+        const raw = this.raw(path);
+        if (!Array.isArray(raw))
+            return [];
+        return raw.map((item, index) => ({ item: item, path: `${path}[${index}]` })).filter((placed) => this.sound(placed.path));
+    }
+    /** Every id in a list, also of entries with something else wrong. Undefined when there is no list to look in. */
+    ids(path) {
+        const raw = this.raw(path);
+        return Array.isArray(raw) ? raw.map((item) => ((0, schema_1.isRecord)(item) ? item.id : undefined)).filter((id) => typeof id === 'string') : undefined;
+    }
+    raw(path) {
+        return path.split('.').reduce((value, key) => ((0, schema_1.isRecord)(value) ? value[key] : undefined), this.pack);
+    }
+    sound(path) {
+        return !this.broken.some((bad) => bad === path || bad.startsWith(`${path}.`) || bad.startsWith(`${path}[`));
+    }
+}
+const quoted = (words) => (words.length > 0 ? words.map((word) => `"${word}"`).join(', ') : 'none');
+/** Reports `id` when it is not one of `known`, and says which ones are. */
+function expectId(report, path, id, known, what) {
+    if (id === undefined || known === undefined || known.includes(id))
+        return;
+    report(path, `"${id}" is not ${what}; the pack has ${quoted(known)}`);
+}
+function reportTwice(report, placed, message) {
+    const first = new Map();
+    for (const { value, path } of placed) {
+        const earlier = first.get(value);
+        if (earlier === undefined)
+            first.set(value, path);
+        else
+            report(path, message(value, earlier));
+    }
+}
+const LISTS_WITH_IDS = ['competencies', 'cast', 'assets', 'facts', 'events', 'panelOnly.flaws'];
+const idsAreUnique = (parts, report) => {
+    for (const path of LISTS_WITH_IDS) {
+        const ids = parts.list(path).map(({ item, path: at }) => ({ value: item.id, path: `${at}.id` }));
+        reportTwice(report, ids, (id, first) => `"${id}" is already the id at ${parts.show(first)}; every id is used once`);
+    }
+};
+/** Words that stand where an event's id can stand, so no event may be called that. */
+const RESERVED_EVENT_IDS = { start: 'in an asset\'s "from"', all: 'when the lead holds the round' };
+const eventIdsAreFree = (parts, report) => {
+    for (const { item, path } of parts.list('events')) {
+        if (Object.hasOwn(RESERVED_EVENT_IDS, item.id)) {
+            report(`${path}.id`, `"${item.id}" has a meaning of its own ${RESERVED_EVENT_IDS[item.id]}; choose another id`);
+        }
+    }
+};
+const castCanAnswer = (parts, report) => {
+    const holders = new Set(parts.list('facts').map(({ item }) => item.holder));
+    for (const { item, path } of parts.list('cast')) {
+        if (holders.has(item.id) && item.deflections.length === 0) {
+            report(`${path}.deflections`, `is empty, and "${item.id}" holds facts, so they will be asked things they do not know; give at least one way to say so`);
+        }
+    }
+};
+const factsPointAtThePack = (parts, report) => {
+    for (const { item, path } of parts.list('facts')) {
+        expectId(report, `${path}.holder`, item.holder, parts.ids('cast'), 'in the cast');
+        expectId(report, `${path}.flaw`, item.flaw, parts.ids('panelOnly.flaws'), 'a planted flaw');
+    }
+};
+const assetsPointAtThePack = (parts, report) => {
+    const events = parts.ids('events');
+    for (const { item, path } of parts.list('assets')) {
+        if (item.from !== 'start')
+            expectId(report, `${path}.from`, item.from, events, '"start" or an event');
+        expectId(report, `${path}.opensIn`, item.opensIn, parts.surfaces, 'one of the pack\'s surfaces');
+    }
+};
+const eventsPointAtThePack = (parts, report) => {
+    const assets = parts.list('assets');
+    for (const { item, path } of parts.list('events')) {
+        expectId(report, `${path}.who`, item.who, parts.ids('cast'), 'in the cast');
+        expectId(report, `${path}.assetId`, item.assetId, parts.ids('assets'), 'an asset');
+        if ('after' in item.when)
+            expectId(report, `${path}.when.after`, item.when.after, parts.ids('events'), 'an event');
+        if ('on' in item.when)
+            checkTrigger(parts, report, `${path}.when.on`, item.when.on);
+        // The asset's own `from` is what makes it appear, so a drop that disagrees would hand over nothing new.
+        const dropped = item.does === 'drop' ? assets.find((asset) => asset.item.id === item.assetId) : undefined;
+        if (dropped && dropped.item.from !== item.id) {
+            report(`${dropped.path}.from`, `is "${dropped.item.from}", but the event "${item.id}" drops this file; make it "${item.id}"`);
+        }
+    }
+};
+function checkTrigger(parts, report, path, on) {
+    const { kind, ref } = (0, sessionLog_1.parseTrigger)(on);
+    if (!(0, sessionLog_1.isSessionLogKind)(kind)) {
+        report(path, `"${kind}" is not a kind of log entry; the kinds are ${Object.keys(sessionLog_1.SESSION_LOG_KINDS).join(', ')}`);
+        return;
+    }
+    if (kind === 'scenario.ended')
+        report(path, 'nothing happens after the round has ended, so this event never would');
+    if (ref === undefined)
+        return;
+    const names = sessionLog_1.SESSION_LOG_KINDS[kind];
+    if (names === 'nothing')
+        report(path, `"${kind}" is not about one thing, so write it without ":${ref}"`);
+    else if (names !== 'place')
+        expectId(report, path, ref, parts.ids(TRIGGER_LISTS[names].path), TRIGGER_LISTS[names].what);
+}
+const TRIGGER_LISTS = {
+    event: { path: 'events', what: 'an event' },
+    fact: { path: 'facts', what: 'a fact' },
+    cast: { path: 'cast', what: 'in the cast' },
+    asset: { path: 'assets', what: 'an asset' },
+};
+const eventsCanHappen = (parts, report) => {
+    const events = new Map(parts.list('events').map((placed) => [placed.item.id, placed]));
+    const arrivesWith = new Map(parts.list('assets').map(({ item }) => [item.id, item.from]));
+    const cleared = new Set();
+    for (const start of events.keys()) {
+        const chain = [];
+        let next = start;
+        while (next !== undefined && events.has(next) && !cleared.has(next) && !chain.includes(next)) {
+            chain.push(next);
+            next = waitsFor(events.get(next).item, arrivesWith);
+        }
+        if (next !== undefined && chain.includes(next)) {
+            const circle = chain.slice(chain.indexOf(next));
+            const steps = circle.map((id, index) => `"${id}" waits for "${circle[(index + 1) % circle.length]}"`);
+            report(`${events.get(next).path}.when`, `closes a circle: ${steps.join(' and ')}, so none of it can ever happen`);
+        }
+        chain.forEach((id) => cleared.add(id));
+    }
+};
+/** The event that has to come first, when there is one: named outright, or bringing the file whose opening is waited for. */
+function waitsFor({ when }, arrivesWith) {
+    if ('after' in when)
+        return when.after;
+    if ('at' in when)
+        return undefined;
+    const { kind, ref } = (0, sessionLog_1.parseTrigger)(when.on);
+    if (kind === 'scenario.event-fired' || kind === 'scenario.event-skipped')
+        return ref;
+    return kind === 'asset.opened' && ref !== undefined ? arrivesWith.get(ref) : undefined;
+}
+const eventsFitTheRound = (parts, report) => {
+    const { minutes } = parts;
+    if (minutes === undefined)
+        return;
+    const placed = parts.list('events');
+    const events = new Map(placed.map(({ item }) => [item.id, item]));
+    // An event that waits for the participant can come at once, so its chain counts from 0.
+    const earliest = (event, seen = []) => {
+        if ('at' in event.when)
+            return event.when.at;
+        if ('on' in event.when)
+            return 0;
+        const before = events.get(event.when.after);
+        return event.when.minutes + (before && !seen.includes(before.id) ? earliest(before, [...seen, event.id]) : 0);
+    };
+    for (const { item, path } of placed) {
+        const minute = earliest(item);
+        if (minute <= minutes)
+            continue;
+        const before = 'after' in item.when ? events.get(item.when.after) : undefined;
+        if (before && earliest(before) > minutes)
+            continue; // The event it follows has the message already.
+        report(`${path}.when`, `puts "${item.id}" at minute ${minute}${before ? ' at the earliest' : ''}, and the round is ${minutes} minutes long`);
+    }
+};
+const workspaceFilesHaveRoom = (parts, report) => {
+    const targets = parts.list('workspace.files').map(({ item, path }) => ({ value: item.to, path: `${path}.to` }));
+    reportTwice(report, targets, (to, first) => `"${to}" is already where ${parts.show(first)} puts a file`);
+};
+const rubricsMatchCompetencies = (parts, report) => {
+    const rubric = parts.list('panelOnly.rubric');
+    for (const { item, path } of rubric) {
+        expectId(report, `${path}.competencyId`, item.competencyId, parts.ids('competencies'), 'a competency of this pack');
+    }
+    const judged = rubric.map(({ item, path }) => ({ value: item.competencyId, path: `${path}.competencyId` }));
+    reportTwice(report, judged, (id, first) => `"${id}" is already judged at ${parts.show(first)}`);
+};
+const CHECKS = [
+    idsAreUnique, eventIdsAreFree, castCanAnswer, factsPointAtThePack, assetsPointAtThePack, eventsPointAtThePack,
+    eventsCanHappen, eventsFitTheRound, workspaceFilesHaveRoom, rubricsMatchCompetencies,
+];
+//# sourceMappingURL=validatePack.js.map

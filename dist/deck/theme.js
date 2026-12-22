@@ -7,6 +7,7 @@ exports.SOURCES_SLIDE_TITLE = exports.SOURCES_SLIDE_ID = exports.FOOTER_HEIGHT_I
 exports.bare = bare;
 exports.paletteFor = paletteFor;
 exports.footerText = footerText;
+exports.sourcesPageIds = sourcesPageIds;
 /** 16:9 at PowerPoint's widescreen size. */
 exports.SLIDE_WIDTH_IN = 13.333;
 exports.SLIDE_HEIGHT_IN = 7.5;
@@ -77,4 +78,24 @@ function footerText(deckTitle, position, total) {
 /** The last slide of every deck, and the reason the deck is allowed to exist. */
 exports.SOURCES_SLIDE_ID = 'sources';
 exports.SOURCES_SLIDE_TITLE = 'Sources';
+/**
+ * The ids of the `count` generated Sources pages: `sources`, `sources-2`, ...
+ * A page whose id a slide of the deck already has takes the lowest free
+ * `sources-N` instead, so no two slides of a rendered deck share an id.
+ */
+function sourcesPageIds(slideIds, count) {
+    const taken = new Set(slideIds);
+    const wanted = Array.from({ length: count }, (_v, p) => (p === 0 ? exports.SOURCES_SLIDE_ID : `${exports.SOURCES_SLIDE_ID}-${p + 1}`));
+    const used = new Set([...taken, ...wanted]);
+    return wanted.map((id) => {
+        if (!taken.has(id))
+            return id;
+        let n = 1;
+        while (used.has(`${exports.SOURCES_SLIDE_ID}-${n}`))
+            n += 1;
+        const free = `${exports.SOURCES_SLIDE_ID}-${n}`;
+        used.add(free);
+        return free;
+    });
+}
 //# sourceMappingURL=theme.js.map

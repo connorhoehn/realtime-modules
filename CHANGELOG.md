@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.163.0 — 2026-12-22
 
 **New subpath `./scenario`**: simulated rounds as data. A scenario pack is a folder (brief, cast, files, facts, timed events, what the panel looks for), and the engine checks it and plays it. Pure and browser-safe: no I/O, timers or React.
 
@@ -8,6 +8,12 @@
 - **Rounds**: `reduceScenario(pack, log, now)` works the round out from the session log every time; `dueEvents` says what to fire; `commandToEntry` turns a command (start, hold, release, fire, skip, answer-fact, deflect, set-pace, end) into a log entry or a sentence saying why not. `comparability` reports which required events were faced and which were late, early, held or skipped.
 - **Participants**: `participantView` is the only thing to send them. It is built by naming its fields, so a field added to a pack does not leak.
 - `docs/scenario-packs.md` teaches pack writing with one small complete pack, which the tests check.
+
+**New subpaths `./sheet` and `./sheet/client`**: a spreadsheet several people work in at once.
+
+- **`./sheet`**: a shared sheet in a Y.Doc, with no React and no socket. `openSheet(ydoc, name?)` gives snapshots, ops, an observer and an undo of your own changes; `seedSheet` fills an empty sheet and is safe to run twice at once. Rows and columns have stable ids, so concurrent edits, inserts, deletes and sorts for everyone converge without losing or moving a value. `evaluate` works out formulas (arithmetic, comparisons, `SUM AVERAGE COUNT COUNTIF MIN MAX IF`, a column by title, this row's cell in square brackets); a mistake or a cycle is a value with a plain sentence, never an exception. `viewRows` is one person's own sort, filter and search. `sheetFromCsv` guesses column types; `sheetToCsv` makes text that starts a formula safe. Limits: 5,000 rows, 60 columns.
+- **`./sheet/client`**: `useSharedSheet({ ydoc, awareness, name?, actor })`, with the person's own undo and view, `applyViewForEveryone`, the other people's active cells and the cells they changed last. Recipe: `docs/recipes/shared-sheet.md`.
+- Presence over a shared document (publish throttled, heartbeat, drop a closed tab) moved out of `useCollaborativeDiagram` into one internal hook that the diagram and the sheet share. The diagram behaves as before.
 
 A host can mount the hooks with no socket, and a deck that carries its own Sources slide shows its sources once (agent-portal D-17, D-18). Additive: a deck looks the same as before unless the host sets the new `sourcesPages` option.
 

@@ -1,0 +1,40 @@
+"use strict";
+// The one door between a pack and the participant. Everything below is built by
+// naming what goes out, field by field, and never by copying an object and
+// taking things away: a field added to a pack tomorrow stays inside until
+// someone writes its name here.
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.participantView = participantView;
+function participantView(pack, state) {
+    const begun = state.status !== 'waiting';
+    const fired = new Map(state.events.flatMap(({ event, status, settled }) => (status === 'fired' && settled ? [[event.id, settled]] : [])));
+    const told = new Map(state.facts.flatMap(({ factId, answered }) => (answered ? [[factId, answered]] : [])));
+    const inOrder = (items, happened) => (items.flatMap((item) => {
+        const moment = happened.get(item.id);
+        return moment ? [{ item, at: moment.at, seq: moment.seq }] : [];
+    }).sort((a, b) => a.seq - b.seq));
+    return {
+        id: pack.id,
+        title: pack.title,
+        status: state.status,
+        minutes: pack.minutes,
+        minutesLeft: Math.max(0, pack.minutes - state.clock.minute) * state.clock.pace,
+        at: state.clock.at,
+        surfaces: [...pack.surfaces],
+        ...(begun ? { brief: pack.brief } : {}),
+        cast: begun ? pack.cast.map(({ id, name, role, side, portrait }) => ({ id, name, role, side, portrait })) : [],
+        assets: pack.assets
+            .filter(({ from }) => begun && (from === 'start' || fired.has(from)))
+            .map(({ id, title, kind, opensIn }) => ({ id, title, kind, ...(opensIn === undefined ? {} : { opensIn }) })),
+        events: inOrder(pack.events, fired).map(({ item: { id, does, who, text, assetId }, at }) => ({
+            id,
+            at,
+            does,
+            ...(who === undefined ? {} : { who }),
+            ...(text === undefined ? {} : { text }),
+            ...(assetId === undefined ? {} : { assetId }),
+        })),
+        facts: inOrder(pack.facts, told).map(({ item: { id, holder, text }, at }) => ({ id, at, holder, text })),
+    };
+}
+//# sourceMappingURL=participantView.js.map

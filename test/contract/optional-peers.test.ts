@@ -108,6 +108,8 @@ describe('optional peers are not needed to import a subpath', () => {
     ['./chat', 'dist/chat/index.js'],
     ['./presence', 'dist/presence/index.js'],
     ['./cursor', 'dist/cursor/index.js'],
+    ['./sheet', 'dist/sheet/index.js'],
+    ['./sheet/client', 'dist/sheet/client.js'],
   ])('%s requires no optional peer that disclaims it', (subpath, rel) => {
     const deps = externalDeps(path.join(ROOT, rel));
     const offenders = optionalPeers.filter((peer) => {

@@ -57,7 +57,7 @@ function deckWarnings(spec) {
 /** One preview slide's identity — the deck's own slides, then the Sources slide. */
 function previewSlideIdentity(spec, index) {
     const slide = spec.slides[index];
-    return slide ? { id: slide.id, title: (0, DeckSpec_1.plainText)(slide.title) } : { id: theme_1.SOURCES_SLIDE_ID, title: theme_1.SOURCES_SLIDE_TITLE };
+    return slide ? { id: slide.id, title: (0, DeckSpec_1.plainText)(slide.title) } : { id: (0, theme_1.sourcesPageIds)(spec.slides.map((s) => s.id), 1)[0], title: theme_1.SOURCES_SLIDE_TITLE };
 }
 /** Renders every slide of a validated spec. Nothing is written anywhere. */
 function renderDeckPreview(spec) {

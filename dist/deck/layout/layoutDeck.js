@@ -9,6 +9,7 @@ exports.sceneFaces = sceneFaces;
 const DeckSpec_1 = require("../DeckSpec");
 const theme_1 = require("../theme");
 const layouts_1 = require("./layouts");
+const ownSources_1 = require("./ownSources");
 const metrics_1 = require("./metrics");
 const rich_1 = require("./rich");
 const emphasis_1 = require("./emphasis");
@@ -30,7 +31,10 @@ const isThemeSpec = (t) => typeof t.colors === 'object';
  * Lays out every slide of `spec`, then the Sources slide (compacted to one row
  * per conversation or document when one row per source overflows the page, and
  * paginated into `sources`, `sources-2`, ... titled "Sources (1 of 2)" only when
- * the compact rows overflow too). `spec` must already
+ * the compact rows overflow too). A generated page never takes the id of one of
+ * the deck's slides (`sourcesPageIds`), and `options.sourcesPages: 'unless-own'`
+ * leaves the pages out when the deck's own `sources` slide names every source.
+ * `spec` must already
  * have passed `validateDeckSpec`, and `theme` (a `DeckThemeSpec`, or the older
  * `LayoutTheme`) `validateDeckTheme`; a deck that names its theme by `{ ref }`
  * gets the theme its host resolved. `fonts` must cover the theme's embedded
@@ -68,6 +72,9 @@ function layoutDeck(spec, themeIn, fonts, options = {}) {
             }
         }
     }
+    if (options.sourcesPages === 'unless-own' && (0, ownSources_1.ownSourcesSlideNamesAll)(spec, options.optionalSource))
+        pages = [];
+    const pageIds = (0, theme_1.sourcesPageIds)(spec.slides.map((s) => s.id), pages.length);
     const pageNote = (rows) => sourcesNote(rows.flatMap((r) => membersOf.get(r) ?? [r]));
     const total = spec.slides.length + pages.length;
     // Runs are keyed by their plain text, deck-wide: an agenda listing a slide's styled title styles it too.
@@ -99,7 +106,7 @@ function layoutDeck(spec, themeIn, fonts, options = {}) {
     pages.forEach((rows, p) => {
         const many = pages.length > 1;
         const closing = {
-            id: p === 0 ? theme_1.SOURCES_SLIDE_ID : `${theme_1.SOURCES_SLIDE_ID}-${p + 1}`, layout: 'sources',
+            id: pageIds[p], layout: 'sources',
             title: many ? `${theme_1.SOURCES_SLIDE_TITLE} (${p + 1} of ${pages.length})` : theme_1.SOURCES_SLIDE_TITLE, eyebrow: 'Grounded in', sources: rows, ...(dense ? { dense } : {}),
         };
         scenes.push(scene(closing.id, spec.slides.length + p, closing.title, pageNote(rows), (ctx) => (0, rich_1.richSources)(ctx, closing)));

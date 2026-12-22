@@ -1,0 +1,1 @@
+{"version":3,"file":"castLines.d.ts","sourceRoot":"","sources":["../../src/scenario/castLines.ts"],"names":[],"mappings":"AAAA,OAAO,KAAK,EAAE,MAAM,EAAE,YAAY,EAAE,MAAM,gBAAgB,CAAC;AAE3D,MAAM,WAAW,QAAQ;IACvB,MAAM,EAAE,MAAM,CAAC;IACf,IAAI,EAAE,MAAM,CAAC;CACd;AAED;;;;;;;;GAQG;AACH,wBAAgB,SAAS,CAAC,IAAI,EAAE,YAAY,GAAG,QAAQ,EAAE,CAaxD"}

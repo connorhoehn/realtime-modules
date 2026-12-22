@@ -114,7 +114,7 @@ export interface DiagramPresence {
      * (`CRDTService.onClientDisconnect` clears only its own bookkeeping), so a
      * closed tab would otherwise sit on everyone's canvas until y-protocols'
      * own 30s `outdatedTimeout` sweep noticed. Readers drop a peer whose stamp
-     * has gone stale. See `PRESENCE_STALE_MS`.
+     * has gone stale. See `useAwarenessRecord` in ./client.
      */
     t?: number;
 }

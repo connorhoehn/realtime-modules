@@ -49,4 +49,10 @@ export declare function footerText(deckTitle: string, position: number, total: n
 /** The last slide of every deck, and the reason the deck is allowed to exist. */
 export declare const SOURCES_SLIDE_ID = "sources";
 export declare const SOURCES_SLIDE_TITLE = "Sources";
+/**
+ * The ids of the `count` generated Sources pages: `sources`, `sources-2`, ...
+ * A page whose id a slide of the deck already has takes the lowest free
+ * `sources-N` instead, so no two slides of a rendered deck share an id.
+ */
+export declare function sourcesPageIds(slideIds: readonly string[], count: number): string[];
 //# sourceMappingURL=theme.d.ts.map

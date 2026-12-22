@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.isDocumentHidden = exports.useDocumentHidden = exports.useSharedSocket = exports.SharedSocketProvider = exports.useLiveRefresh = exports.MAX_LIVE_REFRESH_BACKOFF = exports.DEFAULT_LIVE_REFRESH_LIVE_POLL_MS = exports.DEFAULT_LIVE_REFRESH_POLL_MS = exports.liveRefreshDelay = exports.createLiveRefresh = exports.useSharedWebSocket = exports.useSharedSocketTransport = exports.defaultChannelService = exports.createSharedSocketTransport = exports.useFeatures = exports.useGateway = exports.GatewaySocketProvider = exports.useWebSocket = void 0;
+exports.isDocumentHidden = exports.useDocumentHidden = exports.useSharedSocket = exports.SharedSocketProvider = exports.useLiveRefresh = exports.MAX_LIVE_REFRESH_BACKOFF = exports.DEFAULT_LIVE_REFRESH_LIVE_POLL_MS = exports.DEFAULT_LIVE_REFRESH_POLL_MS = exports.liveRefreshDelay = exports.createLiveRefresh = exports.useSharedWebSocket = exports.useSharedSocketTransport = exports.defaultChannelService = exports.createSharedSocketTransport = exports.inertGateway = exports.useFeatures = exports.useGateway = exports.GatewaySocketProvider = exports.useWebSocket = void 0;
 // Non-CRDT WebSocket surface — safe to import without yjs / y-protocols.
 // Use this subpath (./client/ws) when you only need useWebSocket and its
 // types. The ./client barrel re-exports GatewayProvider which has a hard
@@ -16,6 +16,8 @@ var GatewaySocketProvider_1 = require("./GatewaySocketProvider");
 Object.defineProperty(exports, "GatewaySocketProvider", { enumerable: true, get: function () { return GatewaySocketProvider_1.GatewaySocketProvider; } });
 Object.defineProperty(exports, "useGateway", { enumerable: true, get: function () { return GatewaySocketProvider_1.useGateway; } });
 Object.defineProperty(exports, "useFeatures", { enumerable: true, get: function () { return GatewaySocketProvider_1.useFeatures; } });
+var inertGateway_1 = require("./inertGateway");
+Object.defineProperty(exports, "inertGateway", { enumerable: true, get: function () { return inertGateway_1.inertGateway; } });
 // v0.144.0 — one host-owned socket shared by several consumers: fan-out of
 // inbound frames, refcounted channel subscriptions, re-subscription per
 // session epoch, and adapters for the pipeline hooks' `transport` and

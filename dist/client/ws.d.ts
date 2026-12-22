@@ -3,6 +3,7 @@ export type { UseWebSocketOptions, UseWebSocketHookReturn, UseWebSocketPersistCo
 export type { ConnectionState, GatewayError, GatewayMessage, UseWebSocketReturn, } from './types';
 export { GatewaySocketProvider, useGateway, useFeatures } from './GatewaySocketProvider';
 export type { FeatureName } from './GatewaySocketProvider';
+export { inertGateway } from './inertGateway';
 export { createSharedSocketTransport, defaultChannelService } from './sharedSocketTransport';
 export type { SharedSocketTransport, SharedSocketTransportOptions, SharedSocketSubscribeOptions, SharedSocketChannelService, SharedSocketFrame, SharedPipelineRunTransport, SharedChannelTransport, SharedChannelState, } from './sharedSocketTransport';
 export { useSharedSocketTransport, useSharedWebSocket } from './useSharedSocketTransport';

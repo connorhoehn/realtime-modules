@@ -18,6 +18,7 @@ matrix, all 78 pairs).
 | Notifications | [notifications](./notifications.md) | `notifications()` | `useNotifications` |
 | File uploads | [file-uploads](./file-uploads.md) | `fileUploads()` + REST routes you mount | `useFileUpload` |
 | Collab documents | [collab-docs](./collab-docs.md) | `collabDocs()` | `useCRDT` |
+| Shared spreadsheet | [shared-sheet](./shared-sheet.md) | `collabDocs()` | `useSharedSheet` from `./sheet/client` |
 | Pinned messages | [conversation](./conversation.md) | `chat()` + REST routes you mount | `usePins` |
 | One host socket, many consumers | [shared-socket](./shared-socket.md) | `pipeline()` / the `subscribe` service | `useSharedWebSocket`, `useSharedSocketTransport` |
 

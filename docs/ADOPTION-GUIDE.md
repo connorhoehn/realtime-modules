@@ -95,6 +95,8 @@ subpaths need:
 | `./client` | `react`, `yjs`, `y-protocols` |
 | `./client/ws` | `react` only — no Yjs |
 | `./adapters/tiptap` | `react`, `yjs`, `y-protocols`, full `@tiptap/*` set |
+| `./sheet` | none (`yjs` comes with the package) |
+| `./sheet/client` | `react` |
 | `./agent-streaming` | `express` (server side only) |
 | `./agent-streaming/client` | `react` |
 | `./server-ws` | `ws` |
@@ -112,6 +114,8 @@ subpaths need:
 | `./agent-streaming` | AG-UI v0.1.x SSE emitter: `createAgentStream`, `agentStreamMiddleware`, full AG-UI event type tree | Express / Lambda backends streaming AI responses |
 | `./agent-streaming/client` | `useAgentStream` React hook — no Express / Yjs dependency | Browser apps consuming agent streams |
 | `./adapters/tiptap` | `TiptapEditor` + `EditorToolbar` bound to Yjs `XmlFragment` | Collaborative rich-text editing |
+| `./sheet` | `openSheet`, `evaluate`, `viewRows`, CSV in and out — a spreadsheet model over a `Y.Doc` | A server, an agent's tools or a browser reading and changing a shared sheet |
+| `./sheet/client` | `useSharedSheet` React hook | Browser apps with a shared sheet |
 | `./proxy-client` | `GatewayProxyClient` — typed REST shim with optional HMAC signing | Lambda / SSR / service-to-service callers |
 
 The root entry (`@connorhoehn/realtime-modules`) re-exports `./client`,

@@ -1,0 +1,58 @@
+export type SessionLogActorKind = 'candidate' | 'panel' | 'agent' | 'milo' | 'cast' | 'system';
+export interface SessionLogActor {
+    /** `candidate` is the participant, whatever the round is for. */
+    kind: SessionLogActorKind;
+    id: string;
+}
+export interface SessionLogEntry {
+    /** The entry's place in the log, given by the store. Two entries with one `seq` are the same entry. */
+    seq: number;
+    /** When it happened, in milliseconds since 1970. */
+    at: number;
+    actor: SessionLogActor;
+    /** One of `SESSION_LOG_KINDS`, or a kind of the host's own, which the engine passes over. */
+    kind: string;
+    ref?: string;
+    data?: Record<string, unknown>;
+}
+/** An entry before the store has given it its place and its time. */
+export type SessionLogDraft = Omit<SessionLogEntry, 'seq' | 'at'>;
+/**
+ * Every kind the engine knows, and what its `ref` names. A trigger may use any
+ * of them, and `validatePack` checks the ones that name a part of the pack.
+ * `place` is the host's own name for where it happened: a file, a cell, a surface.
+ */
+export declare const SESSION_LOG_KINDS: {
+    readonly 'scenario.started': "nothing";
+    readonly 'scenario.event-fired': "event";
+    readonly 'scenario.event-held': "event";
+    readonly 'scenario.event-released': "event";
+    readonly 'scenario.event-skipped': "event";
+    readonly 'scenario.fact-answered': "fact";
+    readonly 'scenario.fact-deflected': "cast";
+    readonly 'scenario.pace': "nothing";
+    readonly 'scenario.ended': "nothing";
+    readonly 'asset.opened': "asset";
+    readonly focus: "place";
+    readonly edit: "place";
+    readonly run: "place";
+    readonly 'agent.prompt': "place";
+    readonly 'agent.action': "place";
+    readonly 'agent.result': "place";
+    readonly 'milo.action': "place";
+};
+export type SessionLogKind = keyof typeof SESSION_LOG_KINDS;
+export declare function isSessionLogKind(kind: string): kind is SessionLogKind;
+export interface SessionLogTrigger {
+    kind: string;
+    ref?: string;
+}
+/** `"asset.opened:teams"` as `{ kind, ref }`. Everything after the first colon is the ref, so a ref may hold colons. */
+export declare function parseTrigger(on: string): SessionLogTrigger;
+/**
+ * Whether an entry sets a trigger off. The panel opening a file to look at it
+ * is not the participant opening it, so what the panel does in the room never
+ * counts; its commands to the round (`scenario.*`) do.
+ */
+export declare function matchesTrigger(trigger: SessionLogTrigger, entry: SessionLogDraft): boolean;
+//# sourceMappingURL=sessionLog.d.ts.map
