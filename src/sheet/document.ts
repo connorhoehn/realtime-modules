@@ -43,6 +43,8 @@ class SheetDocument implements Sheet {
     /** What the cells read as, by row. Snapshots share these maps, so a change copies the rows it touches. */
     private cells: ReadonlyMap<string, ReadonlyMap<string, SheetCell>> = new Map();
 
+    private liveRows: ReadonlySet<string> = new Set();
+    private liveColumns: ReadonlySet<string> = new Set();
     private current = EMPTY_SNAPSHOT;
     private readonly observers = new Set<(change: SheetChange) => void>();
     /** Who is at this handle: the last one to apply through it. */
@@ -84,6 +86,7 @@ class SheetDocument implements Sheet {
             ops.forEach((op, index) => {
                 const reasons = new Set<string>();
                 const sheet: SheetWriter = {
+                    has: (kind, id) => this.allPlaces[kind].has(id) && !this.gone.has(id),
                     places: (kind) => this.places(kind),
                     columns: () => this.columns(),
                     names: () => this.names(),
@@ -136,31 +139,43 @@ class SheetDocument implements Sheet {
             if (kind === 'cell') reached.push({ rowId: id!, colId: colId! });
             else this.readStructure(key);
         }
+        if (reached.length === keys.length) {
+            // Only cells: the rows, the columns and their order are the ones we have.
+            this.readCells(reached);
+            this.current = this.makeSnapshot(before.columns, before.rowIds);
+            carryResults(before, this.current, { cells: reached, rows: false });
+            return reached;
+        }
 
         const columns = this.columns();
         const old = new Map(before.columns.map((column) => [column.id, column]));
-        const isColumn = new Set(columns.map(({ id }) => id));
         const retyped = new Set(columns.filter(({ id, type }) => old.get(id)?.type !== type).map(({ id }) => id));
         // A formula shows titles, so it can read differently when one changes, comes or goes.
         const renamed = columns.length !== old.size || columns.some(({ id, title }) => old.get(id)?.title !== title);
         this.readCells([...reached, ...this.cellsWhere((cell, colId) => retyped.has(colId) || (renamed && cell.f !== undefined))]);
 
         const rowIds = inOrder(this.places('row'));
-        const wasRow = new Set(before.rowIds);
-        const isRow = new Set(rowIds);
-        const cameOrWent = [...new Set([...before.rowIds, ...rowIds])].filter((id) => wasRow.has(id) !== isRow.has(id));
+        const wasRow = this.liveRows;
+        this.liveRows = new Set(rowIds);
+        this.liveColumns = new Set(columns.map(({ id }) => id));
+        const cameOrWent = [...before.rowIds.filter((id) => !this.liveRows.has(id)), ...rowIds.filter((id) => !wasRow.has(id))];
         for (const rowId of cameOrWent) this.cells.get(rowId)?.forEach((_, colId) => reached.push({ rowId, colId }));
 
-        const { cells } = this;
         const sameList = <T>(a: T[], b: T[]) => (a.length === b.length && a.every((item, i) => item === b[i]) ? a : b);
-        this.current = {
-            columns: sameList(before.columns, columns),
-            rowIds: sameList(before.rowIds, rowIds),
-            cell: (rowId, colId) => (isRow.has(rowId) && isColumn.has(colId) ? cells.get(rowId)?.get(colId) : undefined),
-        };
+        this.current = this.makeSnapshot(sameList(before.columns, columns), sameList(before.rowIds, rowIds));
         // Any formula can come out differently after a column change, so then they all start again.
         if (!renamed && retyped.size === 0) carryResults(before, this.current, { cells: reached, rows: cameOrWent.length > 0 });
         return reached;
+    }
+
+    /** Holds on to the maps as they are now; a later change makes new ones. */
+    private makeSnapshot(columns: SheetColumn[], rowIds: string[]): SheetSnapshot {
+        const { cells, liveRows, liveColumns } = this;
+        return {
+            columns,
+            rowIds,
+            cell: (rowId, colId) => (liveRows.has(rowId) && liveColumns.has(colId) ? cells.get(rowId)?.get(colId) : undefined),
+        };
     }
 
     /** Brings the rows, columns and marks up to date with one key. */

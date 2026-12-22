@@ -10,6 +10,8 @@ import { COLUMN_PROPERTIES, cellKey, columnKey, goneKey, propertyKey, rowKey, to
 import { MAX_SHEET_COLUMNS, MAX_SHEET_ROWS, SHEET_COLUMN_TYPES, type SheetCellRef, type SheetColumn, type SheetOp } from './types';
 
 export interface SheetWriter {
+    /** Whether a row or column is there and not deleted. */
+    has(kind: 'row' | 'col', id: string): boolean;
     /** Live rows or columns and their places in the order. */
     places(kind: 'row' | 'col'): Map<string, string>;
     /** Live columns, in order. */
@@ -62,12 +64,11 @@ function removeCells(sheet: SheetWriter, rowIds: Iterable<string>, colIds: reado
 
 export const SHEET_OPS: { [K in SheetOp['op']]: (op: Extract<SheetOp, { op: K }>, sheet: SheetWriter) => void } = {
     set({ cells }, sheet) {
-        const rows = sheet.places('row');
         const columns = new Map(sheet.columns().map((column) => [column.id, column]));
         let names: ColumnNames | undefined;
         for (const { rowId, colId, value } of cells) {
             const column = columns.get(colId);
-            if (!rows.has(rowId) || !column) {
+            if (!column || !sheet.has('row', rowId)) {
                 sheet.refuse(column ? 'That row is no longer in the sheet.' : 'That column is no longer in the sheet.');
                 continue;
             }
@@ -103,8 +104,7 @@ export const SHEET_OPS: { [K in SheetOp['op']]: (op: Extract<SheetOp, { op: K }>
     },
 
     'delete-rows'({ rowIds }, sheet) {
-        const rows = sheet.places('row');
-        const live = rowIds.filter((id) => rows.has(id));
+        const live = rowIds.filter((id) => sheet.has('row', id));
         for (const id of live) sheet.put(goneKey(id), true);
         removeCells(sheet, live, [...sheet.places('col').keys()]);
     },
@@ -122,7 +122,7 @@ export const SHEET_OPS: { [K in SheetOp['op']]: (op: Extract<SheetOp, { op: K }>
     },
 
     'update-column'({ colId, patch }, sheet) {
-        if (!sheet.places('col').has(colId)) return sheet.refuse('That column is no longer in the sheet.');
+        if (!sheet.has('col', colId)) return sheet.refuse('That column is no longer in the sheet.');
         const properties = readProperties(patch);
         if (typeof properties === 'string') return sheet.refuse(properties);
         if (properties.title !== undefined) {
@@ -144,7 +144,7 @@ export const SHEET_OPS: { [K in SheetOp['op']]: (op: Extract<SheetOp, { op: K }>
     },
 
     'delete-column'({ colId }, sheet) {
-        if (!sheet.places('col').has(colId)) return;
+        if (!sheet.has('col', colId)) return;
         sheet.put(goneKey(colId), true);
         removeCells(sheet, sheet.places('row').keys(), [colId]);
     },
