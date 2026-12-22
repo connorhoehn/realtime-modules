@@ -3,7 +3,7 @@
 A scenario pack is one simulated round as data: a brief, a few characters, some
 files, and events that happen on a clock. `@connorhoehn/realtime-modules/scenario`
 checks packs and plays them. It does no I/O and knows nothing about what a round
-is for: an interview case and the rehearsal of a meeting are two folders.
+is for: a difficult customer call and the rehearsal of a meeting are two folders.
 
 ## A small pack, complete
 
@@ -182,8 +182,8 @@ send(participantView(pack, state));                                       // the
   itself is released by name.
 - **Pace.** `set-pace` with `1.25` gives a quarter more time for everything still
   to come. It takes a reason, and may be set before the start.
-- **Triggers** ignore what the panel does in the room, so an interviewer opening
-  a file sets nothing off.
+- **Triggers** ignore what the panel does in the room, so a facilitator
+  opening a file sets nothing off.
 - **The end** is always a person's `end`. The clock runs on past `minutes`.
 - **The report.** `comparability(state)` says whether every required event was
   faced, and which were late, early, held or skipped, with the reasons.

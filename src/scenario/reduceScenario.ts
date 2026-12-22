@@ -77,7 +77,7 @@ class Round {
       ...(typeof reason === 'string' ? { reason } : {}),
     };
     if (effect && !effect(this, entry, moment)) return;
-    if (this.status === 'waiting' || this.status === 'ended') return;
+    if (!this.open) return;
     for (const progress of this.events.values()) {
       const { when } = progress.event;
       if ('on' in when && progress.triggered === undefined && matchesTrigger(parseTrigger(when.on), entry)) {
@@ -90,6 +90,11 @@ class Round {
     if (this.startedAt === undefined) return 'waiting';
     if (this.endedAt !== undefined) return 'ended';
     return this.openHold(this.holds) ? 'held' : 'running';
+  }
+
+  /** Started and not ended, on hold or not. */
+  private get open(): boolean {
+    return this.status === 'running' || this.status === 'held';
   }
 
   private get pace(): number {
@@ -123,7 +128,7 @@ class Round {
   }
 
   end(moment: ScenarioMoment): boolean {
-    if (this.status === 'waiting' || this.status === 'ended') return false;
+    if (!this.open) return false;
     for (const { holds } of this.events.values()) this.close(this.openHold(holds), moment);
     this.close(this.openHold(this.holds), moment);
     return this.changeClock(moment, () => { this.endedAt = moment.at; });
@@ -154,7 +159,7 @@ class Round {
 
   /** The holds an entry is about: the round's own for `all`, an event's while it can still happen, or none. */
   private holdsOf(ref: string | undefined): ScenarioHold[] | undefined {
-    if (this.status === 'waiting' || this.status === 'ended') return undefined;
+    if (!this.open) return undefined;
     if (ref === 'all') return this.holds;
     const progress = this.events.get(ref ?? '');
     return progress?.status === 'pending' ? progress.holds : undefined;
@@ -181,10 +186,6 @@ class Round {
     if (!this.open || !member || typeof index !== 'number' || !Object.hasOwn(member.deflections, index)) return false;
     this.deflected.set(member.id, index);
     return true;
-  }
-
-  private get open(): boolean {
-    return this.status === 'running' || this.status === 'held';
   }
 
   at(now: number): ScenarioState {
