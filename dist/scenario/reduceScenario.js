@@ -39,7 +39,7 @@ class Round {
     pack;
     events;
     answered = new Map();
-    deflected = new Map();
+    deflections = [];
     holds = [];
     paces = [];
     startedAt;
@@ -168,11 +168,11 @@ class Round {
             this.answered.set(fact.id, moment);
         return true;
     }
-    deflect(ref, index) {
+    deflect(ref, index, said) {
         const member = this.pack.cast.find((one) => one.id === ref);
         if (!this.open || !member || typeof index !== 'number' || !Object.hasOwn(member.deflections, index))
             return false;
-        this.deflected.set(member.id, index);
+        this.deflections.push({ castId: member.id, index, said });
         return true;
     }
     at(now) {
@@ -206,8 +206,9 @@ class Round {
             facts: pack.facts.map(({ id }) => ({ factId: id, ...(this.answered.has(id) ? { answered: this.answered.get(id) } : {}) })),
             cast: pack.cast.map(({ id, deflections }) => ({
                 castId: id,
-                ...(deflections.length > 0 ? { nextDeflection: ((this.deflected.get(id) ?? -1) + 1) % deflections.length } : {}),
+                ...(deflections.length > 0 ? { nextDeflection: ((this.deflections.filter(({ castId }) => castId === id).at(-1)?.index ?? -1) + 1) % deflections.length } : {}),
             })),
+            deflections: [...this.deflections],
             holds: lasting(this.holds),
             paces: [...this.paces],
         };
@@ -276,7 +277,7 @@ const EFFECTS = new Map([
     ['scenario.event-held', (round, entry, moment) => round.hold(entry.ref, moment)],
     ['scenario.event-released', (round, entry, moment) => round.release(entry.ref, moment)],
     ['scenario.fact-answered', (round, entry, moment) => round.answer(entry.ref, moment)],
-    ['scenario.fact-deflected', (round, entry) => round.deflect(entry.ref, entry.data?.index)],
+    ['scenario.fact-deflected', (round, entry, moment) => round.deflect(entry.ref, entry.data?.index, moment)],
     ['scenario.pace', (round, entry, moment) => round.setPace(entry.data?.factor, moment)],
     ['scenario.ended', (round, _entry, moment) => round.end(moment)],
 ]);

@@ -44,6 +44,13 @@ export interface ScenarioCastState {
     /** Which of the member's `deflections` is said next. Missing when the member has none. */
     nextDeflection?: number;
 }
+/** A time somebody was asked what they do not know, and said so. */
+export interface ScenarioDeflection {
+    castId: CastId;
+    /** Which of the member's `deflections` was said. */
+    index: number;
+    said: ScenarioMoment;
+}
 export interface ScenarioPace {
     /** 1.25 gives a quarter more time: each minute of the pack takes 1.25 minutes by the time of day. */
     factor: number;
@@ -70,6 +77,8 @@ export interface ScenarioState {
     events: ScenarioEventState[];
     facts: ScenarioFactState[];
     cast: ScenarioCastState[];
+    /** In the order they were said. */
+    deflections: ScenarioDeflection[];
     /** Holds on the whole round. */
     holds: ScenarioHold[];
     paces: ScenarioPace[];

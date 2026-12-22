@@ -35,6 +35,10 @@ function participantView(pack, state) {
             ...(assetId === undefined ? {} : { assetId }),
         })),
         facts: inOrder(pack.facts, told).map(({ item: { id, holder, text }, at }) => ({ id, at, holder, text })),
+        deflections: state.deflections.flatMap(({ castId, index, said }) => {
+            const text = pack.cast.find(({ id }) => id === castId)?.deflections[index];
+            return text === undefined ? [] : [{ castId, at: said.at, text }];
+        }),
     };
 }
 //# sourceMappingURL=participantView.js.map
