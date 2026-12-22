@@ -10,7 +10,6 @@
 import type {
   CastMember, PackAsset, PackEvent, PackFact, PackRubric, PackWorkspace, ScenarioPack,
 } from './ScenarioPack';
-import { isPackDefinition } from './packFiles';
 import { SCENARIO_PACK_SCHEMA } from './packSchema';
 import { checkSchema, isRecord, type SchemaProblem } from './schema';
 import { isSessionLogKind, parseTrigger, SESSION_LOG_KINDS } from './sessionLog';
@@ -54,10 +53,6 @@ class PackParts {
 
   get surfaces(): string[] | undefined {
     return Array.isArray(this.pack.surfaces) ? this.pack.surfaces.filter((name) => typeof name === 'string') : undefined;
-  }
-
-  get workspaceFiles(): Placed<PackWorkspace['files'][number]>[] {
-    return this.list('workspace.files');
   }
 
   /** The sound entries of a list, each with its place in the pack. */
@@ -231,13 +226,8 @@ const eventsFitTheRound: Check = (parts, report) => {
   }
 };
 
-const filesAreForTheParticipant: Check = (parts, report) => {
-  for (const { item, path } of [...parts.list<PackAsset>('assets'), ...parts.workspaceFiles]) {
-    if (isPackDefinition(item.path)) {
-      report(`${path}.path`, `"${item.path}" is part of the pack itself, which the participant must not be handed; put files for them in assets/`);
-    }
-  }
-  const targets = parts.workspaceFiles.map(({ item, path }) => ({ value: item.to, path: `${path}.to` }));
+const workspaceFilesHaveRoom: Check = (parts, report) => {
+  const targets = parts.list<PackWorkspace['files'][number]>('workspace.files').map(({ item, path }) => ({ value: item.to, path: `${path}.to` }));
   reportTwice(report, targets, (to, first) => `"${to}" is already where ${parts.show(first)} puts a file`);
 };
 
@@ -252,5 +242,5 @@ const rubricsMatchCompetencies: Check = (parts, report) => {
 
 const CHECKS: Check[] = [
   idsAreUnique, eventIdsAreFree, castCanAnswer, factsPointAtThePack, assetsPointAtThePack, eventsPointAtThePack,
-  eventsCanHappen, eventsFitTheRound, filesAreForTheParticipant, rubricsMatchCompetencies,
+  eventsCanHappen, eventsFitTheRound, workspaceFilesHaveRoom, rubricsMatchCompetencies,
 ];

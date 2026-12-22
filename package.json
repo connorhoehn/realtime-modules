@@ -112,6 +112,9 @@
       "work-graph/server": [
         "dist/work-graph/server.d.ts"
       ],
+      "scenario": [
+        "dist/scenario/index.d.ts"
+      ],
       "deck": [
         "dist/deck/index.d.ts"
       ],
@@ -283,6 +286,10 @@
     "./work-graph/server": {
       "types": "./dist/work-graph/server.d.ts",
       "default": "./dist/work-graph/server.js"
+    },
+    "./scenario": {
+      "types": "./dist/scenario/index.d.ts",
+      "default": "./dist/scenario/index.js"
     },
     "./deck": {
       "types": "./dist/deck/index.d.ts",

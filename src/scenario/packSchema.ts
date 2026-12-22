@@ -10,14 +10,27 @@ import { choice, either, flag, list, number, object, optional, text, type JsonSc
 
 const ID = { title: 'an id: letters, digits, "-" and "_", at most 64 of them', pattern: '^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$' };
 
-// Relative, with forward slashes, and no empty, "." or ".." part, so it cannot leave the folder it is resolved in.
-const PATH = {
-  title: 'a path inside its folder, written like "assets/teams.csv": no "..", no leading "/", no "\\" and no ":"',
-  pattern: '^(?!.*(?:^|/)\\.{0,2}(?:/|$))[^\\\\:\\u0000-\\u001f]+$',
+// A relative path with forward slashes, not blank, and with no empty, "." or ".." part, so it cannot leave its folder.
+const INSIDE = '(?=.*\\S)(?!.*(?:^|/)\\.{0,2}(?:/|$))';
+const SEGMENTS = '[^\\\\:\\u0000-\\u001f]+$';
+const NO_WAY_OUT = 'no "..", no leading "/", no "\\" and no ":"';
+
+const WORKSPACE_PATH = {
+  title: `a path inside the workspace, written like "notes/intent.md": ${NO_WAY_OUT}`,
+  pattern: `^${INSIDE}${SEGMENTS}`,
+};
+
+/**
+ * The participant is handed these files, and the same folder holds the flaws,
+ * the rubric and the example answers. Only `assets/` is theirs.
+ */
+const ASSET_PATH = {
+  title: `a file in the pack's assets folder, written like "assets/teams.csv": ${NO_WAY_OUT}`,
+  pattern: `^${INSIDE}assets/${SEGMENTS}`,
 };
 
 const id = (what: string): Rule<string> => text(`the id of ${what}`, ID);
-const path = (what: string): Rule<string> => text(what, PATH);
+const assetPath = text('where the file is, in the pack\'s folder', ASSET_PATH);
 
 const competency = object<PackCompetency>('one competency', {
   id: id('this competency'),
@@ -43,7 +56,7 @@ const asset = object<PackAsset>('one file for the participant', {
   kind: choice('what it is', {
     csv: 'a table', markdown: 'a text', image: 'a picture', notebook: 'a Jupyter notebook', file: 'anything else',
   }),
-  path: path('where the file is, inside the pack\'s folder'),
+  path: assetPath,
   from: text('"start", or the id of the event it arrives with', ID),
   opensIn: optional(text('the surface it opens in, one of the pack\'s surfaces', ID)),
 });
@@ -87,14 +100,14 @@ const event = object<PackEvent>('one event', {
 
 const agent = object<PackAgent>('the AI agent the participant may use', {
   model: text('the model behind it, by a name the host knows'),
-  gate: optional(list('files that must exist before the agent may do anything but write them', path('a path in the workspace'))),
+  gate: optional(list('files that must exist before the agent may do anything but write them', text('a path in the workspace', WORKSPACE_PATH))),
 });
 
 const workspace = object<PackWorkspace>('the container behind the workspace surface', {
   image: text('the container image, by a name the host knows'),
   files: list('the files that are there when it opens', object<PackWorkspace['files'][number]>('one file', {
-    path: path('where the file is, inside the pack\'s folder'),
-    to: path('where it goes, inside the workspace'),
+    path: assetPath,
+    to: text('where it goes in the workspace', WORKSPACE_PATH),
   })),
   agent: optional(agent),
 });

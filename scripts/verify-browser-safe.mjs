@@ -49,6 +49,7 @@ export const CLIENT_ENTRIES = [
     './room',
     './meeting',
     './hangout-rooms',
+    './scenario',
     './deck',
     './deck/layout',
     './typed-documents',

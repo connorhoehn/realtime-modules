@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+**New subpath `./scenario`**: simulated rounds as data. A scenario pack is a folder (brief, cast, files, facts, timed events, what the panel looks for), and the engine checks it and plays it. Pure and browser-safe: no I/O, timers or React.
+
+- **Packs**: `packFromFiles` puts a folder's text files together and `validatePack` checks a pack object; both give every problem at once, with its path, in plain words. `SCENARIO_PACK_SCHEMA` is the JSON Schema those checks run. `packHash` pins a pack's content, and its files' when given their hashes (`packContentPaths` lists them). `castLines` lists every line a character can say.
+- **Rounds**: `reduceScenario(pack, log, now)` works the round out from the session log every time; `dueEvents` says what to fire; `commandToEntry` turns a command (start, hold, release, fire, skip, answer-fact, deflect, set-pace, end) into a log entry or a sentence saying why not. `comparability` reports which required events were faced and which were late, early, held or skipped.
+- **Participants**: `participantView` is the only thing to send them. It is built by naming its fields, so a field added to a pack does not leak.
+- `docs/scenario-packs.md` teaches pack writing with one small complete pack, which the tests check.
+
 A host can mount the hooks with no socket, and a deck that carries its own Sources slide shows its sources once (agent-portal D-17, D-18). Additive: a deck looks the same as before unless the host sets the new `sourcesPages` option.
 
 - **`inertGateway`** (D-17), exported from `./client` and `./client/ws`: the gateway context for a host with no realtime deployment. `connectionState` stays `disconnected`, every outbound call does nothing, no message ever arrives and `rest` is null. Mount it with `<GatewayContext.Provider value={inertGateway}>`; it is one frozen object, so `useGatewayOptional() === inertGateway` tells "not configured" from "down".

@@ -1,0 +1,192 @@
+# Scenario packs
+
+A scenario pack is one simulated round as data: a brief, a few characters, some
+files, and events that happen on a clock. `@connorhoehn/realtime-modules/scenario`
+checks packs and plays them. It does no I/O and knows nothing about what a round
+is for: an interview case and the rehearsal of a meeting are two folders.
+
+## A small pack, complete
+
+Practise telling a customer that their order is late. Twenty minutes, one
+character. The folder is `packs/late-order/`.
+
+`pack.json`
+
+```json
+{
+  "id": "late-order",
+  "version": "1",
+  "title": "Tell the customer it is late",
+  "minutes": 20,
+  "surfaces": ["notes"],
+  "competencies": [{ "id": "candour", "name": "Says the hard thing early" }],
+  "assets": [
+    { "id": "order", "title": "The order", "kind": "csv", "path": "assets/order.csv", "from": "start" },
+    { "id": "stock", "title": "Stock, this morning", "kind": "csv", "path": "assets/stock.csv", "from": "stock-arrives" }
+  ]
+}
+```
+
+`brief.md`
+
+```md
+# Rosa's order
+
+Rosa expects 40 chairs on Friday. You have ten minutes to prepare and then you call her.
+```
+
+`cast.json`
+
+```json
+[
+  {
+    "id": "rosa", "name": "Rosa", "role": "Runs a restaurant", "side": "client", "portrait": "rosa.jpg",
+    "voice": { "speaker": "Serena", "instruct": "Friendly, in a hurry." },
+    "deflections": ["You would have to tell me that.", "I'm not sure, sorry."]
+  }
+]
+```
+
+`facts.json`
+
+```json
+[
+  { "id": "opening", "holder": "rosa", "topics": ["friday", "why", "opening"], "text": "We open on Saturday. Without chairs I can't.", "flaw": "short" }
+]
+```
+
+`events.json`
+
+```json
+[
+  { "id": "stock-arrives", "when": { "at": 6 }, "does": "drop", "assetId": "stock", "mode": "auto", "required": true },
+  { "id": "rosa-calls", "when": { "after": "stock-arrives", "minutes": 4 }, "who": "rosa", "does": "ask", "text": "Hi! Are we still on for Friday?", "mode": "cue", "required": true },
+  { "id": "promise", "when": { "on": "scenario.fact-answered:opening" }, "who": "rosa", "does": "ask", "text": "So what can you promise me?", "mode": "cue", "required": false }
+]
+```
+
+`flaws.json`
+
+```json
+[
+  { "id": "short", "title": "Twelve chairs short", "where": "assets/stock.csv, row 3", "what": "28 chairs are in stock, not 40.", "answer": "28 can come on Friday and 12 on Tuesday." }
+]
+```
+
+`rubric.json`
+
+```json
+[
+  {
+    "competencyId": "candour", "lookFor": "Says it is short before being asked, and offers what is possible.",
+    "anchors": { "1": "Promises Friday.", "2": "Admits it when pressed.", "3": "Says it early.", "4": "Says it early, with a plan." },
+    "evidence": ["The first minute of the call"], "strong": ["Asks what Saturday needs"], "weak": ["Blames the supplier"]
+  }
+]
+```
+
+The two CSV files go in `assets/`. That is the whole pack.
+
+## Writing one
+
+**Events** are the round. `when` takes one of three shapes:
+
+| `when` | Comes due |
+|---|---|
+| `{ "at": 6 }` | 6 minutes after the start |
+| `{ "after": "stock-arrives", "minutes": 4 }` | 4 minutes after that event really fired, or was skipped |
+| `{ "on": "asset.opened:order" }` | when the participant does something: a kind of log entry, alone or with what it is about |
+
+Prefer `after` to `at` for anything that answers an earlier event. When the lead
+holds that event, what follows moves with it and nobody loses working time.
+
+`does` is `say`, `ask`, `drop` (a file arrives) or `checkpoint` (the participant
+shows where they are). An `ask` or a `checkpoint` without `who` is for the lead
+to say. `mode: "auto"` fires on the clock. `mode: "cue"` comes due and then waits
+for the lead, which suits a question that must not land mid-sentence. Mark an
+event `required` when a round without it cannot be compared with the others.
+
+**A file that arrives later** is written twice on purpose: the event drops it,
+and the asset's `from` names the event. The check makes sure they agree. Files
+for the participant live in `assets/` and nowhere else, because the flaws and the
+rubric are in the same folder.
+
+**Facts** are what a character says only when asked, word for word, so everyone
+who asks hears the same thing. `topics` are the words that lead to it. Give each
+character who holds facts two or three `deflections` for everything else.
+
+**A workspace** (files, a kernel, perhaps an AI agent) is an optional
+`workspace.json`: `image`, `files` as `{ "path": "assets/x.csv", "to": "x.csv" }`,
+and `agent` with a `model` and a `gate`, the files that must exist before the
+agent may do anything but write them.
+
+**A version that has been used never changes.** Edit the pack, raise `version`.
+
+`exemplar/` (example answers) and `voices/` (recorded lines) may sit in the same
+folder. They are not part of the pack.
+
+## Checking
+
+```ts
+import { packFromFiles } from '@connorhoehn/realtime-modules/scenario';
+
+const result = packFromFiles({ 'pack.json': '…', 'brief.md': '…' /* every text file by its path in the folder */ });
+if (!result.ok) for (const { path, message } of result.problems) console.error(`${path}: ${message}`);
+```
+
+```text
+events.json [1].who: "rose" is not in the cast; the pack has "rosa"
+events.json [2].when: puts "promise" at minute 25, and the round is 20 minutes long
+```
+
+Every problem comes at once. `validatePack` is the same check for a pack that is
+already one object. `SCENARIO_PACK_SCHEMA` is the JSON Schema those checks run,
+for an editor or a model; `properties.cast` is the part for `cast.json`, and so on.
+
+`packHash(pack)` changes when anything in the pack does. A pack only names its
+files, so hash those too and pass them in. A changed CSV is then a changed pack:
+
+```ts
+const contentHashes = Object.fromEntries(packContentPaths(pack).map((path) => [path, sha256(readFileSync(join(folder, path)))]));
+const hash = packHash(pack, contentHashes);
+```
+
+`castLines(pack)` lists every line a character can say, for recording them and for
+finding one that was not. It includes what has not happened yet, so it stays on
+the facilitator's side, like the pack itself.
+
+## Playing
+
+The host keeps an append-only log. Everything else is worked out from it, so a
+restart or a second server needs no recovery.
+
+```ts
+const state = reduceScenario(pack, log, Date.now());
+
+for (const event of dueEvents(state)) {                                   // on each tick
+  const answer = commandToEntry(state, { type: 'fire', eventId: event.id }, system);
+  if (answer.ok) append(answer.entry);                                    // the store adds seq and at
+}
+
+const answer = commandToEntry(state, commandFromTheLead, lead);           // hold, release, skip, set-pace, …
+if (!answer.ok) show(answer.refusal);                                     // a sentence for a person
+
+send(participantView(pack, state));                                       // the only thing a participant is sent
+```
+
+- **Two servers.** Both may write a firing down; the first counts. Before
+  speaking a line, read the state again and act only when the event's
+  `settled.seq` is your own entry's.
+- **Holds.** `hold` with an event stops that event; `hold` with `"all"` stops the
+  round's clock. `release` alone ends the round's hold, and an event held by
+  itself is released by name.
+- **Pace.** `set-pace` with `1.25` gives a quarter more time for everything still
+  to come. It takes a reason, and may be set before the start.
+- **Triggers** ignore what the panel does in the room, so an interviewer opening
+  a file sets nothing off.
+- **The end** is always a person's `end`. The clock runs on past `minutes`.
+- **The report.** `comparability(state)` says whether every required event was
+  faced, and which were late, early, held or skipped, with the reasons.
+- **Never send the pack, the state or `castLines` to a participant.** They hold
+  what has not happened yet. `participantView` is built field by field, so a
+  field added to a pack stays inside until someone names it there.
