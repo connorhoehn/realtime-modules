@@ -1,0 +1,15 @@
+{
+  "id": "steering-rehearsal",
+  "version": "1",
+  "title": "Rehearse the steering meeting",
+  "minutes": 30,
+  "surfaces": ["deck", "notes"],
+  "competencies": [
+    { "id": "clarity", "name": "Says it plainly" },
+    { "id": "pushback", "name": "Handles pushback" }
+  ],
+  "assets": [
+    { "id": "deck", "title": "Steering deck", "kind": "file", "path": "assets/steering.pptx", "from": "start", "opensIn": "deck" },
+    { "id": "budget", "title": "Budget, revised", "kind": "csv", "path": "assets/budget-v2.csv", "from": "budget-lands" }
+  ]
+}

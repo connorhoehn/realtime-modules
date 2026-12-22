@@ -30,7 +30,7 @@ export type SessionLogDraft = Omit<SessionLogEntry, 'seq' | 'at'>;
  * `place` is the host's own name for where it happened: a file, a cell, a surface.
  */
 export const SESSION_LOG_KINDS = {
-  'scenario.started': 'pack',
+  'scenario.started': 'nothing',
   'scenario.event-fired': 'event',
   'scenario.event-held': 'event',
   'scenario.event-released': 'event',
@@ -47,7 +47,7 @@ export const SESSION_LOG_KINDS = {
   'agent.action': 'place',
   'agent.result': 'place',
   'milo.action': 'place',
-} as const satisfies Record<string, 'pack' | 'event' | 'fact' | 'cast' | 'asset' | 'place' | 'nothing'>;
+} as const satisfies Record<string, 'event' | 'fact' | 'cast' | 'asset' | 'place' | 'nothing'>;
 
 export type SessionLogKind = keyof typeof SESSION_LOG_KINDS;
 

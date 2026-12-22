@@ -1,0 +1,7 @@
+[
+  {
+    "competencyId": "pushback", "lookFor": "Answers the question that was asked, with a number or a plain no.",
+    "anchors": { "1": "Talks past the question.", "2": "Answers part of it.", "3": "Answers it.", "4": "Answers it and says what follows." },
+    "evidence": ["The answers to cost and react"], "strong": ["Names the later date unasked"], "weak": ["Defends the old number"]
+  }
+]

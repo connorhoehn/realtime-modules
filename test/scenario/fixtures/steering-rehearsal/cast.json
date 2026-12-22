@@ -1,0 +1,12 @@
+[
+  {
+    "id": "ines", "name": "Ines", "role": "Finance sponsor", "side": "client", "portrait": "ines.jpg",
+    "voice": { "speaker": "Serena", "instruct": "Brisk, a little impatient." },
+    "deflections": ["I would have to look that up.", "That is one for your own team, I think."]
+  },
+  {
+    "id": "tom", "name": "Tom", "role": "Your programme lead", "side": "team", "portrait": "tom.jpg",
+    "voice": { "speaker": "Ryan" },
+    "deflections": []
+  }
+]

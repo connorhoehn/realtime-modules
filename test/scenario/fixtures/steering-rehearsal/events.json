@@ -1,0 +1,7 @@
+[
+  { "id": "open", "when": { "at": 0 }, "who": "ines", "does": "say", "text": "Good morning. We have half an hour.", "mode": "auto", "required": true },
+  { "id": "cost", "when": { "on": "asset.opened:deck" }, "who": "ines", "does": "ask", "text": "What does this cost us if it slips a month?", "mode": "cue", "required": true },
+  { "id": "budget-lands", "when": { "at": 12 }, "who": "tom", "does": "drop", "text": "Finance sent new numbers. They are in the folder.", "assetId": "budget", "mode": "auto", "required": true },
+  { "id": "react", "when": { "after": "budget-lands", "minutes": 5 }, "who": "ines", "does": "ask", "text": "So, which number is right?", "mode": "auto", "required": true },
+  { "id": "close", "when": { "at": 25 }, "does": "checkpoint", "text": "Close with the one decision you need from them.", "mode": "auto", "required": false }
+]
