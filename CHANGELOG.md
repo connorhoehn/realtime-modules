@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.165.0 — 2026-12-22
+
+- **`collabDocs({ onDocumentEdited })`** tells the host who edited a document, once for each update that changed it, with the context the connection was admitted with and Yjs's transaction. A host can keep a record of who worked on what without asking the client. A failing hook never fails the edit.
+- **`./sheet`: `editedSheets(transaction)`** names the sheets somebody changed. A sheet filled from its file by whoever opened it first is not counted as their edit.
+
 ## 0.164.0 — 2026-12-22
 
 - **`./scenario`: a pack says whether the participant may ask the assistant for work.** `ScenarioPack.assistant?: { participantMayAsk: boolean }` (`PackAssistant`), checked by `validatePack` and `packFromFiles`, in `SCENARIO_PACK_SCHEMA`, and explained in `docs/scenario-packs.md`. A pack that leaves it out does not allow it, and its hash is what it was.

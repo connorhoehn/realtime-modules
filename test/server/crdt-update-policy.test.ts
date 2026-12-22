@@ -4,14 +4,14 @@ import { MemoryMetadataStore, MemorySnapshotStore } from '../../src/server/store
 
 const logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 const channel = 'doc:policy-regression';
-function setup(authz: () => boolean) {
+function setup(authz: () => boolean, onDocumentEdited?: ConstructorParameters<typeof CRDTService>[0]['onDocumentEdited']) {
     const router = {
         checkChannel: () => true, // 0.147.0: a router without a channel check is refused
         sendToChannel: jest.fn(), broadcastToAll: jest.fn(), onRemoteChannelMessage: jest.fn(),
         subscribeToChannel: jest.fn(), unsubscribeFromChannel: jest.fn(),
         sendToClient: jest.fn(), getClientData: () => ({ userId: 'actor', userContext: { userId: 'actor' } }),
     };
-    const service = new CRDTService({ messageRouter: router, logger, authz,
+    const service = new CRDTService({ messageRouter: router, logger, authz, onDocumentEdited,
         metadataStore: new MemoryMetadataStore(), snapshotStore: new MemorySnapshotStore() });
     return { service, router };
 }
@@ -62,6 +62,35 @@ describe('CRDT channel policy at mutation time', () => {
             await service.handleAwareness('connection', { channel, update: 'AA==' });
             expect(policy).toHaveBeenCalledTimes(1);
             expect(service.presenceService.hasClient('connection', channel)).toBe(false);
+        } finally { await service.shutdown(); }
+    });
+});
+
+describe('onDocumentEdited', () => {
+    it('names who edited, once for each update that changed the document', async () => {
+        const edits: unknown[] = [];
+        const { service } = setup(() => true, ({ channel, clientId, context, transaction }) => { edits.push({ channel, clientId, context, changed: transaction.changed.size }); });
+        try {
+            const same = update();
+            await service.handleUpdate('connection', { channel, update: same });
+            await service.handleUpdate('connection', { channel, update: same });
+            expect(edits).toEqual([{ channel, clientId: 'connection', context: { userId: 'actor' }, changed: 1 }]);
+        } finally { await service.shutdown(); }
+    });
+    it('says nothing of an edit that was refused', async () => {
+        const edited = jest.fn();
+        const { service } = setup(() => false, edited);
+        try {
+            await service.handleUpdate('connection', { channel, update: update() });
+            expect(edited).not.toHaveBeenCalled();
+        } finally { await service.shutdown(); }
+    });
+    it('keeps the edit when the hook fails', async () => {
+        const { service, router } = setup(() => true, () => { throw new Error('the log is down'); });
+        try {
+            await service.handleUpdate('connection', { channel, update: update() });
+            expect(service.channelStates.get(channel)?.ydoc.getText('content').toString()).toBe('must be authorized');
+            expect(router.sendToClient).not.toHaveBeenCalledWith('connection', expect.objectContaining({ type: 'error' }));
         } finally { await service.shutdown(); }
     });
 });

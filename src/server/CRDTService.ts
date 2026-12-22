@@ -111,6 +111,18 @@ export interface CRDTServiceOpts {
      */
     activityChannelFor?: (doc: { documentId: string; title: string; createdBy: string }) => string | null;
     /**
+     * 0.165.0: somebody edited a document. Called once for each update that
+     * changed it (a client that reconnects and sends what the server already
+     * has edits nothing), after it is applied, with the context the client's
+     * connection was admitted with. It is how a host writes down who worked on
+     * a document and when, without asking the client. `transaction` is Yjs's
+     * account of what changed; read it before the hook returns or awaits.
+     *
+     * Typing sends many updates a second, so a host that keeps a record groups
+     * them. Fire-and-forget: a failing hook is logged and never fails the edit.
+     */
+    onDocumentEdited?: (edit: { channel: string; clientId: string; context: Record<string, unknown> | null; transaction: Y.Transaction }) => void | Promise<void>;
+    /**
      * A document was created inside a conversation.
      *
      * Fired only when the new document carries a `channel` binding, and only
@@ -155,13 +167,14 @@ class CRDTService {
     private hydration = new Map<string, Promise<ChannelState>>();
     private readonly _snapshotSweep: PeriodicSweep;
     private _authz: NonNullable<CRDTServiceOpts['authz']>;
+    private _onDocumentEdited: CRDTServiceOpts['onDocumentEdited'];
     private seedOperations = new Map<string, Promise<unknown>>();
     private _onDocumentCreated: CRDTServiceOpts['onDocumentCreated'] | null;
 
     constructor(opts: CRDTServiceOpts) {
         const {
             messageRouter, snapshotStore, metadataStore, hotCache, logger,
-            metricsCollector, authz, onDocumentCreated, insecureAllowAll, activityChannelFor,
+            metricsCollector, authz, onDocumentCreated, onDocumentEdited, insecureAllowAll, activityChannelFor,
         } = opts;
 
         // 0.146.0: fail closed. A document service with no authz hook let any
@@ -173,6 +186,7 @@ class CRDTService {
         this.logger = logger;
         this.metricsCollector = metricsCollector || null;
         this._authz = typeof authz === 'function' ? authz : (() => true);
+        this._onDocumentEdited = onDocumentEdited;
         // The router's channel check is the second gate on every action. A
         // router without one is trusted to enforce at its own level; say so
         // once, so a host that meant to have a tenant rule notices.
@@ -881,6 +895,14 @@ class CRDTService {
         }
     }
 
+    /** Tell the host who edited the document. What it does with it never delays or fails the edit. */
+    private documentEdited(clientId: string, channel: string, transaction: Y.Transaction): void {
+        if (!this._onDocumentEdited) return;
+        const context = (this.messageRouter.getClientData?.(clientId) as { userContext?: Record<string, unknown> } | null | undefined)?.userContext ?? null;
+        void (async () => this._onDocumentEdited!({ channel, clientId, context, transaction }))()
+            .catch((err) => this.logger.warn?.(`[crdt] onDocumentEdited failed for ${channel}`, err));
+    }
+
     // ===================================================================
     // handleUpdate — apply Y.js update, batch operations, broadcast
     // ===================================================================
@@ -904,7 +926,10 @@ class CRDTService {
             if (!await this.authorize(clientId, channel, 'update')) { if (updateId) this.sendToClient(clientId, { type: 'crdt:persistence-error', channel, updateId }); return; }
 
             const updateBytes = new Uint8Array(Buffer.from(update, 'base64'));
-            Y.applyUpdate(state.ydoc, updateBytes);
+            // Yjs says 'update' only when something in the document changed.
+            const edited = (_update: Uint8Array, _origin: unknown, _doc: Y.Doc, transaction: Y.Transaction) => this.documentEdited(clientId, channel, transaction);
+            state.ydoc.on('update', edited);
+            try { Y.applyUpdate(state.ydoc, updateBytes); } finally { state.ydoc.off('update', edited); }
             state.operationsSinceSnapshot++;
 
             if (updateId || state.operationsSinceSnapshot >= config.OPERATIONS_BEFORE_SNAPSHOT) {

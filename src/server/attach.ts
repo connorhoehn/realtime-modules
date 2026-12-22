@@ -570,6 +570,8 @@ export function collabDocs(opts: {
     metadataStore?: import('./stores/MetadataStore').MetadataStore;
     hotCache?: import('./stores/SnapshotStore').HotCache | null;
     authz?: import('./CRDTService').CRDTServiceOpts['authz'];
+    /** 0.165.0: who edited a document, for each update that changed it. */
+    onDocumentEdited?: import('./CRDTService').CRDTServiceOpts['onDocumentEdited'];
     /** 0.146.0: start with no `authz` (single-user demos only). */
     insecureAllowAll?: boolean;
     /** 0.146.0: where `doc.created` activity goes; default nowhere. */
@@ -588,6 +590,7 @@ export function collabDocs(opts: {
                 metadataStore: opts.metadataStore ?? new MemoryMetadataStore(),
                 hotCache: opts.hotCache === undefined ? new MemoryHotCache() : opts.hotCache,
                 authz: opts.authz,
+                onDocumentEdited: opts.onDocumentEdited,
                 insecureAllowAll: opts.insecureAllowAll ?? attachInsecure,
                 activityChannelFor: opts.activityChannelFor,
             });
