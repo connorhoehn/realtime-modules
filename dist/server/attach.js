@@ -427,6 +427,7 @@ function collabDocs(opts = {}) {
                 metadataStore: opts.metadataStore ?? new MemoryMetadataStore(),
                 hotCache: opts.hotCache === undefined ? new MemoryHotCache() : opts.hotCache,
                 authz: opts.authz,
+                onDocumentEdited: opts.onDocumentEdited,
                 insecureAllowAll: opts.insecureAllowAll ?? attachInsecure,
                 activityChannelFor: opts.activityChannelFor,
             });

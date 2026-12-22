@@ -84,6 +84,23 @@ export interface CRDTServiceOpts {
         createdBy: string;
     }) => string | null;
     /**
+     * 0.165.0: somebody edited a document. Called once for each update that
+     * changed it (a client that reconnects and sends what the server already
+     * has edits nothing), after it is applied, with the context the client's
+     * connection was admitted with. It is how a host writes down who worked on
+     * a document and when, without asking the client. `transaction` is Yjs's
+     * account of what changed; read it before the hook returns or awaits.
+     *
+     * Typing sends many updates a second, so a host that keeps a record groups
+     * them. Fire-and-forget: a failing hook is logged and never fails the edit.
+     */
+    onDocumentEdited?: (edit: {
+        channel: string;
+        clientId: string;
+        context: Record<string, unknown> | null;
+        transaction: Y.Transaction;
+    }) => void | Promise<void>;
+    /**
      * A document was created inside a conversation.
      *
      * Fired only when the new document carries a `channel` binding, and only
@@ -122,6 +139,7 @@ declare class CRDTService {
     private hydration;
     private readonly _snapshotSweep;
     private _authz;
+    private _onDocumentEdited;
     private seedOperations;
     private _onDocumentCreated;
     constructor(opts: CRDTServiceOpts);
@@ -163,6 +181,8 @@ declare class CRDTService {
     handleSubscribe(clientId: string, { channel }: {
         channel: string;
     }): Promise<void>;
+    /** Tell the host who edited the document. What it does with it never delays or fails the edit. */
+    private documentEdited;
     handleUpdate(clientId: string, { channel, update, updateId }: {
         channel: string;
         update: string;

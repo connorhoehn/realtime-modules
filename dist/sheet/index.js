@@ -19,7 +19,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.valueText = exports.isSheetError = exports.sheetToCsv = exports.sheetFromCsv = exports.viewRows = exports.EMPTY_VIEW = exports.evaluate = exports.seedSheet = exports.openSheet = exports.EMPTY_SNAPSHOT = exports.DEFAULT_SHEET_NAME = void 0;
+exports.valueText = exports.isSheetError = exports.sheetToCsv = exports.sheetFromCsv = exports.viewRows = exports.EMPTY_VIEW = exports.evaluate = exports.editedSheets = exports.seedSheet = exports.openSheet = exports.EMPTY_SNAPSHOT = exports.DEFAULT_SHEET_NAME = void 0;
 __exportStar(require("./types"), exports);
 var stored_1 = require("./stored");
 Object.defineProperty(exports, "DEFAULT_SHEET_NAME", { enumerable: true, get: function () { return stored_1.DEFAULT_SHEET_NAME; } });
@@ -28,6 +28,8 @@ Object.defineProperty(exports, "EMPTY_SNAPSHOT", { enumerable: true, get: functi
 Object.defineProperty(exports, "openSheet", { enumerable: true, get: function () { return document_1.openSheet; } });
 var seed_1 = require("./seed");
 Object.defineProperty(exports, "seedSheet", { enumerable: true, get: function () { return seed_1.seedSheet; } });
+var edited_1 = require("./edited");
+Object.defineProperty(exports, "editedSheets", { enumerable: true, get: function () { return edited_1.editedSheets; } });
 var calc_1 = require("./calc");
 Object.defineProperty(exports, "evaluate", { enumerable: true, get: function () { return calc_1.evaluate; } });
 var view_1 = require("./view");
