@@ -17,16 +17,8 @@ concurrency:
 # runner, so releases often had no finished run. The work is split into parallel
 # jobs: static checks and the build run beside a sharded jest suite.
 #
-# The github: dependencies (distributed-core, service-runtime, ...) are private
-# repositories. The workflow token only reads this repository, so a personal
-# access token with read access to the dependency repositories is required:
-# a classic PAT with the `repo` scope from an account that can read them,
-# stored as the GH_PACKAGES_TOKEN secret (repository or organisation level).
-# Prefer a fine-grained token limited to Contents: read on those repositories;
-# a classic `repo` token can also write to every repository its account can.
-# The install action (.github/actions/install) uses it only for npm ci, which
-# runs with install scripts off (so no package code can read it from the git
-# config), and then removes it from the git config.
+# The github: dependencies (distributed-core, service-runtime, ...) are public,
+# so npm ci needs no token.
 
 jobs:
   checks:
@@ -36,12 +28,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          # The checkout credential is scoped to this repo and would override the
-          # dependency token in the rewritten github: URLs (npm ci "Repository not found").
           persist-credentials: false
       - uses: ./.github/actions/install
-        with:
-          packages-token: ${{ secrets.GH_PACKAGES_TOKEN }}
       - name: Typecheck
         run: npm run typecheck
       - name: Lint (strict compiler checks)
@@ -58,8 +46,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/install
-        with:
-          packages-token: ${{ secrets.GH_PACKAGES_TOKEN }}
       # build runs verify:exports, which includes verify:browser-safe: every
       # client-facing subpath must bundle for the browser without Node imports.
       - name: Build and verify exports (browser-safe guard)
@@ -84,8 +70,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/install
-        with:
-          packages-token: ${{ secrets.GH_PACKAGES_TOKEN }}
       - name: Test
         run: npx jest --ci --shard=${{ matrix.shard }}/6
 
