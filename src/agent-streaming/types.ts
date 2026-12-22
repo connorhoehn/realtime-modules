@@ -118,6 +118,8 @@ export interface TextMessageStartEvent extends BaseEvent {
   type: 'TEXT_MESSAGE_START';
   messageId: string;
   role: AgUiRole;
+  /** Who wrote it, when several people share one conversation. */
+  name?: string;
 }
 
 export interface TextMessageContentEvent extends BaseEvent {
@@ -333,7 +335,8 @@ export interface AgentStream {
   stepFinished(stepName: string): void;
 
   // Text — verbose
-  textMessageStart(messageId: string, role?: AgUiRole): void;
+  /** `name`: who wrote it, for a conversation several people share. */
+  textMessageStart(messageId: string, role?: AgUiRole, name?: string): void;
   textMessageContent(messageId: string, delta: string): void;
   textMessageEnd(messageId: string): void;
   textMessageChunk(opts?: {

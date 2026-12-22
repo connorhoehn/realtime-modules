@@ -106,7 +106,7 @@ class AgentStreamImpl {
         this.emit({ type: 'STEP_FINISHED', stepName, timestamp: this.now() });
     }
     // --- Text — verbose -------------------------------------------------------
-    textMessageStart(messageId, role = 'assistant') {
+    textMessageStart(messageId, role = 'assistant', name) {
         if (!this.guard('TEXT_MESSAGE_START', () => {
             this.requireRunStarted('textMessageStart');
             if (this.state.openTextMessages.has(messageId)) {
@@ -119,6 +119,7 @@ class AgentStreamImpl {
             type: 'TEXT_MESSAGE_START',
             messageId,
             role,
+            ...(name ? { name } : {}),
             timestamp: this.now(),
         });
     }

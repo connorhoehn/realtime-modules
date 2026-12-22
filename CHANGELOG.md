@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.164.0 — 2026-12-22
 
 - **`./scenario`: a pack says whether the participant may ask the assistant for work.** `ScenarioPack.assistant?: { participantMayAsk: boolean }` (`PackAssistant`), checked by `validatePack` and `packFromFiles`, in `SCENARIO_PACK_SCHEMA`, and explained in `docs/scenario-packs.md`. A pack that leaves it out does not allow it, and its hash is what it was.
+- **`./agent-streaming`: `textMessageStart(id, role, name?)`** says who wrote a message, as AG-UI's optional `name` on `TEXT_MESSAGE_START`, for a conversation several people share.
 
 ## 0.163.0 — 2026-12-22
 

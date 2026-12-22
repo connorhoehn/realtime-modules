@@ -91,6 +91,9 @@ const workspace = (0, schema_1.object)('the container behind the workspace surfa
     })),
     agent: (0, schema_1.optional)(agent),
 });
+const assistant = (0, schema_1.object)('the assistant that is in the round with everybody', {
+    participantMayAsk: (0, schema_1.flag)('whether the participant may ask it for small pieces of work; without this only the panel may'),
+});
 const flaw = (0, schema_1.object)('one planted mistake', {
     id: id('this flaw'),
     title: (0, schema_1.text)('its name, in a few words'),
@@ -125,6 +128,7 @@ exports.SCENARIO_PACK_SCHEMA = {
         facts: (0, schema_1.list)('what the characters know and tell only when asked', fact),
         events: (0, schema_1.list)('what happens, and when', event),
         workspace: (0, schema_1.optional)(workspace),
+        assistant: (0, schema_1.optional)(assistant),
         panelOnly: (0, schema_1.object)('what only the panel may see', {
             flaws: (0, schema_1.list)('the mistakes planted in the material', flaw),
             rubric: (0, schema_1.list)('how to judge each competency', rubric),

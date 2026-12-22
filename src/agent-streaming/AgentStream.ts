@@ -154,7 +154,7 @@ export class AgentStreamImpl implements IAgentStream {
 
   // --- Text — verbose -------------------------------------------------------
 
-  textMessageStart(messageId: string, role: AgUiRole = 'assistant'): void {
+  textMessageStart(messageId: string, role: AgUiRole = 'assistant', name?: string): void {
     if (!this.guard('TEXT_MESSAGE_START', () => {
       this.requireRunStarted('textMessageStart');
       if (this.state.openTextMessages.has(messageId)) {
@@ -166,6 +166,7 @@ export class AgentStreamImpl implements IAgentStream {
       type: 'TEXT_MESSAGE_START',
       messageId,
       role,
+      ...(name ? { name } : {}),
       timestamp: this.now(),
     });
   }

@@ -135,6 +135,15 @@ describe('AgentStreamImpl — text messages', () => {
     });
   });
 
+  it('textMessageStart says who wrote the message only when told', () => {
+    const { stream, sink } = makeStream();
+    stream.runStarted({ runId: 'r-1', threadId: 't-1' });
+    stream.textMessageStart('m-1', 'user', 'Sam Okoro');
+    stream.textMessageStart('m-2', 'user');
+    expect(sink.events[1]).toMatchObject({ role: 'user', name: 'Sam Okoro' });
+    expect(sink.events[2]).not.toHaveProperty('name');
+  });
+
   it('textMessageContent uses `delta` field', () => {
     const { stream, sink } = makeStream();
     stream.runStarted({ runId: 'r-1', threadId: 't-1' });

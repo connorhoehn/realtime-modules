@@ -61,7 +61,7 @@ export declare class AgentStreamImpl implements IAgentStream {
     }): void;
     stepStarted(stepName: string): void;
     stepFinished(stepName: string): void;
-    textMessageStart(messageId: string, role?: AgUiRole): void;
+    textMessageStart(messageId: string, role?: AgUiRole, name?: string): void;
     textMessageContent(messageId: string, delta: string): void;
     textMessageEnd(messageId: string): void;
     textMessageChunk(opts?: {
