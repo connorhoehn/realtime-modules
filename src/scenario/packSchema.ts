@@ -1,0 +1,143 @@
+// The rules for a scenario pack, field by field. This is the JSON Schema editors
+// and models are given, and the one `validatePack` runs. What a schema cannot
+// say (that an id exists, that a chain of events never closes on itself) is in
+// `validatePack.ts`.
+
+import type {
+  CastMember, PackAgent, PackAsset, PackCompetency, PackEvent, PackFact, PackFlaw, PackRubric, PackWorkspace, ScenarioPack,
+} from './ScenarioPack';
+import { choice, either, flag, list, number, object, optional, text, type JsonSchema, type Rule } from './schema';
+
+const ID = { title: 'an id: letters, digits, "-" and "_", at most 64 of them', pattern: '^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$' };
+
+// Relative, with forward slashes, and no empty, "." or ".." part, so it cannot leave the folder it is resolved in.
+const PATH = {
+  title: 'a path inside its folder, written like "assets/teams.csv": no "..", no leading "/", no "\\" and no ":"',
+  pattern: '^(?!.*(?:^|/)\\.{0,2}(?:/|$))[^\\\\:\\u0000-\\u001f]+$',
+};
+
+const id = (what: string): Rule<string> => text(`the id of ${what}`, ID);
+const path = (what: string): Rule<string> => text(what, PATH);
+
+const competency = object<PackCompetency>('one competency', {
+  id: id('this competency'),
+  name: text('its name, as the panel reads it'),
+});
+
+const castMember = object<CastMember>('one character', {
+  id: id('this character'),
+  name: text('the name people call them'),
+  role: text('what they do, as the participant reads it'),
+  side: choice('whose side they are on', { team: 'they work with the participant', client: 'the participant works for them' }),
+  portrait: text('the picture on their tile, by a name or path the host knows'),
+  voice: object<CastMember['voice']>('the voice their lines are spoken in, for example { "speaker": "Serena" }', {
+    speaker: text('the name of a voice the host can speak with'),
+    instruct: optional(text('how the voice should sound')),
+  }),
+  deflections: list('stored ways of saying "I don\'t know that", used in turn', text('one of these ways')),
+});
+
+const asset = object<PackAsset>('one file for the participant', {
+  id: id('this file'),
+  title: text('what the participant sees it called'),
+  kind: choice('what it is', {
+    csv: 'a table', markdown: 'a text', image: 'a picture', notebook: 'a Jupyter notebook', file: 'anything else',
+  }),
+  path: path('where the file is, inside the pack\'s folder'),
+  from: text('"start", or the id of the event it arrives with', ID),
+  opensIn: optional(text('the surface it opens in, one of the pack\'s surfaces', ID)),
+});
+
+const fact = object<PackFact>('one thing a character knows', {
+  id: id('this fact'),
+  holder: id('the character who knows it'),
+  topics: list('words that lead to this fact', text('one word or phrase'), { minItems: 1 }),
+  text: text('the exact words the character says'),
+  flaw: optional(id('the planted flaw it gives away')),
+});
+
+const minutes = (description: string): Rule<number> => number(description, { minimum: 0 });
+
+const event = object<PackEvent>('one event', {
+  id: id('this event'),
+  when: either(
+    'when it comes due',
+    'one of { "at": 14 }, { "after": "another-event", "minutes": 5 } or { "on": "asset.opened:teams" }',
+    object<{ at: number }>('a time on the round\'s clock', { at: minutes('minutes from the start of the round') }),
+    object<{ after: string; minutes: number }>('a time after another event', {
+      after: id('the event it follows'),
+      minutes: minutes('how many minutes later'),
+    }),
+    object<{ on: string }>('something the participant does', {
+      on: text('a kind of log entry, alone or with what it is about: "edit", "asset.opened:teams"'),
+    }),
+  ),
+  who: optional(id('the character who does it')),
+  does: choice('what happens', {
+    say: 'a character says something', drop: 'a file arrives',
+    ask: 'the participant is asked something', checkpoint: 'the participant shows where they are',
+  }),
+  text: optional(text('the exact words')),
+  assetId: optional(id('the file that arrives')),
+  mode: choice('who fires it', { auto: 'the clock', cue: 'the lead, once it is due' }),
+  required: flag('whether every round must have it to be compared with the others'),
+}, {
+  does: { say: ['who', 'text'], drop: ['assetId'], ask: ['text'], checkpoint: ['text'] },
+});
+
+const agent = object<PackAgent>('the AI agent the participant may use', {
+  model: text('the model behind it, by a name the host knows'),
+  gate: optional(list('files that must exist before the agent may do anything but write them', path('a path in the workspace'))),
+});
+
+const workspace = object<PackWorkspace>('the container behind the workspace surface', {
+  image: text('the container image, by a name the host knows'),
+  files: list('the files that are there when it opens', object<PackWorkspace['files'][number]>('one file', {
+    path: path('where the file is, inside the pack\'s folder'),
+    to: path('where it goes, inside the workspace'),
+  })),
+  agent: optional(agent),
+});
+
+const flaw = object<PackFlaw>('one planted mistake', {
+  id: id('this flaw'),
+  title: text('its name, in a few words'),
+  where: text('where it is: the file, the rows, the sentence'),
+  what: text('what is wrong'),
+  answer: text('what is true instead, or what to do about it'),
+});
+
+const rubric = object<PackRubric>('how to judge one competency', {
+  competencyId: id('the competency it judges'),
+  lookFor: text('what a strong answer shows, in a sentence or two'),
+  anchors: object<PackRubric['anchors']>('what each rating means, 1 the weakest', {
+    1: text('what a 1 looks like'), 2: text('what a 2 looks like'), 3: text('what a 3 looks like'), 4: text('what a 4 looks like'),
+  }),
+  evidence: list('what to look at', text('one thing to look at')),
+  strong: list('signs of a strong answer', text('one sign')),
+  weak: list('signs of a weak answer', text('one sign')),
+});
+
+/** The JSON Schema of a whole pack. For one file of a pack folder, use the part it fills: `properties.cast` for `cast.json`. */
+export const SCENARIO_PACK_SCHEMA: JsonSchema = {
+  $schema: 'https://json-schema.org/draft/2020-12/schema',
+  title: 'Scenario pack',
+  ...object<ScenarioPack>('Everything one simulated round needs', {
+    id: id('this pack, the same as its folder\'s name'),
+    version: text('its version, in quotes: "1", "2026-12"'),
+    title: text('its name'),
+    minutes: number('how many minutes the round is planned to last', { exclusiveMinimum: 0 }),
+    surfaces: list('the tabs the round uses, by the host\'s names', text('a surface', ID), { uniqueItems: true }),
+    competencies: list('what the round shows about the participant', competency),
+    brief: text('what the participant reads first, as Markdown'),
+    cast: list('the characters', castMember),
+    assets: list('the files the participant gets', asset),
+    facts: list('what the characters know and tell only when asked', fact),
+    events: list('what happens, and when', event),
+    workspace: optional(workspace),
+    panelOnly: object<ScenarioPack['panelOnly']>('what only the panel may see', {
+      flaws: list('the mistakes planted in the material', flaw),
+      rubric: list('how to judge each competency', rubric),
+    }),
+  }).schema,
+};
