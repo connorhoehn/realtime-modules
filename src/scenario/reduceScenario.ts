@@ -9,7 +9,7 @@
 
 import type { EventId, PackEvent, ScenarioPack } from './ScenarioPack';
 import type {
-  ScenarioClock, ScenarioEventState, ScenarioHold, ScenarioMoment, ScenarioState, ScenarioStatus,
+  ScenarioClock, ScenarioDeflection, ScenarioEventState, ScenarioHold, ScenarioMoment, ScenarioState, ScenarioStatus,
 } from './ScenarioState';
 import { matchesTrigger, parseTrigger, type SessionLogEntry } from './sessionLog';
 
@@ -54,7 +54,7 @@ type Effect = (round: Round, entry: SessionLogEntry, moment: ScenarioMoment) => 
 class Round {
   private readonly events: Map<EventId, EventProgress>;
   private readonly answered = new Map<string, ScenarioMoment>();
-  private readonly deflected = new Map<string, number>();
+  private readonly deflections: ScenarioDeflection[] = [];
   private readonly holds: ScenarioHold[] = [];
   private readonly paces: ScenarioState['paces'] = [];
   private startedAt?: number;
@@ -181,10 +181,10 @@ class Round {
     return true;
   }
 
-  deflect(ref: string | undefined, index: unknown): boolean {
+  deflect(ref: string | undefined, index: unknown, said: ScenarioMoment): boolean {
     const member = this.pack.cast.find((one) => one.id === ref);
     if (!this.open || !member || typeof index !== 'number' || !Object.hasOwn(member.deflections, index)) return false;
-    this.deflected.set(member.id, index);
+    this.deflections.push({ castId: member.id, index, said });
     return true;
   }
 
@@ -221,8 +221,9 @@ class Round {
       facts: pack.facts.map(({ id }) => ({ factId: id, ...(this.answered.has(id) ? { answered: this.answered.get(id) } : {}) })),
       cast: pack.cast.map(({ id, deflections }) => ({
         castId: id,
-        ...(deflections.length > 0 ? { nextDeflection: ((this.deflected.get(id) ?? -1) + 1) % deflections.length } : {}),
+        ...(deflections.length > 0 ? { nextDeflection: ((this.deflections.filter(({ castId }) => castId === id).at(-1)?.index ?? -1) + 1) % deflections.length } : {}),
       })),
+      deflections: [...this.deflections],
       holds: lasting(this.holds),
       paces: [...this.paces],
     };
@@ -292,7 +293,7 @@ const EFFECTS = new Map<string, Effect>([
   ['scenario.event-held', (round, entry, moment) => round.hold(entry.ref, moment)],
   ['scenario.event-released', (round, entry, moment) => round.release(entry.ref, moment)],
   ['scenario.fact-answered', (round, entry, moment) => round.answer(entry.ref, moment)],
-  ['scenario.fact-deflected', (round, entry) => round.deflect(entry.ref, entry.data?.index)],
+  ['scenario.fact-deflected', (round, entry, moment) => round.deflect(entry.ref, entry.data?.index, moment)],
   ['scenario.pace', (round, entry, moment) => round.setPace(entry.data?.factor, moment)],
   ['scenario.ended', (round, _entry, moment) => round.end(moment)],
 ]);

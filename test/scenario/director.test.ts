@@ -220,6 +220,16 @@ describe('facts and deflections', () => {
     expect(round.state.cast).toEqual([{ castId: 'ines', nextDeflection: 1 }, { castId: 'tom' }]);
   });
 
+  it('keeps each time somebody said they do not know, with its moment and who asked for it', () => {
+    const round = started();
+    round.command({ type: 'deflect', castId: 'ines' });
+    round.pass(4).command({ type: 'deflect', castId: 'ines' });
+    expect(round.state.deflections).toEqual([
+      { castId: 'ines', index: 0, said: expect.objectContaining({ minute: 0 }) },
+      { castId: 'ines', index: 1, said: expect.objectContaining({ minute: 4, seq: round.log.at(-1)!.seq }) },
+    ]);
+  });
+
   it('keeps the first time a fact was told, and lets it be told again', () => {
     const round = started();
     round.command({ type: 'answer-fact', factId: 'freeze' });

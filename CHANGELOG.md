@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.166.0 — 2026-12-22
+
+- **`./scenario`: a teammate who does not know is on the record.** `ScenarioState.deflections` lists each time somebody said they do not know, with its moment, and `participantView(...).deflections` gives the participant the words that were said to them. Before, only the voice said it, so without one it reached nobody. Pages that build either object by hand add the new list.
+
 ## 0.165.0 — 2026-12-22
 
 - **`collabDocs({ onDocumentEdited })`** tells the host who edited a document, once for each update that changed it, with the context the connection was admitted with and Yjs's transaction. A host can keep a record of who worked on what without asking the client. A failing hook never fails the edit.

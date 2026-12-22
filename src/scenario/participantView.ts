@@ -41,6 +41,13 @@ export interface ParticipantFact {
   text: string;
 }
 
+/** Somebody was asked what they do not know, and said so. */
+export interface ParticipantDeflection {
+  castId: CastId;
+  at: number;
+  text: string;
+}
+
 export interface ParticipantScenario {
   id: string;
   title: string;
@@ -60,6 +67,7 @@ export interface ParticipantScenario {
   /** In the order they happened. */
   events: ParticipantEvent[];
   facts: ParticipantFact[];
+  deflections: ParticipantDeflection[];
 }
 
 export function participantView(pack: ScenarioPack, state: ScenarioState): ParticipantScenario {
@@ -97,5 +105,9 @@ export function participantView(pack: ScenarioPack, state: ScenarioState): Parti
       ...(assetId === undefined ? {} : { assetId }),
     })),
     facts: inOrder(pack.facts, told).map(({ item: { id, holder, text }, at }) => ({ id, at, holder, text })),
+    deflections: state.deflections.flatMap(({ castId, index, said }) => {
+      const text = pack.cast.find(({ id }) => id === castId)?.deflections[index];
+      return text === undefined ? [] : [{ castId, at: said.at, text }];
+    }),
   };
 }

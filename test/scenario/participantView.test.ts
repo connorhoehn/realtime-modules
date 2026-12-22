@@ -49,7 +49,10 @@ it('sends exactly these texts and no others when everything has happened', () =>
     ...pack.assets.flatMap(({ id, title, kind }) => [id, title, kind]),
     ...pack.events.flatMap(({ id, does, text }) => [id, does, text]),
     ...pack.facts.flatMap(({ id, text }) => [id, text]),
+    // The way of not knowing that was said. Ines has another, which nobody has heard.
+    pack.cast.find(({ id }) => id === 'ines')!.deflections[0],
   ];
+  expect(pack.cast.find(({ id }) => id === 'ines')!.deflections).toHaveLength(2);
   expect(new Set(texts(participantView(pack, round.state)))).toEqual(new Set(allowed));
 });
 
@@ -69,7 +72,7 @@ it('gives no head start, and hides a hold on one event but not on the round', ()
   const round = new TestRound(fixturePack());
   expect(participantView(round.pack, round.state)).toEqual({
     id: 'steering-rehearsal', title: 'Rehearse the steering meeting', status: 'waiting', minutes: 30, minutesLeft: 30, at: START,
-    surfaces: ['deck', 'notes'], cast: [], assets: [], events: [], facts: [],
+    surfaces: ['deck', 'notes'], cast: [], assets: [], events: [], facts: [], deflections: [],
   });
   round.command({ type: 'start' });
   const free = participantView(round.pack, round.state);
