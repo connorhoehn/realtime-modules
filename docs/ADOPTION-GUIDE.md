@@ -30,12 +30,13 @@ It ships:
 
 ## 2. Installation
 
-The package is **not on npm** — install via a git tag pin:
+The package is **not on npm** — install from git, pinned to a
+tag. No GitHub account or token is needed:
 
 ```json
 {
   "dependencies": {
-    "@connorhoehn/realtime-modules": "github:connorhoehn/realtime-modules#v0.7.4"
+    "@connorhoehn/realtime-modules": "github:connorhoehn/realtime-modules#v0.162.0"
   }
 }
 ```
@@ -59,7 +60,7 @@ Run `npm run build` once after pulling to refresh `dist/`.
 
 | Scenario | Recommended pin |
 |---|---|
-| Production consumer | Exact git tag: `#v0.7.4` |
+| Production consumer | Exact git tag: `#v0.162.0` |
 | Local feature development | `file:../realtime-modules` |
 | CI against main HEAD | `github:connorhoehn/realtime-modules#<sha>` |
 
@@ -460,7 +461,7 @@ up as `ERR_MODULE_NOT_FOUND` at import time. If you see
 
 ### Version pinning
 
-Pin consumers to **tags**, e.g. `#v0.7.4`. Treat `main` HEAD the way
+Pin consumers to **tags**, e.g. `#v0.162.0`. Treat `main` HEAD the way
 the platform treats `distributed-core` — freely usable when you
 control both ends of the upgrade, never trusted as a long-term pin.
 

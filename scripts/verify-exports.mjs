@@ -4,7 +4,7 @@
 //   2. every dist/ directory has a corresponding src/ directory — build
 //      output may not outlive its source (the v0.6–v0.16 lesson: eleven
 //      subpaths shipped for ten minor versions with no source anywhere).
-//   3. every subpath is named in README's Subpaths section — the sibling
+//   3. every subpath is named in docs/API-REFERENCE.md's Subpaths section — the sibling
 //      lesson: twelve subpaths, `./client/pipelines` and its whole
 //      usePipelineRunStatus surface among them, shipped and tested while the
 //      README's migration table told consumers they were "gateway-internal;
@@ -53,7 +53,7 @@ for (const entry of readdirSync(new URL('../dist', import.meta.url))) {
     }
 }
 
-// 3. Documentation coverage. Scoped to README's `## Subpaths` section so a
+// 3. Documentation coverage. Scoped to docs/API-REFERENCE.md's `## Subpaths` section so a
 // passing mention elsewhere (a changelog line, a code sample) does not count
 // as documenting the surface — the table is where a consumer goes looking.
 //
@@ -62,9 +62,10 @@ for (const entry of readdirSync(new URL('../dist', import.meta.url))) {
 // as its client half), and a mention in someone else's row is exactly the
 // state this check exists to catch.
 const readme = await readFile(new URL('../README.md', import.meta.url), 'utf8');
-const subpathsSection = readme.split('\n## Subpaths\n')[1]?.split('\n## ')[0] ?? '';
+const reference = await readFile(new URL('../docs/API-REFERENCE.md', import.meta.url), 'utf8');
+const subpathsSection = reference.split('\n## Subpaths\n')[1]?.split('\n## ')[0] ?? '';
 if (!subpathsSection) {
-    errors.push('README has no `## Subpaths` section to check exports against');
+    errors.push('docs/API-REFERENCE.md has no `## Subpaths` section to check exports against');
 } else {
     const documented = new Set(
         subpathsSection
@@ -75,7 +76,7 @@ if (!subpathsSection) {
     for (const subpath of Object.keys(pkg.exports ?? {})) {
         if (subpath === './package.json') continue;
         if (!documented.has(subpath)) {
-            errors.push(`exports['${subpath}'] has no row in README's Subpaths section`);
+            errors.push(`exports['${subpath}'] has no row in docs/API-REFERENCE.md's Subpaths section`);
         }
     }
 }
@@ -90,16 +91,16 @@ if (!subpathsSection) {
 // right return shape is not, and the table was wrong about useCRDT
 // (`{ doc, awareness }` for a hook that returns `{ content, applyLocalEdit,
 // … }`) for long enough to prove a name check is not a correctness check.
-const hookTable = readme.split('\n## Hook reference\n')[1]?.split('\n## ')[0] ?? '';
+const hookTable = reference.split('\n## Hook reference\n')[1]?.split('\n## ')[0] ?? '';
 if (!hookTable) {
-    errors.push('README has no `## Hook reference` section to check hooks against');
+    errors.push('docs/API-REFERENCE.md has no `## Hook reference` section to check hooks against');
 } else {
     const documentedHooks = new Set([...hookTable.matchAll(/^\|\s*`(use[A-Za-z]+)/gm)].map((m) => m[1]));
     const clientDts = await readFile(new URL('../dist/client/index.d.ts', import.meta.url), 'utf8');
     const exportedHooks = new Set([...clientDts.matchAll(/\b(use[A-Z][A-Za-z]+)\b/g)].map((m) => m[1]));
     for (const hook of [...exportedHooks].sort()) {
         if (!documentedHooks.has(hook)) {
-            errors.push(`${hook} is exported from ./client but has no row in README's Hook reference`);
+            errors.push(`${hook} is exported from ./client but has no row in docs/API-REFERENCE.md's Hook reference`);
         }
     }
 }
