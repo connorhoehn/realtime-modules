@@ -111,6 +111,23 @@ describe('two people at once', () => {
         expect(peer.sheet.snapshot().cell('r1', 'c3')?.f).toBe('=SUM(People)');
     });
 
+    it('a value can arrive before the column and row it is in', () => {
+        const a = makePeer('ana', TEAM);
+        const b = makePeer('ben');
+        syncAll(a, b);
+        const late = makePeer('late');
+        send(a, late);
+        const [column, row] = a.sheet.apply([{ op: 'insert-column', column: { title: 'Cost', type: 'number' } }, { op: 'insert-rows', count: 1 }], 'ana').inserted;
+        send(a, b);
+        const updates: Uint8Array[] = [];
+        b.ydoc.on('update', (update: Uint8Array) => updates.push(update));
+        b.sheet.apply([{ op: 'set', cells: [{ rowId: row!, colId: column!, value: '1,500' }] }], 'ben');
+        Y.applyUpdate(late.ydoc, updates[0]!, 'network');
+        expect(late.sheet.snapshot().rowIds).toHaveLength(4);
+        send(a, late);
+        expect(rowsOf(late).at(-1)).toEqual([null, null, null, 1500]);
+    });
+
     it('the same seed written twice is one sheet, and an edit on top of either copy stays', () => {
         const a = makePeer('ana', TEAM);
         set(a, 'r1', 'Headcount', 30);

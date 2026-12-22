@@ -159,7 +159,12 @@ class SheetDocument implements Sheet {
         this.liveRows = new Set(rowIds);
         this.liveColumns = new Set(columns.map(({ id }) => id));
         const cameOrWent = [...before.rowIds.filter((id) => !this.liveRows.has(id)), ...rowIds.filter((id) => !wasRow.has(id))];
-        for (const rowId of cameOrWent) this.cells.get(rowId)?.forEach((_, colId) => reached.push({ rowId, colId }));
+        const changed = new Set(keys);
+        for (const rowId of cameOrWent) {
+            this.cells.get(rowId)?.forEach((_, colId) => {
+                if (!changed.has(cellKey(rowId, colId))) reached.push({ rowId, colId });
+            });
+        }
 
         const sameList = <T>(a: T[], b: T[]) => (a.length === b.length && a.every((item, i) => item === b[i]) ? a : b);
         this.current = this.makeSnapshot(sameList(before.columns, columns), sameList(before.rowIds, rowIds));

@@ -16,7 +16,7 @@ seedSheet(ydoc, sheetFromCsv(csvText));   // false if the sheet already has some
 
 Seeding twice at the same moment gives one sheet. Seed large files on the
 server: a browser sends one change as one frame, and the gateway refuses
-frames over its `maxPayload` (1 MiB by default, roughly 15,000 cells).
+frames over its `maxPayload` (1 MiB by default, roughly 10,000 cells).
 
 ## Client: one person at the sheet
 

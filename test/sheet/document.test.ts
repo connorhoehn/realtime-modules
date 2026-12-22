@@ -50,7 +50,8 @@ describe('openSheet', () => {
         expect(changes[0]).toMatchObject({ local: true, cells: [{ rowId: 'r1', colId: name }, { rowId: 'r2', colId: headcount }] });
         openSheet(peer.ydoc).apply([{ op: 'delete-rows', rowIds: ['r1'] }], 'ben');
         expect(changes[1]!.local).toBe(false);
-        expect(changes[1]!.cells.filter(({ rowId }) => rowId === 'r1')).toHaveLength(changes[1]!.cells.length);
+        // The three cells of the deleted row, once each.
+        expect(changes[1]!.cells.map(({ rowId, colId: id }) => `${rowId} ${id}`).sort()).toEqual(['r1 c1', 'r1 c2', 'r1 c3']);
         stop();
         set(peer, 'r3', 'Name', 'x');
         expect(changes).toHaveLength(2);
