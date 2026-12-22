@@ -66,6 +66,10 @@ Charts also take `stacked-bar` (the axis holds each label's positive and negativ
 
 `bullets` draws designed rows (`BULLET_ROWS`): a numbered marker per row, the first row the lead (larger, in the headline face, emphasised), a colour band on the left edge (not in minimal). Bold styles fill the rows (lead on the accent, the rest in alternating tints; playful chips cycle the series colours), editorial sets serif numerals on rules with the lead in a tinted panel, minimal keeps hairlines and an accent bar on the lead. Rows take the height their text needs and grow while there is room (measured in bold, so runs never re-wrap past a frame); when the text does not fit at the base size (body + 1), rows shrink in proportion and each overflowing row is a `bullet n` finding.
 
+## A deck with its own Sources slide
+
+`layoutDeck` ends every deck on generated Sources pages. With `options.sourcesPages: 'unless-own'` it leaves them out when the deck has a slide with id `sources` that names, in its body or speaker notes, the title of every source the other slides cite (`ownSources.ts`; a title over 120 characters is named by its first 120). `optionalSource` exempts sources it need not name. If one is missing, the pages are added. A generated page never repeats the id of a slide: it takes the lowest free `sources-N`.
+
 ## Capacity
 
 `slideCapacity(layout, theme, fonts)` reports, per text region of a layout and for its worst case (four figures, six steps, a comparison with a verdict), the lines it holds, the one-line items of a list (gaps counted) and the characters of ordinary prose per line (`CAPACITY_SAMPLE`'s mean advance). It reads the same geometry and rules as the layouts, and tests hold it to them (the reported items fit; one more overflows). It is advice for a prompt: the stored-deck caps are unchanged (8 bullets of 200 characters still validate and still overflow), and `layoutDeck`'s findings remain the measured truth.

@@ -88,6 +88,8 @@ export {
   createGatewayRest,
   httpBaseFromSocketUrl,
 } from './GatewaySocketProvider';
+// The context value for a host with no socket: hooks mount under it and do nothing.
+export { inertGateway } from './inertGateway';
 export type { PinnedMessage } from './GatewaySocketProvider';
 
 // Pinned messages — channel state, served over the gateway's REST half.

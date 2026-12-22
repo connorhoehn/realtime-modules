@@ -4,8 +4,9 @@
 // same spec, theme and metrics give deep-equal scenes, in Node or a browser.
 
 import { deckSources, groupDeckSources, plainSlide, plainText, type DeckSlide, type DeckSource, type DeckSpec } from '../DeckSpec';
-import { SOURCES_SLIDE_ID, SOURCES_SLIDE_TITLE } from '../theme';
+import { SOURCES_SLIDE_ID, SOURCES_SLIDE_TITLE, sourcesPageIds } from '../theme';
 import { footerElements, footerLine, type LayoutContext, type LayoutOptions, type SourcesSlide } from './layouts';
+import { ownSourcesSlideNamesAll } from './ownSources';
 import { Measurer, type FontMetrics } from './metrics';
 import { RICH_LAYOUTS, paginateSources, richSources } from './rich';
 import { applyRuns, collectRuns, type RunsByText } from './emphasis';
@@ -32,7 +33,10 @@ const isThemeSpec = (t: DeckThemeSpec | LayoutTheme): t is DeckThemeSpec => type
  * Lays out every slide of `spec`, then the Sources slide (compacted to one row
  * per conversation or document when one row per source overflows the page, and
  * paginated into `sources`, `sources-2`, ... titled "Sources (1 of 2)" only when
- * the compact rows overflow too). `spec` must already
+ * the compact rows overflow too). A generated page never takes the id of one of
+ * the deck's slides (`sourcesPageIds`), and `options.sourcesPages: 'unless-own'`
+ * leaves the pages out when the deck's own `sources` slide names every source.
+ * `spec` must already
  * have passed `validateDeckSpec`, and `theme` (a `DeckThemeSpec`, or the older
  * `LayoutTheme`) `validateDeckTheme`; a deck that names its theme by `{ ref }`
  * gets the theme its host resolved. `fonts` must cover the theme's embedded
@@ -66,6 +70,8 @@ export function layoutDeck(spec: DeckSpec, themeIn: DeckThemeSpec | LayoutTheme,
       if (pages.length > 1) { dense = true; pages = paginateSources(sourcesCtx, groups.map((g) => g.row), true); }
     }
   }
+  if (options.sourcesPages === 'unless-own' && ownSourcesSlideNamesAll(spec, options.optionalSource)) pages = [];
+  const pageIds = sourcesPageIds(spec.slides.map((s) => s.id), pages.length);
   const pageNote = (rows: DeckSource[]): string => sourcesNote(rows.flatMap((r) => membersOf.get(r) ?? [r]));
   const total = spec.slides.length + pages.length;
   // Runs are keyed by their plain text, deck-wide: an agenda listing a slide's styled title styles it too.
@@ -95,7 +101,7 @@ export function layoutDeck(spec: DeckSpec, themeIn: DeckThemeSpec | LayoutTheme,
   pages.forEach((rows, p) => {
     const many = pages.length > 1;
     const closing: SourcesSlide = {
-      id: p === 0 ? SOURCES_SLIDE_ID : `${SOURCES_SLIDE_ID}-${p + 1}`, layout: 'sources',
+      id: pageIds[p]!, layout: 'sources',
       title: many ? `${SOURCES_SLIDE_TITLE} (${p + 1} of ${pages.length})` : SOURCES_SLIDE_TITLE, eyebrow: 'Grounded in', sources: rows, ...(dense ? { dense } : {}),
     };
     scenes.push(scene(closing.id, spec.slides.length + p, closing.title, pageNote(rows), (ctx) => richSources(ctx, closing)));

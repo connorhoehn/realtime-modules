@@ -107,3 +107,22 @@ export function footerText(deckTitle: string, position: number, total: number): 
 /** The last slide of every deck, and the reason the deck is allowed to exist. */
 export const SOURCES_SLIDE_ID = 'sources';
 export const SOURCES_SLIDE_TITLE = 'Sources';
+
+/**
+ * The ids of the `count` generated Sources pages: `sources`, `sources-2`, ...
+ * A page whose id a slide of the deck already has takes the lowest free
+ * `sources-N` instead, so no two slides of a rendered deck share an id.
+ */
+export function sourcesPageIds(slideIds: readonly string[], count: number): string[] {
+  const taken = new Set(slideIds);
+  const wanted = Array.from({ length: count }, (_v, p) => (p === 0 ? SOURCES_SLIDE_ID : `${SOURCES_SLIDE_ID}-${p + 1}`));
+  const used = new Set([...taken, ...wanted]);
+  return wanted.map((id) => {
+    if (!taken.has(id)) return id;
+    let n = 1;
+    while (used.has(`${SOURCES_SLIDE_ID}-${n}`)) n += 1;
+    const free = `${SOURCES_SLIDE_ID}-${n}`;
+    used.add(free);
+    return free;
+  });
+}

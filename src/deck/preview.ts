@@ -19,7 +19,7 @@ import {
   deckSources, plainText, validateDeckSpec, type DeckSpec,
 } from './DeckSpec';
 import { renderSlideSvg } from './renderSlideSvg';
-import { SOURCES_SLIDE_ID, SOURCES_SLIDE_TITLE } from './theme';
+import { SOURCES_SLIDE_TITLE, sourcesPageIds } from './theme';
 
 export interface PreviewSlide {
   id: string;
@@ -71,7 +71,7 @@ export function deckWarnings(spec: DeckSpec): string[] {
 /** One preview slide's identity — the deck's own slides, then the Sources slide. */
 export function previewSlideIdentity(spec: DeckSpec, index: number): { id: string; title: string } {
   const slide = spec.slides[index];
-  return slide ? { id: slide.id, title: plainText(slide.title) } : { id: SOURCES_SLIDE_ID, title: SOURCES_SLIDE_TITLE };
+  return slide ? { id: slide.id, title: plainText(slide.title) } : { id: sourcesPageIds(spec.slides.map((s) => s.id), 1)[0]!, title: SOURCES_SLIDE_TITLE };
 }
 
 /** Renders every slide of a validated spec. Nothing is written anywhere. */

@@ -23,6 +23,7 @@ export type {
 
 export { GatewaySocketProvider, useGateway, useFeatures } from './GatewaySocketProvider';
 export type { FeatureName } from './GatewaySocketProvider';
+export { inertGateway } from './inertGateway';
 
 // v0.144.0 — one host-owned socket shared by several consumers: fan-out of
 // inbound frames, refcounted channel subscriptions, re-subscription per

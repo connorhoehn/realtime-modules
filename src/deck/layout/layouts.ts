@@ -12,6 +12,16 @@ import { fitBody, fitTitle, normalizeText, r2, reportOverflow, setText, type Fit
 export interface LayoutOptions {
   /** A link target for a source on the Sources slide (no link when omitted or when it returns undefined). */
   sourceLink?: (source: DeckSource) => string | undefined;
+  /**
+   * When the generated Sources pages are added. `always` (the default) ends every
+   * deck on them. `unless-own` leaves them out when the deck has its own slide with
+   * id `sources` whose body or speaker notes name, by title, every source the other
+   * slides cite; page numbers then count only the deck's slides. When that slide
+   * misses a source, the pages are added.
+   */
+  sourcesPages?: 'always' | 'unless-own';
+  /** With `unless-own`: a source the deck's own Sources slide need not name (an example or placeholder, say). */
+  optionalSource?: (source: DeckSource) => boolean;
 }
 
 export interface LayoutContext extends FitContext {

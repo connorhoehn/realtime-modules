@@ -60,6 +60,14 @@ Every key in the package `exports` map is one entry point. Import from the narro
 
 The hooks exported from `./client`. Hooks that take a channel subscribe and unsubscribe on their own when it changes. The type declarations carry the full signatures.
 
+The feature hooks throw outside a gateway provider. A host that runs without a realtime gateway mounts `inertGateway` (from `./client` or `./client/ws`) instead of `GatewaySocketProvider`. It is always `disconnected`, drops every outbound call and never delivers a message:
+
+```tsx
+<GatewayContext.Provider value={inertGateway}>{children}</GatewayContext.Provider>
+```
+
+`useGatewayOptional() === inertGateway` tells a page that no gateway is configured, as opposed to one that is down.
+
 | Hook | What it does |
 |---|---|
 | `useGateway()` | The shared socket context: send, onMessage and connection state |
