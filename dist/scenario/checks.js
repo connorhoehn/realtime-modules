@@ -73,6 +73,9 @@ function seen(pack, what) {
         const places = [what.opens, ...(pack.workspace?.files ?? []).filter((file) => file.path === path).map(({ to }) => to)];
         return (entry) => entry.actor.kind === 'candidate' && ['asset.opened', 'focus'].includes(entry.kind) && places.includes(entry.ref ?? '');
     }
+    if ('accepts' in what) {
+        return ({ kind, ref, data }) => kind === 'agent.step' && ref === what.accepts && data?.action === 'accepted';
+    }
     const words = (0, exports.checkPattern)(what.says);
     return (entry) => entry.kind === exports.SPOKEN_KIND && entry.actor.kind === 'candidate' && words.test(word(entry, 'text'));
 }

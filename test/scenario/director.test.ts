@@ -74,6 +74,19 @@ describe('triggers and cues', () => {
     round.append({ kind: 'edit', ref: 'notes:page-2', actor: PARTICIPANT });
     expect(statuses(round)).toMatchObject({ close: 'due' });
   });
+
+  it('waits for a step before code to be accepted, whoever accepts it', () => {
+    const pack = fixturePack();
+    pack.events[1].when = { on: 'agent.step:spec/intent.md' };
+    pack.events[4].when = { on: 'agent.step:spec/plan.md' };
+    const round = started(pack);
+    round.append({ kind: 'agent.step', ref: 'spec/tasks.md', actor: PARTICIPANT, data: { action: 'accepted' } });
+    expect(statuses(round)).toMatchObject({ cost: 'pending', close: 'pending' });
+    round.append({ kind: 'agent.step', ref: 'spec/intent.md', actor: PARTICIPANT, data: { action: 'accepted' } });
+    expect(statuses(round)).toMatchObject({ cost: 'due', close: 'pending' });
+    round.append({ kind: 'agent.step', ref: 'spec/plan.md', actor: LEAD, data: { action: 'accepted' } });
+    expect(statuses(round)).toMatchObject({ close: 'due' });
+  });
 });
 
 describe('holds', () => {

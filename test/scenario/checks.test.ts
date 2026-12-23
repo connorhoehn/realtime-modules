@@ -67,6 +67,10 @@ describe('checkStandings', () => {
     ['a file by its path', { opens: 'notes.md' }, { actor: PARTICIPANT, kind: 'focus', ref: 'notes.md' }, true],
     ['a line of the participant', { says: 'how do you know' }, { actor: PARTICIPANT, kind: 'said', data: { text: 'And how do you know that?' } }, true],
     ['a line of the panel', { says: 'how do you know' }, { actor: LEAD, kind: 'said', data: { text: 'How do you know?' } }, false],
+    ['a step that was accepted', { accepts: 'spec/intent.md' }, { actor: PARTICIPANT, kind: 'agent.step', ref: 'spec/intent.md', data: { action: 'accepted' } }, true],
+    ['a step the panel accepted', { accepts: 'spec/intent.md' }, { actor: LEAD, kind: 'agent.step', ref: 'spec/intent.md', data: { action: 'accepted' } }, true],
+    ['a step that was opened again', { accepts: 'spec/intent.md' }, { actor: PARTICIPANT, kind: 'agent.step', ref: 'spec/intent.md', data: { action: 'reopened' } }, false],
+    ['another step', { accepts: 'spec/intent.md' }, { actor: PARTICIPANT, kind: 'agent.step', ref: 'spec/plan.md', data: { action: 'accepted' } }, false],
   ])('%s', (_name, done, entry, counts) => {
     expect(states(done, [entry])?.state).toBe(counts ? 'done' : 'open');
   });

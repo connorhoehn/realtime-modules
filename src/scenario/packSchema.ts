@@ -4,7 +4,7 @@
 // `validatePack.ts`.
 
 import type {
-  CastMember, PackAgent, PackAsset, PackAssistant, PackCheck, PackCompetency, PackDecision, PackEvent, PackFact, PackFlaw, PackGroundwork, PackGroundworkStep,
+  CastMember, PackAgent, PackAgentStep, PackAsset, PackAssistant, PackCheck, PackCompetency, PackDecision, PackEvent, PackFact, PackFlaw, PackGroundwork, PackGroundworkStep,
   PackLiveVoice, PackPoint, PackRelease, PackRubric, PackRun, PackSeen, PackStage, PackVisit, PackWorkspace, ScenarioPack,
 } from './ScenarioPack';
 import { choice, either, flag, list, number, object, optional, text, type JsonSchema, type Rule } from './schema';
@@ -155,6 +155,12 @@ const release = object<PackRelease>('what the participant releases, and how it i
 const agent = object<PackAgent>('the AI agent the participant may use', {
   model: text('the model behind it, by a name the host knows'),
   gate: optional(list('files that must exist before the agent may do anything but write them', text('a path in the workspace', WORKSPACE_PATH))),
+  steps: optional(list('or the steps before any code, each a file that the agent drafts and a person accepts', object<PackAgentStep>('one step', {
+    file: text('the step\'s file, a path in the workspace', WORKSPACE_PATH),
+    title: text('one or two words for it', { maxLength: 30 }),
+    by: optional(choice('who writes it, when it is not the agent', { person: 'the people write it themselves' })),
+    tasks: optional(flag('the file is a checklist, and ticking a box leaves it accepted')),
+  }), { minItems: 1, maxItems: 7 })),
 });
 
 const workspace = object<PackWorkspace>('the container behind the workspace surface', {
@@ -201,10 +207,10 @@ const rubric = object<PackRubric>('how to judge one competency', {
 });
 
 const seen = (description: string): Rule<PackSeen> => either<[
-  { run: string; prints?: string }, { edits: string; by?: 'participant' | 'agent' }, { asks: string }, { opens: string }, { says: string },
+  { run: string; prints?: string }, { edits: string; by?: 'participant' | 'agent' }, { asks: string }, { opens: string }, { says: string }, { accepts: string },
 ]>(
   description,
-  'one of { "run": "cargo test", "prints": "0 failed" }, { "edits": "src/route.rs" }, { "asks": "a-fact" }, { "opens": "notes.md" } or { "says": "how do you know" }',
+  'one of { "run": "cargo test", "prints": "0 failed" }, { "edits": "src/route.rs" }, { "asks": "a-fact" }, { "opens": "notes.md" }, { "says": "how do you know" } or { "accepts": "spec/intent.md" }',
   object<{ run: string; prints?: string }>('a command that was run', {
     run: text('a pattern the command matches'),
     prints: optional(text('a pattern its output matches')),
@@ -216,6 +222,7 @@ const seen = (description: string): Rule<PackSeen> => either<[
   object('a fact that was asked for', { asks: id('the fact') }),
   object('a file that was opened', { opens: text('the id of an asset, a path in the workspace, or a place the host writes down, such as "sheet:teams"') }),
   object('something the participant said', { says: text('a pattern the line matches') }),
+  object('a step before code that was accepted', { accepts: text('the file of one of the agent\'s steps') }),
 );
 
 const check = object<PackCheck>('something to see the participant do', {

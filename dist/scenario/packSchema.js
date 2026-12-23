@@ -130,6 +130,12 @@ const release = (0, schema_1.object)('what the participant releases, and how it 
 const agent = (0, schema_1.object)('the AI agent the participant may use', {
     model: (0, schema_1.text)('the model behind it, by a name the host knows'),
     gate: (0, schema_1.optional)((0, schema_1.list)('files that must exist before the agent may do anything but write them', (0, schema_1.text)('a path in the workspace', WORKSPACE_PATH))),
+    steps: (0, schema_1.optional)((0, schema_1.list)('or the steps before any code, each a file that the agent drafts and a person accepts', (0, schema_1.object)('one step', {
+        file: (0, schema_1.text)('the step\'s file, a path in the workspace', WORKSPACE_PATH),
+        title: (0, schema_1.text)('one or two words for it', { maxLength: 30 }),
+        by: (0, schema_1.optional)((0, schema_1.choice)('who writes it, when it is not the agent', { person: 'the people write it themselves' })),
+        tasks: (0, schema_1.optional)((0, schema_1.flag)('the file is a checklist, and ticking a box leaves it accepted')),
+    }), { minItems: 1, maxItems: 7 })),
 });
 const workspace = (0, schema_1.object)('the container behind the workspace surface', {
     image: (0, schema_1.text)('the container image, by a name the host knows'),
@@ -170,13 +176,13 @@ const rubric = (0, schema_1.object)('how to judge one competency', {
     strong: (0, schema_1.list)('signs of a strong answer', (0, schema_1.text)('one sign')),
     weak: (0, schema_1.list)('signs of a weak answer', (0, schema_1.text)('one sign')),
 });
-const seen = (description) => (0, schema_1.either)(description, 'one of { "run": "cargo test", "prints": "0 failed" }, { "edits": "src/route.rs" }, { "asks": "a-fact" }, { "opens": "notes.md" } or { "says": "how do you know" }', (0, schema_1.object)('a command that was run', {
+const seen = (description) => (0, schema_1.either)(description, 'one of { "run": "cargo test", "prints": "0 failed" }, { "edits": "src/route.rs" }, { "asks": "a-fact" }, { "opens": "notes.md" }, { "says": "how do you know" } or { "accepts": "spec/intent.md" }', (0, schema_1.object)('a command that was run', {
     run: (0, schema_1.text)('a pattern the command matches'),
     prints: (0, schema_1.optional)((0, schema_1.text)('a pattern its output matches')),
 }), (0, schema_1.object)('a file that was changed', {
     edits: (0, schema_1.text)('its path in the workspace, or a folder\'s with a "/" at the end'),
     by: (0, schema_1.optional)((0, schema_1.choice)('who has to have changed it, when that matters', { participant: 'the participant', agent: 'their agent' })),
-}), (0, schema_1.object)('a fact that was asked for', { asks: id('the fact') }), (0, schema_1.object)('a file that was opened', { opens: (0, schema_1.text)('the id of an asset, a path in the workspace, or a place the host writes down, such as "sheet:teams"') }), (0, schema_1.object)('something the participant said', { says: (0, schema_1.text)('a pattern the line matches') }));
+}), (0, schema_1.object)('a fact that was asked for', { asks: id('the fact') }), (0, schema_1.object)('a file that was opened', { opens: (0, schema_1.text)('the id of an asset, a path in the workspace, or a place the host writes down, such as "sheet:teams"') }), (0, schema_1.object)('something the participant said', { says: (0, schema_1.text)('a pattern the line matches') }), (0, schema_1.object)('a step before code that was accepted', { accepts: (0, schema_1.text)('the file of one of the agent\'s steps') }));
 const check = (0, schema_1.object)('something to see the participant do', {
     id: id('this check'),
     text: (0, schema_1.text)('what the list says, in a few words'),

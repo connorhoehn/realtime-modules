@@ -28,6 +28,7 @@ export type SessionLogDraft = Omit<SessionLogEntry, 'seq' | 'at'>;
  * Every kind the engine knows, and what its `ref` names. A trigger may use any
  * of them, and `validatePack` checks the ones that name a part of the pack.
  * `place` is the host's own name for where it happened: a file, a cell, a surface.
+ * `agent-step` is the file of one of the steps the pack's agent works in.
  */
 export const SESSION_LOG_KINDS = {
   'scenario.started': 'nothing',
@@ -65,8 +66,10 @@ export const SESSION_LOG_KINDS = {
   'agent.prompt': 'place',
   'agent.action': 'place',
   'agent.result': 'place',
+  /** A step before code was accepted as its file read, or opened again (`data.action`). */
+  'agent.step': 'agent-step',
   'milo.action': 'place',
-} as const satisfies Record<string, 'event' | 'fact' | 'cast' | 'asset' | 'step' | 'decision' | 'place' | 'nothing'>;
+} as const satisfies Record<string, 'event' | 'fact' | 'cast' | 'asset' | 'step' | 'decision' | 'agent-step' | 'place' | 'nothing'>;
 
 export type SessionLogKind = keyof typeof SESSION_LOG_KINDS;
 
@@ -88,10 +91,11 @@ export function parseTrigger(on: string): SessionLogTrigger {
 /**
  * Whether an entry sets a trigger off. The panel opening a file to look at it
  * is not the participant opening it, so what the panel does in the room never
- * counts; its commands to the round (`scenario.*`) and to the cast (`cast.*`) do.
+ * counts; its commands to the round (`scenario.*`) and to the cast (`cast.*`) do,
+ * and so does a step it accepts: that is a decision about the work, whoever makes it.
  */
 export function matchesTrigger(trigger: SessionLogTrigger, entry: SessionLogDraft): boolean {
   if (entry.kind !== trigger.kind) return false;
   if (trigger.ref !== undefined && entry.ref !== trigger.ref) return false;
-  return entry.actor.kind !== 'panel' || /^(scenario|cast)\./.test(entry.kind);
+  return entry.actor.kind !== 'panel' || /^(scenario|cast)\.|^agent\.step$/.test(entry.kind);
 }

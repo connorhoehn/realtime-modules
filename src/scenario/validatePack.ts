@@ -8,7 +8,7 @@
 // mistake gives one message.
 
 import type {
-  CastMember, PackAsset, PackCheck, PackDecision, PackEvent, PackFact, PackGroundworkStep, PackPoint, PackRubric, PackSeen, PackStage, PackWorkspace,
+  CastMember, PackAgentStep, PackAsset, PackCheck, PackDecision, PackEvent, PackFact, PackGroundworkStep, PackPoint, PackRubric, PackSeen, PackStage, PackWorkspace,
   ScenarioPack,
 } from './ScenarioPack';
 import { checkPattern } from './checks';
@@ -178,7 +178,10 @@ function checkTrigger(parts: PackParts, report: Report, path: string, on: string
   if (ref === undefined) return;
   const names = SESSION_LOG_KINDS[kind];
   if (names === 'nothing') report(path, `"${kind}" is not about one thing, so write it without ":${ref}"`);
-  else if (names !== 'place') expectId(report, path, ref, parts.ids(TRIGGER_LISTS[names].path), TRIGGER_LISTS[names].what);
+  else if (names === 'agent-step') {
+    const files = parts.list<PackAgentStep>('workspace.agent.steps').map(({ item }) => item.file);
+    if (!files.includes(ref)) report(path, files.length ? `"${ref}" is not the file of a step; the steps are ${files.join(', ')}` : `"${ref}" is no step: this pack's agent does not work in steps`);
+  } else if (names !== 'place') expectId(report, path, ref, parts.ids(TRIGGER_LISTS[names].path), TRIGGER_LISTS[names].what);
 }
 
 const TRIGGER_LISTS = {
@@ -238,6 +241,15 @@ const eventsFitTheRound: Check = (parts, report) => {
 const workspaceFilesHaveRoom: Check = (parts, report) => {
   const targets = parts.list<PackWorkspace['files'][number]>('workspace.files').map(({ item, path }) => ({ value: item.to, path: `${path}.to` }));
   reportTwice(report, targets, (to, first) => `"${to}" is already where ${parts.show(first)} puts a file`);
+};
+
+const agentAsksOneWay: Check = (parts, report) => {
+  const steps = parts.list<PackAgentStep>('workspace.agent.steps');
+  if (steps.length === 0) return;
+  if (parts.list<string>('workspace.agent.gate').length > 0) report('workspace.agent.gate', 'is there beside workspace.agent.steps: an agent waits for files or works in steps, not both');
+  reportTwice(report, steps.map(({ item, path }) => ({ value: item.file, path: `${path}.file` })), (file, first) => `"${file}" is already the file of ${parts.show(first)}`);
+  const lists = steps.filter(({ item }) => item.tasks);
+  for (const { path } of lists.slice(1)) report(`${path}.tasks`, `makes a second checklist, and ${parts.show(`${lists[0]!.path}.tasks`)} is one already`);
 };
 
 const rubricsMatchCompetencies: Check = (parts, report) => {
@@ -312,6 +324,10 @@ const whatIsWatchedCanBeSeen: Check = (parts, report) => {
     for (const [key, value] of Object.entries((what ?? {}) as Record<string, string>)) {
       const at = `${path}.${key}`;
       if (key === 'asks') expectId(report, at, value, parts.ids('facts'), 'a fact');
+      else if (key === 'accepts') {
+        const steps = parts.list<PackAgentStep>('workspace.agent.steps').map(({ item }) => item.file);
+        if (!steps.includes(value)) report(at, steps.length ? `"${value}" is not the file of a step; the steps are ${steps.join(', ')}` : `"${value}" is no step: this pack's agent does not work in steps`);
+      }
       // A path may be of a file nobody has made yet, and a host names places of its own ("sheet:teams"). A plain word has to be an id.
       else if (key === 'opens' && !/[./:]/.test(value) && !files.includes(value)) expectId(report, at, value, parts.ids('assets'), 'an asset, or a path in the workspace');
       else if (key === 'run' || key === 'prints' || key === 'says') {
@@ -338,6 +354,6 @@ function patternProblem(source: string): string | undefined {
 
 const CHECKS: Check[] = [
   idsAreUnique, eventIdsAreFree, castCanAnswer, factsPointAtThePack, assetsPointAtThePack, eventsPointAtThePack,
-  eventsCanHappen, eventsFitTheRound, workspaceFilesHaveRoom, rubricsMatchCompetencies,
+  eventsCanHappen, eventsFitTheRound, workspaceFilesHaveRoom, agentAsksOneWay, rubricsMatchCompetencies,
   visitsCanHappen, stagesAreInOrder, releaseHasAWorkspace, changesCanBeMade, whatIsWatchedCanBeSeen, decisionsMatchCompetencies,
 ];

@@ -94,6 +94,34 @@ describe('validatePack', () => {
     expect(broken((pack) => { pack.workspace = { image: 'x', files: [{ path, to: 'x' }] }; })).toEqual(refused);
   });
 
+  it('checks the steps an agent works in before code: one to seven files, one way of asking, one checklist', () => {
+    const steps = [{ file: 'spec/intent.md', title: 'Intent', by: 'person' }, { file: 'spec/plan.md', title: 'Plan' }, { file: 'spec/tasks.md', title: 'Tasks', tasks: true }];
+    const withAgent = (agent: Record<string, unknown>) => broken((pack) => { pack.workspace = { image: 'project', files: [], agent: { model: 'small', ...agent } }; });
+    expect(withAgent({ steps })).toEqual([]);
+    expect(withAgent({ steps: steps.slice(0, 1) })).toEqual([]); // a plan alone, the person's, accepted before the agent starts
+    expect(withAgent({ steps: [] })).toEqual([expect.stringContaining('workspace.agent.steps')]);
+    expect(withAgent({ steps: Array.from({ length: 8 }, (_, i) => ({ file: `s${i}.md`, title: `Step ${i}` })) })).toEqual([expect.stringContaining('workspace.agent.steps')]);
+    expect(withAgent({ steps: [{ file: '../intent.md', title: 'Intent', by: 'agent' }, { file: 'plan.md' }] })).toEqual([
+      expect.stringContaining('workspace.agent.steps[0].file "../intent.md" is not a path inside the workspace'),
+      expect.stringContaining('workspace.agent.steps[0].by'),
+      expect.stringContaining('workspace.agent.steps[1].title is missing'),
+    ]);
+    expect(withAgent({ gate: ['intent.md'], steps: [...steps, { file: 'spec/plan.md', title: 'Plan again', tasks: true }] })).toEqual([
+      'workspace.agent.gate is there beside workspace.agent.steps: an agent waits for files or works in steps, not both',
+      'workspace.agent.steps[3].file "spec/plan.md" is already the file of workspace.agent.steps[1].file',
+      'workspace.agent.steps[3].tasks makes a second checklist, and workspace.agent.steps[2].tasks is one already',
+    ]);
+    // An event may wait for one of them to be accepted, and for no other file.
+    const waiting = (on: string, agent: Record<string, unknown>) => broken((pack) => { pack.workspace = { image: 'project', files: [], agent: { model: 'small', ...agent } }; pack.events[1]!.when = { on }; });
+    expect(waiting('agent.step:spec/plan.md', { steps })).toEqual([]);
+    expect(waiting('agent.step', { steps })).toEqual([]);
+    expect(waiting('agent.step:README.md', { steps })).toEqual(['events[1].when.on "README.md" is not the file of a step; the steps are spec/intent.md, spec/plan.md, spec/tasks.md']);
+    const watching = (accepts: string, agent: Record<string, unknown>) => broken((pack) => { pack.workspace = { image: 'project', files: [], agent: { model: 'small', ...agent } }; (pack.panelOnly as { checks?: unknown }).checks = [{ id: 'one', text: 'Accepts it', done: { accepts } }]; });
+    expect(watching('spec/plan.md', { steps })).toEqual([]);
+    expect(watching('notes.md', { steps })).toEqual(['panelOnly.checks[0].done.accepts "notes.md" is not the file of a step; the steps are spec/intent.md, spec/plan.md, spec/tasks.md']);
+    expect(waiting('agent.step:plan.md', { gate: ['plan.md'] })).toEqual(['events[1].when.on "plan.md" is no step: this pack\'s agent does not work in steps']);
+  });
+
   it('checks a workspace: where files go, and the files the agent waits for', () => {
     expect(broken((pack) => { pack.workspace = { image: 'notebook', files: [{ path: 'assets/a.csv', to: 'a.csv' }], agent: { model: 'small', gate: ['intent.md'] }, app: { port: 5173 } }; })).toEqual([]);
     expect(broken((pack) => { pack.workspace = { image: 'notebook', files: [], app: { port: 80 } }; })).toEqual(['workspace.app.port must be 1024 or more, and this is 80']);

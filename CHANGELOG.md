@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.173.0 — 2026-12-23
+
+- **`./scenario`: an agent that works in steps before code.** `PackAgent.steps` (`PackAgentStep`: `file`, `title`, `by: 'person'`, `tasks`) names one to seven files, in order, that an agent drafts one at a time and a person accepts before any code is written; with `tasks` a file is a checklist whose ticks leave it accepted. In `workspace.json`, in place of `gate`. The pack check refuses `gate` beside `steps`, a file named twice and a second checklist. Accepting, and holding the agent to it, is the host's.
+- **`./scenario`: an event can wait for a step.** The log kind `agent.step` (its `ref` is the step's file, `data.action` is `accepted` or `reopened`) joins `SESSION_LOG_KINDS`, so `{ "on": "agent.step:spec/intent.md" }` is a time an event can have; `validatePack` holds the file to the pack's own steps, and the panel accepting a step counts as much as the participant doing it.
+- **`PackSeen`: `accepts`.** `{ "accepts": "spec/intent.md" }` is seen when that step is accepted, so a check, a groundwork step or a question about a decision can hang on it; `validatePack` holds the file to the pack's steps.
+
 ## 0.172.0 — 2026-12-23
 
 - **`./scenario`: a round can begin quietly.** An optional `groundwork.json` (`ScenarioPack.groundwork`): what the lead says, the participant's own steps, and the minute it is over at the latest. Until then no event is due and no hand goes up, and every `at` counts from its end. The new command `bring-in` ends it. `ScenarioState.groundwork` and `participantView(...).groundwork` say how it stands; what shows a step stays with the panel.

@@ -155,6 +155,11 @@ function checkTrigger(parts, report, path, on) {
     const names = sessionLog_1.SESSION_LOG_KINDS[kind];
     if (names === 'nothing')
         report(path, `"${kind}" is not about one thing, so write it without ":${ref}"`);
+    else if (names === 'agent-step') {
+        const files = parts.list('workspace.agent.steps').map(({ item }) => item.file);
+        if (!files.includes(ref))
+            report(path, files.length ? `"${ref}" is not the file of a step; the steps are ${files.join(', ')}` : `"${ref}" is no step: this pack's agent does not work in steps`);
+    }
     else if (names !== 'place')
         expectId(report, path, ref, parts.ids(TRIGGER_LISTS[names].path), TRIGGER_LISTS[names].what);
 }
@@ -218,6 +223,17 @@ const eventsFitTheRound = (parts, report) => {
 const workspaceFilesHaveRoom = (parts, report) => {
     const targets = parts.list('workspace.files').map(({ item, path }) => ({ value: item.to, path: `${path}.to` }));
     reportTwice(report, targets, (to, first) => `"${to}" is already where ${parts.show(first)} puts a file`);
+};
+const agentAsksOneWay = (parts, report) => {
+    const steps = parts.list('workspace.agent.steps');
+    if (steps.length === 0)
+        return;
+    if (parts.list('workspace.agent.gate').length > 0)
+        report('workspace.agent.gate', 'is there beside workspace.agent.steps: an agent waits for files or works in steps, not both');
+    reportTwice(report, steps.map(({ item, path }) => ({ value: item.file, path: `${path}.file` })), (file, first) => `"${file}" is already the file of ${parts.show(first)}`);
+    const lists = steps.filter(({ item }) => item.tasks);
+    for (const { path } of lists.slice(1))
+        report(`${path}.tasks`, `makes a second checklist, and ${parts.show(`${lists[0].path}.tasks`)} is one already`);
 };
 const rubricsMatchCompetencies = (parts, report) => {
     const rubric = parts.list('panelOnly.rubric');
@@ -298,6 +314,11 @@ const whatIsWatchedCanBeSeen = (parts, report) => {
             const at = `${path}.${key}`;
             if (key === 'asks')
                 expectId(report, at, value, parts.ids('facts'), 'a fact');
+            else if (key === 'accepts') {
+                const steps = parts.list('workspace.agent.steps').map(({ item }) => item.file);
+                if (!steps.includes(value))
+                    report(at, steps.length ? `"${value}" is not the file of a step; the steps are ${steps.join(', ')}` : `"${value}" is no step: this pack's agent does not work in steps`);
+            }
             // A path may be of a file nobody has made yet, and a host names places of its own ("sheet:teams"). A plain word has to be an id.
             else if (key === 'opens' && !/[./:]/.test(value) && !files.includes(value))
                 expectId(report, at, value, parts.ids('assets'), 'an asset, or a path in the workspace');
@@ -324,7 +345,7 @@ function patternProblem(source) {
 }
 const CHECKS = [
     idsAreUnique, eventIdsAreFree, castCanAnswer, factsPointAtThePack, assetsPointAtThePack, eventsPointAtThePack,
-    eventsCanHappen, eventsFitTheRound, workspaceFilesHaveRoom, rubricsMatchCompetencies,
+    eventsCanHappen, eventsFitTheRound, workspaceFilesHaveRoom, agentAsksOneWay, rubricsMatchCompetencies,
     visitsCanHappen, stagesAreInOrder, releaseHasAWorkspace, changesCanBeMade, whatIsWatchedCanBeSeen, decisionsMatchCompetencies,
 ];
 //# sourceMappingURL=validatePack.js.map

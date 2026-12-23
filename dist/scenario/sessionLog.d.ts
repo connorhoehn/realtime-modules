@@ -21,6 +21,7 @@ export type SessionLogDraft = Omit<SessionLogEntry, 'seq' | 'at'>;
  * Every kind the engine knows, and what its `ref` names. A trigger may use any
  * of them, and `validatePack` checks the ones that name a part of the pack.
  * `place` is the host's own name for where it happened: a file, a cell, a surface.
+ * `agent-step` is the file of one of the steps the pack's agent works in.
  */
 export declare const SESSION_LOG_KINDS: {
     readonly 'scenario.started': "nothing";
@@ -58,6 +59,8 @@ export declare const SESSION_LOG_KINDS: {
     readonly 'agent.prompt': "place";
     readonly 'agent.action': "place";
     readonly 'agent.result': "place";
+    /** A step before code was accepted as its file read, or opened again (`data.action`). */
+    readonly 'agent.step': "agent-step";
     readonly 'milo.action': "place";
 };
 export type SessionLogKind = keyof typeof SESSION_LOG_KINDS;
@@ -71,7 +74,8 @@ export declare function parseTrigger(on: string): SessionLogTrigger;
 /**
  * Whether an entry sets a trigger off. The panel opening a file to look at it
  * is not the participant opening it, so what the panel does in the room never
- * counts; its commands to the round (`scenario.*`) and to the cast (`cast.*`) do.
+ * counts; its commands to the round (`scenario.*`) and to the cast (`cast.*`) do,
+ * and so does a step it accepts: that is a decision about the work, whoever makes it.
  */
 export declare function matchesTrigger(trigger: SessionLogTrigger, entry: SessionLogDraft): boolean;
 //# sourceMappingURL=sessionLog.d.ts.map

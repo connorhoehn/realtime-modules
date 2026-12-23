@@ -232,6 +232,22 @@ export interface PackAgent {
     model: string;
     /** Workspace files that must exist before the agent may do anything but write them. */
     gate?: string[];
+    /**
+     * Or the work comes in steps before any code, each a file: the agent drafts the open one, a person accepts it as it reads,
+     * and the agent writes other files and runs things only when every step is accepted. A pack has `gate` or `steps`.
+     */
+    steps?: PackAgentStep[];
+}
+/** One step of a workspace that asks for its work in steps before code. */
+export interface PackAgentStep {
+    /** The step's file, a path in the workspace. */
+    file: string;
+    /** One or two words for the people in the round: "Intent", "Plan". */
+    title: string;
+    /** The people write this one themselves, and the agent may not. Without it the agent drafts the file. */
+    by?: 'person';
+    /** The file is a checklist ("- [ ] …"). Ticking a box leaves it accepted. At most one step. */
+    tasks?: boolean;
 }
 /**
  * The host's own assistant: it hears the round and does small pieces of work
@@ -296,7 +312,8 @@ export interface PackDecision {
  * What the log shows, one of: a command that was `run`, by a pattern, and one
  * for what it `prints`; a file that was changed, by its path, or by its folder's
  * with a "/" at the end, by anybody or only `by` one of them; a fact that was asked for; an asset or a workspace file
- * that was opened; something the participant said, by a pattern.
+ * that was opened; something the participant said, by a pattern; a step before code that was accepted, by its file
+ * (`PackAgent.steps`), whoever accepted it.
  */
 export type PackSeen = {
     run: string;
@@ -310,5 +327,7 @@ export type PackSeen = {
     opens: string;
 } | {
     says: string;
+} | {
+    accepts: string;
 };
 //# sourceMappingURL=ScenarioPack.d.ts.map

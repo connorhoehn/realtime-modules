@@ -120,6 +120,19 @@ character who holds facts two or three `deflections` for everything else.
 and `agent` with a `model` and a `gate`, the files that must exist before the
 agent may do anything but write them.
 
+In place of `gate`, an agent can work in **steps before code**:
+`"steps": [{ "file": "spec/intent.md", "title": "Intent", "by": "person" }, { "file": "spec/plan.md", "title": "Plan" }, { "file": "spec/tasks.md", "title": "Tasks", "tasks": true }]`,
+one to seven of them (one alone, written by the person, is a plan that somebody accepts before the agent starts). Each step is a file. The agent drafts the one that is
+open and nothing else; a person reads it, changes it and accepts it, and the
+next opens. With `"by": "person"` the people write the file themselves. With
+`"tasks": true`, on one step at most, the file is a checklist whose boxes can
+be ticked without undoing its acceptance. The agent writes other files and
+runs things only once every step is accepted. Accepting is the host's to
+offer and to keep; the pack only names the steps. An event can wait for one of them:
+`{ "on": "agent.step:spec/intent.md" }` comes due when that step is first accepted, by the participant or by the panel,
+so a teammate speaks once the groundwork is done and not at a minute on the clock. A check, a step of the groundwork
+or a question about a decision can be seen the same way: `{ "accepts": "spec/intent.md" }` is that step accepted, by anybody.
+
 **Visits.** A character can come into the round, raise a few points, answer what
 they are asked and leave. That is an event with `"does": "visit"`, `who`, and
 `"mode": "cue"`: once it is due it waits until the lead lets them in.
@@ -172,7 +185,7 @@ and its files are the panel's, so they are kept outside `assets/`.
 `done` and `before` are each one of `run` (with `prints`, if what it printed matters),
 `edits` (a file, or a folder with a `/` at the end), `asks` (a fact), `opens` (an
 asset, a file of the workspace, or a place your host writes down, such as
-`sheet:teams`) and `says`. `run`, `prints` and `says` are
+`sheet:teams`), `says`, and `accepts` (the file of a step the agent works in, accepted by anybody). `run`, `prints` and `says` are
 patterns, in any capitals, where `^` and `$` are the ends of a line. A check is
 done the first time `done` is seen, and missed when `before` is seen first or the
 round ends without it. Keep to what the log can show: whether they ran the tests,
