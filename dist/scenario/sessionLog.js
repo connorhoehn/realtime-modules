@@ -20,7 +20,16 @@ exports.SESSION_LOG_KINDS = {
     'scenario.fact-answered': 'fact',
     'scenario.fact-deflected': 'cast',
     'scenario.pace': 'nothing',
+    'scenario.event-later': 'event',
+    'scenario.steered': 'cast',
+    'scenario.thanked': 'cast',
     'scenario.ended': 'nothing',
+    'cast.introduced': 'nothing',
+    'cast.joined': 'cast',
+    'cast.said': 'cast',
+    'cast.left': 'cast',
+    'release.made': 'nothing',
+    'release.ran': 'nothing',
     'asset.opened': 'asset',
     focus: 'place',
     edit: 'place',
@@ -41,13 +50,13 @@ function parseTrigger(on) {
 /**
  * Whether an entry sets a trigger off. The panel opening a file to look at it
  * is not the participant opening it, so what the panel does in the room never
- * counts; its commands to the round (`scenario.*`) do.
+ * counts; its commands to the round (`scenario.*`) and to the cast (`cast.*`) do.
  */
 function matchesTrigger(trigger, entry) {
     if (entry.kind !== trigger.kind)
         return false;
     if (trigger.ref !== undefined && entry.ref !== trigger.ref)
         return false;
-    return entry.actor.kind !== 'panel' || entry.kind.startsWith('scenario.');
+    return entry.actor.kind !== 'panel' || /^(scenario|cast)\./.test(entry.kind);
 }
 //# sourceMappingURL=sessionLog.js.map

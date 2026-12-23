@@ -3,16 +3,23 @@
 // becomes a log entry, or a sentence saying why not that a person can read as it
 // is. Commands arrive from a browser, so nothing here trusts their shape.
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.MAX_PACE = void 0;
+exports.MAX_STEER_CHARS = exports.MAX_LATER_MINUTES = exports.MAX_PACE = exports.PARTICIPANT_COMMANDS = void 0;
 exports.commandToEntry = commandToEntry;
+/** What the participant may do. Everything else is the lead's. */
+exports.PARTICIPANT_COMMANDS = ['ask-in'];
 /** The slowest pace a command may set. Past it the number is a slip, such as 125 for 1.25. */
 exports.MAX_PACE = 10;
+/** The longest a visit is put off in one go. */
+exports.MAX_LATER_MINUTES = 60;
+exports.MAX_STEER_CHARS = 300;
 /** The entry to append for a command, or the reason it is impossible. */
 function commandToEntry(state, command, actor) {
     const type = command?.type;
     if (typeof type !== 'string' || !Object.hasOwn(COMMANDS, type)) {
         return { ok: false, refusal: `There is no command "${String(type)}". The commands are ${Object.keys(COMMANDS).join(', ')}.` };
     }
+    if (actor.kind === 'candidate' && !exports.PARTICIPANT_COMMANDS.includes(command.type))
+        return { ok: false, refusal: 'Only the lead can do that.' };
     const run = COMMANDS[command.type];
     const answer = whenPossible(state, command.type) ?? run(state, command);
     return typeof answer === 'string' ? { ok: false, refusal: answer } : { ok: true, entry: { actor, ...answer } };
@@ -37,6 +44,8 @@ const COMMANDS = {
             const event = openEvent(state, eventId);
             if (typeof event === 'string')
                 return event;
+            if (event.visit)
+                return `"${eventId}" is a visit: it waits for you anyway. Put it off with "later".`;
             if (heldAlone(event))
                 return `The event "${eventId}" is already on hold.`;
         }
@@ -60,7 +69,9 @@ const COMMANDS = {
     },
     fire: (state, { eventId }) => {
         const event = openEvent(state, eventId);
-        return typeof event === 'string' ? event : { kind: 'scenario.event-fired', ref: eventId };
+        if (typeof event === 'string')
+            return event;
+        return event.visit ? `"${eventId}" is a visit: let them in with "let-in".` : { kind: 'scenario.event-fired', ref: eventId };
     },
     skip: (state, { eventId, reason }) => {
         const event = openEvent(state, eventId);
@@ -90,15 +101,93 @@ const COMMANDS = {
             return 'Say why the pace changes. The report shows the reason.';
         return { kind: 'scenario.pace', data: { factor, reason: reason.trim() } };
     },
+    introduce: (state) => {
+        if (state.introductions.length === 0)
+            return 'Nobody in this pack has an introduction.';
+        if (state.introduced)
+            return 'The team has been introduced already.';
+        return occupied(state) ?? { kind: 'cast.introduced' };
+    },
+    'let-in': (state, { eventId }) => {
+        const event = openVisit(state, eventId);
+        if (typeof event === 'string')
+            return event;
+        const { who, visit } = event.event;
+        if (visit?.needs === 'release' && !state.releases.some(({ ok }) => ok))
+            return `${nameOf(state, who)} comes because of a release, and none has run yet.`;
+        return occupied(state) ?? { kind: 'cast.joined', ref: who, data: { eventId } };
+    },
+    later: (state, { eventId, minutes }) => {
+        const event = openVisit(state, eventId);
+        if (typeof event === 'string')
+            return event;
+        if (typeof minutes !== 'number' || !(minutes > 0) || minutes > exports.MAX_LATER_MINUTES)
+            return `Say how many minutes later: more than 0, and at most ${exports.MAX_LATER_MINUTES}.`;
+        return { kind: 'scenario.event-later', ref: eventId, data: { minutes } };
+    },
+    steer: (state, { eventId, words }) => {
+        const here = visitor(state, eventId);
+        if (typeof here === 'string')
+            return here;
+        if (!given(words))
+            return `Say what ${nameOf(state, here.castId)} should do.`;
+        if (words.trim().length > exports.MAX_STEER_CHARS)
+            return `Keep it to ${exports.MAX_STEER_CHARS} characters.`;
+        return { kind: 'scenario.steered', ref: here.castId, data: { ...about(here), words: words.trim() } };
+    },
+    thank: (state, { eventId }) => {
+        const here = visitor(state, eventId);
+        if (typeof here === 'string')
+            return here;
+        if (here.thanked)
+            return `${nameOf(state, here.castId)} is on the way out already.`;
+        return { kind: 'scenario.thanked', ref: here.castId, data: about(here) };
+    },
+    'ask-in': (state, { castId }) => {
+        if (!state.cast.some((one) => one.castId === castId))
+            return `There is no "${castId}" in the cast.`;
+        return occupied(state) ?? { kind: 'cast.joined', ref: castId, data: {} };
+    },
     end: () => ({ kind: 'scenario.ended' }),
 };
+function nameOf(state, castId) {
+    return state.cast.find((one) => one.castId === castId)?.name ?? 'Somebody';
+}
+/** Why nobody can come in now, when somebody is in the room. */
+function occupied(state) {
+    const { here } = state;
+    if (!here)
+        return undefined;
+    return here.why === 'introduction' ? 'The team is still being introduced.' : `${nameOf(state, here.castId)} is in the room. One at a time: thank them first.`;
+}
+/** Whoever is in the room and can be talked to, or why nobody can. */
+function visitor(state, eventId) {
+    const { here } = state;
+    if (!here)
+        return 'Nobody is visiting now.';
+    if (here.why === 'introduction')
+        return 'The team is still being introduced.';
+    if (eventId !== undefined && here.eventId !== eventId)
+        return `${nameOf(state, here.castId)} is in the room, and not for "${eventId}".`;
+    return here;
+}
+const about = ({ eventId }) => (eventId === undefined ? {} : { eventId });
+/** A visit that can still happen, or why it cannot. */
+function openVisit(state, eventId) {
+    const event = openEvent(state, eventId);
+    if (typeof event === 'string')
+        return event;
+    return event.visit ? event : `"${eventId}" is not a visit.`;
+}
 /** An event that can still happen, or why it cannot. */
 function openEvent(state, eventId) {
     const event = state.events.find((one) => one.event.id === eventId);
     if (!event)
         return `There is no event "${eventId}" in this pack.`;
-    if (event.status === 'fired')
+    if (event.status === 'fired' || event.status === 'left')
         return `The event "${eventId}" has already happened.`;
+    if (event.status === 'in')
+        return `${nameOf(state, event.event.who)} is in the room for "${eventId}" now.`;
     if (event.status === 'skipped')
         return `The event "${eventId}" was skipped.`;
     return event;

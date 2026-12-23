@@ -22,7 +22,7 @@ const rule = (schema) => ({ schema, optional: false });
 function optional({ schema }) {
     return { schema, optional: true };
 }
-/** Text that is not blank; with a `format`, text of that shape. */
+/** Text that is not blank; with a `format`, text of that shape or length. */
 function text(description, format) {
     return rule({ type: 'string', description, pattern: '\\S', ...format });
 }
@@ -103,11 +103,15 @@ function textProblem(schema, value) {
         return `"${value}" is not one of ${schema.title}`;
     if (schema.pattern && !new RegExp(schema.pattern, 'u').test(value))
         return `"${value}" is not ${schema.title}`;
+    if (schema.maxLength !== undefined && value.length > schema.maxLength)
+        return `must be at most ${schema.maxLength} characters, and this is ${value.length}`;
     return undefined;
 }
 function numberProblem(schema, value) {
     if (schema.minimum !== undefined && value < schema.minimum)
         return `must be ${schema.minimum} or more, and this is ${value}`;
+    if (schema.maximum !== undefined && value > schema.maximum)
+        return `must be ${schema.maximum} or less, and this is ${value}`;
     if (schema.exclusiveMinimum !== undefined && value <= schema.exclusiveMinimum) {
         return `must be more than ${schema.exclusiveMinimum}, and this is ${value}`;
     }
@@ -117,6 +121,9 @@ function checkList(schema, value, path) {
     const problems = [];
     if (schema.minItems !== undefined && value.length < schema.minItems) {
         problems.push({ path, message: `needs at least ${schema.minItems === 1 ? 'one entry' : `${schema.minItems} entries`}: ${schema.description}` });
+    }
+    if (schema.maxItems !== undefined && value.length > schema.maxItems) {
+        problems.push({ path, message: `may have at most ${schema.maxItems} entries, and this has ${value.length}` });
     }
     value.forEach((item, index) => {
         const at = `${path}[${index}]`;

@@ -9,12 +9,12 @@ const packFiles_1 = require("./packFiles");
  * version, and refuses to play the version again once the hash differs.
  *
  * A pack names its files and does not hold them. Give `contentHashes`, from each
- * path in `packContentPaths(pack)` to a hash of that file's bytes, and a changed
+ * path in `packFilePaths(pack)` to a hash of that file's bytes, and a changed
  * file changes the pack's hash too. A path that is left out throws, because the
  * hash would then vouch for a file nobody read.
  */
 function packHash(pack, contentHashes) {
-    const files = contentHashes && (0, packFiles_1.packContentPaths)(pack).map((path) => {
+    const files = contentHashes && (0, packFiles_1.packFilePaths)(pack).map((path) => {
         if (!Object.hasOwn(contentHashes, path))
             throw new Error(`packHash: no content hash was given for "${path}"`);
         return [path, contentHashes[path]];

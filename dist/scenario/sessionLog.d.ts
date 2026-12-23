@@ -31,7 +31,16 @@ export declare const SESSION_LOG_KINDS: {
     readonly 'scenario.fact-answered': "fact";
     readonly 'scenario.fact-deflected': "cast";
     readonly 'scenario.pace': "nothing";
+    readonly 'scenario.event-later': "event";
+    readonly 'scenario.steered': "cast";
+    readonly 'scenario.thanked': "cast";
     readonly 'scenario.ended': "nothing";
+    readonly 'cast.introduced': "nothing";
+    readonly 'cast.joined': "cast";
+    readonly 'cast.said': "cast";
+    readonly 'cast.left': "cast";
+    readonly 'release.made': "nothing";
+    readonly 'release.ran': "nothing";
     readonly 'asset.opened': "asset";
     readonly focus: "place";
     readonly edit: "place";
@@ -52,7 +61,7 @@ export declare function parseTrigger(on: string): SessionLogTrigger;
 /**
  * Whether an entry sets a trigger off. The panel opening a file to look at it
  * is not the participant opening it, so what the panel does in the room never
- * counts; its commands to the round (`scenario.*`) do.
+ * counts; its commands to the round (`scenario.*`) and to the cast (`cast.*`) do.
  */
 export declare function matchesTrigger(trigger: SessionLogTrigger, entry: SessionLogDraft): boolean;
 //# sourceMappingURL=sessionLog.d.ts.map

@@ -7,9 +7,14 @@
 // still while the whole round is held and stretched by the pace. An event that
 // is held on its own stands still by itself: its due minute moves back by as
 // long as it was held, and events `after` it count from when it really fired.
+//
+// A visit is due like any event and then waits for the lead. Events `after` it
+// count from when the visitor has left.
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.reduceScenario = reduceScenario;
 exports.dueEvents = dueEvents;
+const packMinute_1 = require("./packMinute");
+const releaseResult_1 = require("./releaseResult");
 const sessionLog_1 = require("./sessionLog");
 const MS_PER_MINUTE = 60_000;
 /** Minutes are divided and added, so two that should be equal can differ in the last decimals. */
@@ -42,6 +47,11 @@ class Round {
     deflections = [];
     holds = [];
     paces = [];
+    introduced;
+    here;
+    said = [];
+    steers = [];
+    releases = [];
     startedAt;
     endedAt;
     /** The clock is worked out from the last time it changed, so entries that do not touch it cannot shift it. */
@@ -49,7 +59,7 @@ class Round {
     latest = -Infinity;
     constructor(pack) {
         this.pack = pack;
-        this.events = new Map(pack.events.map((event) => [event.id, { event, holds: [], status: 'pending' }]));
+        this.events = new Map(pack.events.map((event) => [event.id, { event, holds: [], status: 'pending', later: [] }]));
     }
     take(entry) {
         // Two servers' clocks may disagree a little; the round's clock never goes back.
@@ -115,6 +125,8 @@ class Round {
         for (const { holds } of this.events.values())
             this.close(this.openHold(holds), moment);
         this.close(this.openHold(this.holds), moment);
+        if (this.here)
+            this.leave(this.here.castId, moment);
         return this.changeClock(moment, () => { this.endedAt = moment.at; });
     }
     setPace(factor, moment) {
@@ -149,13 +161,15 @@ class Round {
         if (ref === 'all')
             return this.holds;
         const progress = this.events.get(ref ?? '');
-        return progress?.status === 'pending' ? progress.holds : undefined;
+        return progress?.status === 'pending' && !progress.event.visit ? progress.holds : undefined;
     }
     /** Fires or skips an event. The first entry to do either is the one that counts. */
     settle(ref, status, moment) {
         const progress = this.events.get(ref ?? '');
         if (!progress || progress.status !== 'pending' || !this.open)
             return false;
+        if (status === 'fired' && progress.event.visit)
+            return false; // Somebody comes in by `cast.joined`.
         this.close(this.openHold(progress.holds), moment);
         Object.assign(progress, { status, settled: moment });
         return true;
@@ -175,6 +189,111 @@ class Round {
         this.deflections.push({ castId: member.id, index, said });
         return true;
     }
+    putOff(ref, minutes, set) {
+        const progress = this.events.get(ref ?? '');
+        if (!this.open || !progress?.event.visit || progress.status !== 'pending')
+            return false;
+        if (typeof minutes !== 'number' || !(minutes > 0) || !Number.isFinite(minutes))
+            return false;
+        progress.later.push({ minutes, set });
+        return true;
+    }
+    introduce(moment) {
+        if (!this.open || this.introduced || !this.pack.cast.some(({ intro }) => intro !== undefined))
+            return false;
+        this.introduced = moment;
+        return true;
+    }
+    /** Somebody comes in: for a visit, to introduce themselves, or because they were asked for. The first to come has the room. */
+    join(ref, data = {}, since) {
+        const member = this.pack.cast.find(({ id }) => id === ref);
+        if (!this.open || this.here || !member)
+            return false;
+        const { eventId, introduction } = data;
+        if (introduction === true) {
+            if (!this.introduced || member.intro === undefined || this.hasIntroduced(member.id))
+                return false;
+            this.here = { castId: member.id, why: 'introduction', since };
+        }
+        else if (eventId === undefined) {
+            this.here = { castId: member.id, why: 'asked', since };
+        }
+        else {
+            const progress = typeof eventId === 'string' ? this.events.get(eventId) : undefined;
+            if (!progress?.event.visit || progress.event.who !== member.id || progress.status !== 'pending' || !this.ready(progress.event.visit))
+                return false;
+            Object.assign(progress, { status: 'fired', settled: since });
+            this.here = { castId: member.id, why: 'visit', eventId: progress.event.id, since };
+        }
+        return true;
+    }
+    /** A line counts while its speaker is in the room. */
+    speak(ref, data = {}, said) {
+        const { here } = this;
+        const { text, points, from } = data;
+        if (!here || here.castId !== ref || typeof text !== 'string' || text.trim() === '')
+            return false;
+        const known = this.events.get(here.eventId ?? '')?.event.visit?.points.map(({ id }) => id) ?? [];
+        this.said.push({
+            castId: here.castId, why: here.why, ...(here.eventId === undefined ? {} : { eventId: here.eventId }),
+            text, points: Array.isArray(points) ? known.filter((id) => points.includes(id)) : [], from: from === 'model' ? 'model' : 'stored', said,
+        });
+        return true;
+    }
+    leave(ref, moment) {
+        const { here } = this;
+        if (!here || here.castId !== ref)
+            return false;
+        const progress = this.events.get(here.eventId ?? '');
+        if (progress)
+            progress.left = moment;
+        this.here = undefined;
+        return true;
+    }
+    thank(ref, moment) {
+        const { here } = this;
+        if (!here || here.castId !== ref || here.thanked)
+            return false;
+        this.here = { ...here, thanked: moment };
+        return true;
+    }
+    steer(ref, words, given) {
+        const { here } = this;
+        if (!here || here.castId !== ref || typeof words !== 'string' || words.trim() === '')
+            return false;
+        this.steers.push({ castId: here.castId, ...(here.eventId === undefined ? {} : { eventId: here.eventId }), words, given });
+        return true;
+    }
+    releaseMade(data = {}, made) {
+        const { version, file, sha } = data;
+        if (!this.open || typeof version !== 'number' || typeof file !== 'string' || typeof sha !== 'string')
+            return false;
+        if (this.releases.some((release) => release.version === version))
+            return false;
+        this.releases.push({ version, file, sha, made });
+        return true;
+    }
+    /** Its answer may come after the round has ended: the report wants it all the same. */
+    releaseRan(data = {}, ran) {
+        const release = this.releases.find(({ version }) => version === data.version);
+        if (!release || release.ran || typeof data.ok !== 'boolean')
+            return false;
+        const result = (0, releaseResult_1.releaseResult)(data.result);
+        Object.assign(release, {
+            ran, ok: data.ok, ...(result ? { result } : {}), ...(typeof data.problem === 'string' ? { problem: data.problem } : {}),
+        });
+        return true;
+    }
+    hasIntroduced(castId) {
+        return this.said.some((line) => line.why === 'introduction' && line.castId === castId);
+    }
+    /** When the first release that started had run. */
+    get firstRelease() {
+        return this.releases.filter(({ ok }) => ok).map(({ ran }) => ran).sort((a, b) => a.seq - b.seq)[0];
+    }
+    ready(visit) {
+        return visit.needs !== 'release' || this.firstRelease !== undefined;
+    }
     at(now) {
         const { pack, status } = this;
         const at = Math.max(now, this.latest);
@@ -185,39 +304,68 @@ class Round {
             ...(this.startedAt === undefined ? {} : { startedAt: this.startedAt }),
             ...(this.endedAt === undefined ? {} : { endedAt: this.endedAt }),
         };
-        const times = new EventTimes(this.events, minute);
+        const times = new EventTimes(this.events, minute, this.firstRelease?.minute);
+        const events = [...this.events.values()].map((progress) => {
+            const { planned, due, known } = times.of(progress);
+            return {
+                event: progress.event,
+                status: this.eventStatus(progress, known && due !== undefined && minute >= due - ROUNDING),
+                ...(known && planned !== undefined ? { plannedMinute: planned } : {}),
+                ...(due === undefined ? {} : { dueMinute: due }),
+                holds: lasting(progress.holds),
+                ...(progress.settled ? { settled: progress.settled } : {}),
+                ...(progress.event.visit ? { visit: this.visitState(progress, progress.event.visit) } : {}),
+            };
+        });
         return {
             packId: pack.id,
             version: pack.version,
             minutes: pack.minutes,
             status,
             clock,
-            events: [...this.events.values()].map((progress) => {
-                const { planned, due, known } = times.of(progress);
-                return {
-                    event: progress.event,
-                    status: this.eventStatus(progress, known && due !== undefined && minute >= due - ROUNDING),
-                    ...(known && planned !== undefined ? { plannedMinute: planned } : {}),
-                    ...(due === undefined ? {} : { dueMinute: due }),
-                    holds: lasting(progress.holds),
-                    ...(progress.settled ? { settled: progress.settled } : {}),
-                };
-            }),
+            events,
             facts: pack.facts.map(({ id }) => ({ factId: id, ...(this.answered.has(id) ? { answered: this.answered.get(id) } : {}) })),
-            cast: pack.cast.map(({ id, deflections }) => ({
+            cast: pack.cast.map(({ id, name, deflections }) => ({
                 castId: id,
+                name,
                 ...(deflections.length > 0 ? { nextDeflection: ((this.deflections.filter(({ castId }) => castId === id).at(-1)?.index ?? -1) + 1) % deflections.length } : {}),
             })),
             deflections: [...this.deflections],
+            stages: stageStates(pack, events, minute, this.startedAt !== undefined),
+            ...(this.introduced ? { introduced: this.introduced } : {}),
+            introductions: pack.cast.filter(({ intro }) => intro !== undefined).map(({ id }) => {
+                const line = this.said.find(({ why, castId }) => why === 'introduction' && castId === id);
+                return { castId: id, ...(line ? { said: line.said } : {}) };
+            }),
+            ...(this.here ? { here: { ...this.here } } : {}),
+            said: [...this.said],
+            steers: [...this.steers],
+            releases: this.releases.map((release) => ({ ...release })),
             holds: lasting(this.holds),
             paces: [...this.paces],
         };
     }
+    visitState({ event, later, left }, visit) {
+        const lines = this.said.filter(({ eventId }) => eventId === event.id);
+        return {
+            points: visit.points.map(({ id }) => {
+                const line = lines.find(({ points }) => points.includes(id));
+                return { id, ...(line ? { made: line.said } : {}) };
+            }),
+            lines: lines.length,
+            ...(later.length > 0 ? { later: later.at(-1) } : {}),
+            ...(left ? { left } : {}),
+        };
+    }
     eventStatus(progress, reached) {
+        if (progress.event.visit && progress.status === 'fired')
+            return progress.left ? 'left' : 'in';
         if (progress.status !== 'pending')
             return progress.status;
         if (!this.open)
             return 'pending';
+        if (progress.event.visit)
+            return reached ? 'waiting' : 'pending';
         if (this.status === 'held' || this.openHold(progress.holds))
             return 'held';
         return reached ? 'due' : 'pending';
@@ -227,10 +375,12 @@ class Round {
 class EventTimes {
     events;
     minute;
+    released;
     found = new Map();
-    constructor(events, minute) {
+    constructor(events, minute, released) {
         this.events = events;
         this.minute = minute;
+        this.released = released;
     }
     of(progress) {
         const { id } = progress.event;
@@ -242,7 +392,7 @@ class EventTimes {
         const { from, wait, known } = this.countdown(progress);
         const time = from === undefined
             ? { known }
-            : { planned: from + wait, due: this.afterHolds(from, from + wait, progress.holds), known };
+            : { planned: from + wait, due: this.whenReady(progress, this.afterHolds(from, from + wait, progress.holds)), known };
         this.found.set(id, time);
         return time;
     }
@@ -255,12 +405,20 @@ class EventTimes {
         const before = this.events.get(when.after);
         if (!before)
             return { wait: when.minutes, known: false };
-        if (before.settled)
-            return { from: before.settled.minute, wait: when.minutes, known: true };
+        const over = before.event.visit && before.status === 'fired' ? before.left : before.settled;
+        if (over)
+            return { from: over.minute, wait: when.minutes, known: true };
         if (settled)
             return { wait: when.minutes, known: false }; // Fired by hand before its turn: there is nothing left to forecast.
         const { due } = this.of(before);
         return { from: due === undefined ? undefined : Math.max(due, this.minute), wait: when.minutes, known: false };
+    }
+    /** A visit's due minute with every "later" counted, and not before the release it needs has run. */
+    whenReady({ event: { visit }, later }, due) {
+        const put = later.reduce((minute, { minutes, set }) => Math.max(minute, set.minute) + minutes, due);
+        if (visit?.needs !== 'release')
+            return put;
+        return this.released === undefined ? undefined : Math.max(put, this.released);
     }
     /** The due minute moved back by each hold that caught the countdown still running. */
     afterHolds(from, planned, holds) {
@@ -269,6 +427,28 @@ class EventTimes {
             return hold.from.minute <= due && until > from ? due + until - Math.max(hold.from.minute, from) : due;
         }, planned);
     }
+}
+/** The pack's stages as they stand. The clock moves them on, and nobody is left behind in one that is over. */
+function stageStates(pack, events, minute, begun) {
+    const stages = pack.stages ?? [];
+    if (stages.length === 0)
+        return [];
+    const byId = new Map(pack.events.map((event) => [event.id, event]));
+    const at = (when) => Math.max(0, stages.filter((stage) => stage.at <= when + ROUNDING).length - 1);
+    const visits = events.flatMap(({ event, status }) => {
+        if (!event.visit)
+            return [];
+        const named = stages.findIndex(({ id }) => id === event.visit?.stage);
+        return [{ id: event.id, status, stage: named >= 0 ? named : at((0, packMinute_1.packMinute)(event, byId).minute) }];
+    });
+    const reached = Math.max(at(minute), ...visits.filter(({ status }) => status === 'left').map(({ stage }) => stage));
+    const now = !begun ? -1 : visits.find(({ status }) => status === 'in')?.stage
+        ?? Math.min(reached, ...visits.filter(({ status }) => status === 'waiting').map(({ stage }) => stage));
+    return stages.map((stage, index) => ({
+        stage,
+        status: index < now ? 'past' : index > now ? 'ahead' : 'now',
+        visits: visits.filter((visit) => visit.stage === index).map(({ id }) => id),
+    }));
 }
 const EFFECTS = new Map([
     ['scenario.started', (round, _entry, moment) => round.start(moment)],
@@ -279,6 +459,15 @@ const EFFECTS = new Map([
     ['scenario.fact-answered', (round, entry, moment) => round.answer(entry.ref, moment)],
     ['scenario.fact-deflected', (round, entry, moment) => round.deflect(entry.ref, entry.data?.index, moment)],
     ['scenario.pace', (round, entry, moment) => round.setPace(entry.data?.factor, moment)],
+    ['scenario.event-later', (round, entry, moment) => round.putOff(entry.ref, entry.data?.minutes, moment)],
+    ['scenario.steered', (round, entry, moment) => round.steer(entry.ref, entry.data?.words, moment)],
+    ['scenario.thanked', (round, entry, moment) => round.thank(entry.ref, moment)],
     ['scenario.ended', (round, _entry, moment) => round.end(moment)],
+    ['cast.introduced', (round, _entry, moment) => round.introduce(moment)],
+    ['cast.joined', (round, entry, moment) => round.join(entry.ref, entry.data, moment)],
+    ['cast.said', (round, entry, moment) => round.speak(entry.ref, entry.data, moment)],
+    ['cast.left', (round, entry, moment) => round.leave(entry.ref, moment)],
+    ['release.made', (round, entry, moment) => round.releaseMade(entry.data, moment)],
+    ['release.ran', (round, entry, moment) => round.releaseRan(entry.data, moment)],
 ]);
 //# sourceMappingURL=reduceScenario.js.map

@@ -10,6 +10,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.validatePack = validatePack;
 exports.findProblems = findProblems;
+const packMinute_1 = require("./packMinute");
 const packSchema_1 = require("./packSchema");
 const schema_1 = require("./schema");
 const sessionLog_1 = require("./sessionLog");
@@ -39,6 +40,9 @@ class PackParts {
     }
     get minutes() {
         return this.sound('minutes') ? this.pack.minutes : undefined;
+    }
+    has(part) {
+        return this.pack[part] !== undefined;
     }
     get surfaces() {
         return Array.isArray(this.pack.surfaces) ? this.pack.surfaces.filter((name) => typeof name === 'string') : undefined;
@@ -79,7 +83,7 @@ function reportTwice(report, placed, message) {
             report(path, message(value, earlier));
     }
 }
-const LISTS_WITH_IDS = ['competencies', 'cast', 'assets', 'facts', 'events', 'panelOnly.flaws'];
+const LISTS_WITH_IDS = ['competencies', 'cast', 'assets', 'facts', 'events', 'stages', 'panelOnly.flaws'];
 const idsAreUnique = (parts, report) => {
     for (const path of LISTS_WITH_IDS) {
         const ids = parts.list(path).map(({ item, path: at }) => ({ value: item.id, path: `${at}.id` }));
@@ -191,15 +195,7 @@ const eventsFitTheRound = (parts, report) => {
         return;
     const placed = parts.list('events');
     const events = new Map(placed.map(({ item }) => [item.id, item]));
-    // An event that waits for the participant can come at once, so its chain counts from 0.
-    const earliest = (event, seen = []) => {
-        if ('at' in event.when)
-            return event.when.at;
-        if ('on' in event.when)
-            return 0;
-        const before = events.get(event.when.after);
-        return event.when.minutes + (before && !seen.includes(before.id) ? earliest(before, [...seen, event.id]) : 0);
-    };
+    const earliest = (event) => (0, packMinute_1.packMinute)(event, events).minute;
     for (const { item, path } of placed) {
         const minute = earliest(item);
         if (minute <= minutes)
@@ -222,8 +218,55 @@ const rubricsMatchCompetencies = (parts, report) => {
     const judged = rubric.map(({ item, path }) => ({ value: item.competencyId, path: `${path}.competencyId` }));
     reportTwice(report, judged, (id, first) => `"${id}" is already judged at ${parts.show(first)}`);
 };
+const visitsCanHappen = (parts, report) => {
+    const placed = parts.list('events');
+    const events = new Map(placed.map(({ item }) => [item.id, item]));
+    const stages = parts.ids('stages') ?? [];
+    for (const { item, path } of placed) {
+        if (item.does !== 'visit') {
+            if (item.visit)
+                report(`${path}.visit`, `is only for an event with "does": "visit", and "${item.id}" is a "${item.does}"`);
+            continue;
+        }
+        if (item.mode !== 'cue')
+            report(`${path}.mode`, `is "${item.mode}"; a visit waits for the lead to let them in, so make it "cue"`);
+        for (const field of ['text', 'assetId']) {
+            if (item[field] !== undefined)
+                report(`${path}.${field}`, 'is not said or handed over in a visit; what they say is in "visit"');
+        }
+        if (!item.visit)
+            continue;
+        const points = item.visit.points.map((point, index) => ({ value: point.id, path: `${path}.visit.points[${index}].id` }));
+        reportTwice(report, points, (id, first) => `"${id}" is already the id at ${parts.show(first)}; every point of a visit has its own`);
+        if (item.visit.maxLines < item.visit.points.length + 1) {
+            report(`${path}.visit.maxLines`, `is ${item.visit.maxLines}, and ${item.visit.points.length} points need at least ${item.visit.points.length + 1} lines: one to come in with and one each`);
+        }
+        expectId(report, `${path}.visit.stage`, item.visit.stage, stages, 'a stage');
+        if (stages.length > 0 && item.visit.stage === undefined && !(0, packMinute_1.packMinute)(item, events).known) {
+            report(`${path}.visit.stage`, `is missing: "${item.id}" waits for something the participant does, so no minute says which stage it belongs to; the stages are ${quoted(stages)}`);
+        }
+        if (item.visit.needs === 'release' && !parts.has('release'))
+            report(`${path}.visit.needs`, 'waits for a release, and the pack has none to make');
+    }
+};
+const stagesAreInOrder = (parts, report) => {
+    const { minutes } = parts;
+    const stages = parts.list('stages');
+    stages.forEach(({ item, path }, index) => {
+        const before = stages[index - 1]?.item;
+        if (before && item.at <= before.at)
+            report(`${path}.at`, `is minute ${item.at}, and "${before.id}" before it begins at ${before.at}; stages are in the order they happen`);
+        if (minutes !== undefined && item.at >= minutes)
+            report(`${path}.at`, `is minute ${item.at}, and the round is ${minutes} minutes long`);
+    });
+};
+const releaseHasAWorkspace = (parts, report) => {
+    if (parts.has('release') && !parts.has('workspace'))
+        report('release', 'needs a workspace: it is a file of the workspace that is released');
+};
 const CHECKS = [
     idsAreUnique, eventIdsAreFree, castCanAnswer, factsPointAtThePack, assetsPointAtThePack, eventsPointAtThePack,
     eventsCanHappen, eventsFitTheRound, workspaceFilesHaveRoom, rubricsMatchCompetencies,
+    visitsCanHappen, stagesAreInOrder, releaseHasAWorkspace,
 ];
 //# sourceMappingURL=validatePack.js.map

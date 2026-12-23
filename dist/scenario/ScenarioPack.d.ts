@@ -4,6 +4,7 @@ export type CastId = string;
 export type EventId = string;
 export type FactId = string;
 export type AssetId = string;
+export type StageId = string;
 export interface ScenarioPack {
     id: string;
     /** Any text. A version that has been used never changes; an edit is a new version. */
@@ -19,7 +20,11 @@ export interface ScenarioPack {
     assets: PackAsset[];
     facts: PackFact[];
     events: PackEvent[];
+    /** The round's parts in order, for the panel's run sheet. Nothing happens because of a stage. */
+    stages?: PackStage[];
     workspace?: PackWorkspace;
+    /** What the participant can release, and how it is tried. Without one there is nothing to release. */
+    release?: PackRelease;
     /** The assistant that is in the round with everybody, when the host has one. */
     assistant?: PackAssistant;
     /** What only the panel may see. `participantView` never reads it. */
@@ -44,9 +49,19 @@ export interface CastMember {
     voice: {
         speaker: string;
         instruct?: string;
+        live?: PackLiveVoice;
     };
+    /** Who they are and what they do, in one sentence, for when the team is introduced. */
+    intro?: string;
     /** Stored ways of saying "I don't know that", used in turn. Whoever holds a fact needs at least one. */
     deflections: string[];
+}
+/** The voice for words nobody recorded beforehand. */
+export interface PackLiveVoice {
+    /** A voice the host's speech service has. */
+    voice: string;
+    /** How it should sound. */
+    style?: string;
 }
 export interface PackAsset {
     id: AssetId;
@@ -89,7 +104,7 @@ export interface PackEvent {
     when: PackEventTime;
     /** Who does it. An `ask` or a `checkpoint` without one is for the lead to say. */
     who?: CastId;
-    does: 'say' | 'drop' | 'ask' | 'checkpoint';
+    does: 'say' | 'drop' | 'ask' | 'checkpoint' | 'visit';
     text?: string;
     /** The file a `drop` hands over. */
     assetId?: AssetId;
@@ -97,6 +112,64 @@ export interface PackEvent {
     mode: 'auto' | 'cue';
     /** A round that did not have every required event cannot be compared with one that did. */
     required: boolean;
+    /** Why somebody comes in and what they have to raise. Only for a `visit`, and the panel's alone. */
+    visit?: PackVisit;
+}
+/**
+ * A character joins the round, raises a few points, answers what they are asked
+ * and leaves. It is always a `cue`: when it is due it waits until the lead lets
+ * them in. The points are the same for everyone who plays the pack. The words
+ * may be written as they are needed; the stored ones are for when they are not.
+ */
+export interface PackVisit {
+    /** What the panel calls it: "Arun tried it". */
+    title: string;
+    /** Why they want to join, in one line. */
+    reason: string;
+    /** `release`: they come because of a release, so not before one has run. Its result is what they know. */
+    needs?: 'release';
+    /** The stage it belongs to. Without one it is the stage its minute falls in. */
+    stage?: StageId;
+    /** The stored first line. */
+    opens: string;
+    /** What must be said or asked, in order. */
+    points: PackPoint[];
+    /** The stored last line. */
+    closes: string;
+    /** They leave after this many lines, whatever was raised. */
+    maxLines: number;
+}
+export interface PackPoint {
+    id: string;
+    /** What the panel's lists call it, in a few words. Without one they show `point`. */
+    title?: string;
+    /** What has to come across. */
+    point: string;
+    /** Stored words that do it. */
+    stored: string;
+    /** What a release really did says it better: its headline, or one of its emails read out. `stored` is for when there is none. */
+    release?: 'headline' | 'example';
+}
+export interface PackStage {
+    id: StageId;
+    title: string;
+    /** The minute it is planned to begin. */
+    at: number;
+}
+/** What the participant releases, and the check it is put through where they cannot see it. */
+export interface PackRelease {
+    /** The workspace file that is released. */
+    file: string;
+    /** The function it must define. */
+    provides: string;
+    /** What the participant is told about it, in one sentence. */
+    says: string;
+    /** The script that tries a release, in the pack's folder. Panel only. */
+    check: string;
+    /** The files the script reads, in the pack's folder. Panel only. */
+    on: string[];
+    /** How long the check may take. */
+    seconds: number;
 }
 /** The container behind a `workspace` surface, for a pack that needs files and a kernel. */
 export interface PackWorkspace {

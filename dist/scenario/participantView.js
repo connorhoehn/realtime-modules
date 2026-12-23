@@ -39,6 +39,16 @@ function participantView(pack, state) {
             const text = pack.cast.find(({ id }) => id === castId)?.deflections[index];
             return text === undefined ? [] : [{ castId, at: said.at, text }];
         }),
+        inRoom: state.here ? [{ castId: state.here.castId, since: state.here.since.at }] : [],
+        said: state.said.map(({ castId, text, said }) => ({ castId, at: said.at, text })),
+        introduced: state.introduced !== undefined,
+        ...(begun && pack.release ? { release: { file: pack.release.file, provides: pack.release.provides, says: pack.release.says } } : {}),
+        releases: state.releases.map(({ version, made, ok, problem }) => ({
+            version,
+            at: made.at,
+            ...(ok === undefined ? {} : { started: ok }),
+            ...(ok === false && problem !== undefined ? { problem } : {}),
+        })),
     };
 }
 //# sourceMappingURL=participantView.js.map

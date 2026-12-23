@@ -9,7 +9,8 @@ export * from './reduceScenario';
 export * from './commands';
 export * from './comparability';
 export * from './participantView';
-export { packContentPaths } from './packFiles';
-export { SCENARIO_PACK_SCHEMA } from './packSchema';
+export * from './releaseResult';
+export { packContentPaths, packFilePaths } from './packFiles';
+export { MAX_LINE_CHARS, SCENARIO_PACK_SCHEMA } from './packSchema';
 export type { JsonSchema } from './schema';
 //# sourceMappingURL=index.d.ts.map

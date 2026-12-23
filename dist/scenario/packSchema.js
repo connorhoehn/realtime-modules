@@ -4,7 +4,7 @@
 // say (that an id exists, that a chain of events never closes on itself) is in
 // `validatePack.ts`.
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.SCENARIO_PACK_SCHEMA = void 0;
+exports.SCENARIO_PACK_SCHEMA = exports.MAX_LINE_CHARS = void 0;
 const schema_1 = require("./schema");
 const ID = { title: 'an id: letters, digits, "-" and "_", at most 64 of them', pattern: '^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$' };
 // A relative path with forward slashes, not blank, and with no empty, "." or ".." part, so it cannot leave its folder.
@@ -23,6 +23,14 @@ const ASSET_PATH = {
     title: `a file in the pack's assets folder, written like "assets/teams.csv": ${NO_WAY_OUT}`,
     pattern: `^${INSIDE}assets/${SEGMENTS}`,
 };
+/** The check and what it reads are not the participant's, so they stay out of the folder that is. */
+const PANEL_PATH = {
+    title: `a file in the pack's folder and outside its assets, written like "release/check.py": ${NO_WAY_OUT}`,
+    pattern: `^(?!assets/)${INSIDE}${SEGMENTS}`,
+};
+/** What a character says in one go. Longer than this is a speech, and nobody can answer it. */
+exports.MAX_LINE_CHARS = 200;
+const line = (description) => (0, schema_1.text)(description, { maxLength: exports.MAX_LINE_CHARS });
 const id = (what) => (0, schema_1.text)(`the id of ${what}`, ID);
 const assetPath = (0, schema_1.text)('where the file is, in the pack\'s folder', ASSET_PATH);
 const competency = (0, schema_1.object)('one competency', {
@@ -38,7 +46,12 @@ const castMember = (0, schema_1.object)('one character', {
     voice: (0, schema_1.object)('the voice their lines are spoken in, for example { "speaker": "Serena" }', {
         speaker: (0, schema_1.text)('the name of a voice the host can speak with'),
         instruct: (0, schema_1.optional)((0, schema_1.text)('how the voice should sound')),
+        live: (0, schema_1.optional)((0, schema_1.object)('the voice for words that were not recorded', {
+            voice: (0, schema_1.text)('a voice the host\'s speech service has'),
+            style: (0, schema_1.optional)((0, schema_1.text)('how it should sound')),
+        })),
     }),
+    intro: (0, schema_1.optional)(line('who they are and what they do, in one sentence, for when the team is introduced')),
     deflections: (0, schema_1.list)('stored ways of saying "I don\'t know that", used in turn', (0, schema_1.text)('one of these ways')),
 });
 const asset = (0, schema_1.object)('one file for the participant', {
@@ -59,6 +72,25 @@ const fact = (0, schema_1.object)('one thing a character knows', {
     flaw: (0, schema_1.optional)(id('the planted flaw it gives away')),
 });
 const minutes = (description) => (0, schema_1.number)(description, { minimum: 0 });
+const visit = (0, schema_1.object)('why they come in, and what they have to raise', {
+    title: (0, schema_1.text)('what the panel calls it, in a few words'),
+    reason: (0, schema_1.text)('why they want to join, in one line for the lead'),
+    needs: (0, schema_1.optional)((0, schema_1.choice)('what has to have happened first', { release: 'a release has run' })),
+    stage: (0, schema_1.optional)(id('the stage it belongs to')),
+    opens: line('the stored first line'),
+    points: (0, schema_1.list)('what must be said or asked, in order', (0, schema_1.object)('one point', {
+        id: id('this point'),
+        title: (0, schema_1.optional)((0, schema_1.text)('what the panel calls it, in a few words', { maxLength: 40 })),
+        point: (0, schema_1.text)('what has to come across'),
+        stored: line('stored words that do it'),
+        release: (0, schema_1.optional)((0, schema_1.choice)('what of a release\'s result says it better than the stored words', {
+            headline: 'what it did, in one sentence',
+            example: 'one of its examples, read out',
+        })),
+    }), { minItems: 2, maxItems: 4 }),
+    closes: line('the stored last line'),
+    maxLines: (0, schema_1.number)('how many lines they may say before they leave', { minimum: 3, maximum: 8 }),
+});
 const event = (0, schema_1.object)('one event', {
     id: id('this event'),
     when: (0, schema_1.either)('when it comes due', 'one of { "at": 14 }, { "after": "another-event", "minutes": 5 } or { "on": "asset.opened:teams" }', (0, schema_1.object)('a time on the round\'s clock', { at: minutes('minutes from the start of the round') }), (0, schema_1.object)('a time after another event', {
@@ -71,13 +103,28 @@ const event = (0, schema_1.object)('one event', {
     does: (0, schema_1.choice)('what happens', {
         say: 'a character says something', drop: 'a file arrives',
         ask: 'the participant is asked something', checkpoint: 'the participant shows where they are',
+        visit: 'a character joins, raises a few points and leaves',
     }),
     text: (0, schema_1.optional)((0, schema_1.text)('the exact words')),
     assetId: (0, schema_1.optional)(id('the file that arrives')),
     mode: (0, schema_1.choice)('who fires it', { auto: 'the clock', cue: 'the lead, once it is due' }),
     required: (0, schema_1.flag)('whether every round must have it to be compared with the others'),
+    visit: (0, schema_1.optional)(visit),
 }, {
-    does: { say: ['who', 'text'], drop: ['assetId'], ask: ['text'], checkpoint: ['text'] },
+    does: { say: ['who', 'text'], drop: ['assetId'], ask: ['text'], checkpoint: ['text'], visit: ['who', 'visit'] },
+});
+const stage = (0, schema_1.object)('one part of the round', {
+    id: id('this stage'),
+    title: (0, schema_1.text)('its name, as the panel reads it'),
+    at: minutes('the minute it is planned to begin'),
+});
+const release = (0, schema_1.object)('what the participant releases, and how it is tried', {
+    file: (0, schema_1.text)('the workspace file that is released', WORKSPACE_PATH),
+    provides: (0, schema_1.text)('the function it must define', { title: 'a function\'s name', pattern: '^[A-Za-z_][A-Za-z0-9_]*$' }),
+    says: (0, schema_1.text)('what the participant is told about it, in one sentence'),
+    check: (0, schema_1.text)('the script that tries a release', PANEL_PATH),
+    on: (0, schema_1.list)('the files the script reads', (0, schema_1.text)('one file', PANEL_PATH)),
+    seconds: (0, schema_1.number)('how long the check may take', { minimum: 1, maximum: 600 }),
 });
 const agent = (0, schema_1.object)('the AI agent the participant may use', {
     model: (0, schema_1.text)('the model behind it, by a name the host knows'),
@@ -130,7 +177,9 @@ exports.SCENARIO_PACK_SCHEMA = {
         assets: (0, schema_1.list)('the files the participant gets', asset),
         facts: (0, schema_1.list)('what the characters know and tell only when asked', fact),
         events: (0, schema_1.list)('what happens, and when', event),
+        stages: (0, schema_1.optional)((0, schema_1.list)('the round\'s parts, in order', stage)),
         workspace: (0, schema_1.optional)(workspace),
+        release: (0, schema_1.optional)(release),
         assistant: (0, schema_1.optional)(assistant),
         panelOnly: (0, schema_1.object)('what only the panel may see', {
             flaws: (0, schema_1.list)('the mistakes planted in the material', flaw),

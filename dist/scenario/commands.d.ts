@@ -39,9 +39,42 @@ export type ScenarioCommand = {
     type: 'set-pace';
     factor: number;
     reason: string;
+}
+/** Has everyone who has an introduction give it, one after the other. */
+ | {
+    type: 'introduce';
+}
+/** Lets a visitor in, due or not. One character is in the room at a time. */
+ | {
+    type: 'let-in';
+    eventId: EventId;
+}
+/** Puts a visit off by this many minutes from now, or from its own minute when that is still to come. */
+ | {
+    type: 'later';
+    eventId: EventId;
+    minutes: number;
+}
+/** Tells whoever is in the room what to press on. They take it as a wish. */
+ | {
+    type: 'steer';
+    eventId?: EventId;
+    words: string;
+}
+/** Whoever is in the room says goodbye and leaves. */
+ | {
+    type: 'thank';
+    eventId?: EventId;
+}
+/** Brings a character in to answer questions, with no visit of theirs. The participant may do this too. */
+ | {
+    type: 'ask-in';
+    castId: CastId;
 } | {
     type: 'end';
 };
+/** What the participant may do. Everything else is the lead's. */
+export declare const PARTICIPANT_COMMANDS: readonly ScenarioCommand['type'][];
 export type CommandAnswer = {
     ok: true;
     entry: SessionLogDraft;
@@ -51,6 +84,9 @@ export type CommandAnswer = {
 };
 /** The slowest pace a command may set. Past it the number is a slip, such as 125 for 1.25. */
 export declare const MAX_PACE = 10;
+/** The longest a visit is put off in one go. */
+export declare const MAX_LATER_MINUTES = 60;
+export declare const MAX_STEER_CHARS = 300;
 /** The entry to append for a command, or the reason it is impossible. */
 export declare function commandToEntry(state: ScenarioState, command: ScenarioCommand, actor: SessionLogActor): CommandAnswer;
 //# sourceMappingURL=commands.d.ts.map

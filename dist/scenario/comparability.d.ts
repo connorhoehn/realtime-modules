@@ -26,6 +26,11 @@ export interface Comparability {
         required: boolean;
         reason?: string;
     }[];
+    /** Points of the visits that happened and were not raised, so this participant was not asked them. */
+    notRaised: {
+        eventId: EventId;
+        points: string[];
+    }[];
     /** Times the whole round stood still. Nobody lost working time, so these make nothing late. */
     pauses: ScenarioHold[];
     paces: ScenarioPace[];

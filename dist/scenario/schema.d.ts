@@ -5,10 +5,13 @@ export interface JsonSchema {
     type?: 'object' | 'array' | 'string' | 'number' | 'boolean';
     enum?: string[];
     pattern?: string;
+    maxLength?: number;
     minimum?: number;
+    maximum?: number;
     exclusiveMinimum?: number;
     items?: JsonSchema;
     minItems?: number;
+    maxItems?: number;
     uniqueItems?: boolean;
     properties?: Record<string, JsonSchema>;
     required?: string[];
@@ -44,16 +47,18 @@ type Fields<T> = {
     [K in keyof T]-?: undefined extends T[K] ? OptionalRule<Exclude<T[K], undefined>> : Rule<T[K]>;
 };
 export declare function optional<T>({ schema }: Rule<T>): OptionalRule<T>;
-/** Text that is not blank; with a `format`, text of that shape. */
+/** Text that is not blank; with a `format`, text of that shape or length. */
 export declare function text(description: string, format?: {
     title: string;
     pattern: string;
+} | {
+    maxLength: number;
 }): Rule<string>;
 /** One of a few words, each with what it means. */
 export declare function choice<T extends string>(description: string, meanings: Record<T, string>): Rule<T>;
 export declare function flag(description: string): Rule<boolean>;
-export declare function number(description: string, bounds: Pick<JsonSchema, 'minimum' | 'exclusiveMinimum'>): Rule<number>;
-export declare function list<T>(description: string, item: Rule<T>, limits?: Pick<JsonSchema, 'minItems' | 'uniqueItems'>): Rule<T[]>;
+export declare function number(description: string, bounds: Pick<JsonSchema, 'minimum' | 'maximum' | 'exclusiveMinimum'>): Rule<number>;
+export declare function list<T>(description: string, item: Rule<T>, limits?: Pick<JsonSchema, 'minItems' | 'maxItems' | 'uniqueItems'>): Rule<T[]>;
 /**
  * An object with these fields and no others. `needs` names fields that one value
  * of a field makes necessary: `{ does: { say: ['who', 'text'] } }`.
