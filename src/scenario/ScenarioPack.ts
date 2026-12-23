@@ -113,6 +113,10 @@ export interface PackWorkspace {
   agent?: PackAgent;
   /** What the participants build shows itself in a browser: the port it listens on in the container once somebody runs it. */
   app?: { port: number };
+  /** A shell command that is run when the files are there, and again when the container has been stopped: what is already running, or already broken, when the participants come in. */
+  start?: string;
+  /** What the workspace opens in. Without it, the host's own choice: its files, or the first notebook. */
+  opens?: 'terminal';
 }
 
 export interface PackAgent {

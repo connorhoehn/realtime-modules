@@ -97,6 +97,10 @@ describe('validatePack', () => {
   it('checks a workspace: where files go, and the files the agent waits for', () => {
     expect(broken((pack) => { pack.workspace = { image: 'notebook', files: [{ path: 'assets/a.csv', to: 'a.csv' }], agent: { model: 'small', gate: ['intent.md'] }, app: { port: 5173 } }; })).toEqual([]);
     expect(broken((pack) => { pack.workspace = { image: 'notebook', files: [], app: { port: 80 } }; })).toEqual(['workspace.app.port must be 1024 or more, and this is 80']);
+    expect(broken((pack) => { pack.workspace = { image: 'debug', files: [], start: './shop start', opens: 'terminal' }; })).toEqual([]);
+    expect(broken((pack) => { pack.workspace = { image: 'debug', files: [], start: '', opens: 'browser' }; })).toEqual([
+      expect.stringContaining('workspace.start'), expect.stringContaining('workspace.opens'),
+    ]);
     expect(broken((pack) => {
       pack.workspace = { image: 'notebook', files: [{ path: 'assets/a.csv', to: 'a.csv' }, { path: 'assets/b.csv', to: 'a.csv' }], agent: { gate: ['../intent.md'] } };
     })).toEqual([
