@@ -163,6 +163,9 @@ const workspace = object<PackWorkspace>('the container behind the workspace surf
     to: text('where it goes in the workspace', WORKSPACE_PATH),
   })),
   agent: optional(agent),
+  app: optional(object<NonNullable<PackWorkspace['app']>>('the app the participants work on, when it shows itself in a browser', {
+    port: number('the port it listens on in the container', { minimum: 1024 }),
+  })),
 });
 
 const assistant = object<PackAssistant>('the assistant that is in the round with everybody', {

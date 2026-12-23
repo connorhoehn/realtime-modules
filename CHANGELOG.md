@@ -1,10 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.168.0 — 2026-12-22
 
 - **`./scenario`: characters who come in.** An event can be a `visit`: a character joins, raises two to four points, answers and leaves. It waits for the lead (`let-in`, `later`, `skip`, `steer`, `thank`), and one character is in the room at a time. `introduce` has the team say who they are, and the participant may `ask-in` a character. New log entries `cast.introduced`, `cast.joined`, `cast.said`, `cast.left`, `scenario.event-later`, `scenario.steered` and `scenario.thanked`; new in `ScenarioState`: `here`, `said`, `steers`, `introduced`, `introductions`, and `visit` on an event, whose status is then `pending`, `waiting`, `in`, `left` or `skipped`.
 - **`./scenario`: stages and releases.** Optional `stages.json` and `release.json`. `release.made` and `release.ran` are entries, `ScenarioState.releases` has what came of them, and `releaseResult` reads what a check script printed. `packFilePaths` lists every file a pack names, the check's included; `packHash` now asks for the hashes of those.
 - **`participantView`** gains `inRoom`, `said`, `introduced`, `release` and `releases`, and holds no visit, point or number. Pages that build it by hand add the new fields. A pack without any of this plays, and hashes, as before.
+
+## 0.167.0 — 2026-12-22
+
+- **`./scenario`: a pack can say that its workspace has an app to look at.** `PackWorkspace.app?: { port: number }`, 1024 or more, checked by `validatePack` and in `SCENARIO_PACK_SCHEMA`. A host can show what answers on that port beside the workspace's files.
+
 ## 0.166.2 — 2026-12-22
 
 - **A page call outlives the rejoin grace of whoever dropped.** When one of two people lost their connection and did not come back within the grace, the call was ended for the other one too, though the same person pressing Leave would have left them in it. A lobby where one person may be alone (a page call nobody was rung for, a `room:`) now keeps its call, and the one who dropped can join it again. A direct call, and a call that rang somebody, end as before.
