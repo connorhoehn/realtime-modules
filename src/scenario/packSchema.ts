@@ -95,6 +95,7 @@ const visit = object<PackVisit>('why they come in, and what they have to raise',
   opens: line('the stored first line'),
   points: list('what must be said or asked, in order', object<PackPoint>('one point', {
     id: id('this point'),
+    title: optional(text('what the panel calls it, in a few words', { maxLength: 40 })),
     point: text('what has to come across'),
     stored: line('stored words that do it'),
   }), { minItems: 2, maxItems: 4 }),

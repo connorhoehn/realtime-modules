@@ -147,6 +147,8 @@ export interface PackVisit {
 
 export interface PackPoint {
   id: string;
+  /** What the panel's lists call it, in a few words. Without one they show `point`. */
+  title?: string;
   /** What has to come across. */
   point: string;
   /** Stored words that do it. */
