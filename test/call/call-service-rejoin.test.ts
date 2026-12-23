@@ -113,6 +113,10 @@ describe('CallService — rejoin on participant-state (default 30 s grace, fake 
     });
 });
 
+/** Who was told that somebody left, about whom, and whether the seat is still held for them. */
+const leftTold = (sent: any[]) => sent.filter((s) => s.message?.action === 'user-status' && s.message.data.status === 'left')
+    .map((s) => [s.clientId, s.message.data.userId, 'rejoinGraceMs' in s.message.data]);
+
 describe('CallService — rejoin on another node (the seat is only in the shared store)', () => {
     afterEach(() => { jest.useRealTimers(); });
 
@@ -219,6 +223,74 @@ describe('CallService — the last two sockets dropping together (D-9)', () => {
         const reply = router.sent.filter((s) => s.clientId === 'c-alice2' && s.message.action === 'active-call').pop()!.message.data;
         expect(reply).toMatchObject({ active: true, participantCount: 2 });
         expect([...reply.participantUserIds].sort()).toEqual(['u-alice', 'u-bob']);
+        await svc.dispose();
+    });
+
+    // An interviewer whose candidate loses the network for a minute: as when the other one presses Leave, the wait goes on.
+    test.each(stores)('%s: on a page one drops and does not come back in time → the other keeps the call, and it is there to join', async (_n, make) => {
+        jest.useFakeTimers();
+        const router = makeRouter(both);
+        const svc = new CallService({ insecureAllowAll: true, messageRouter: router as any, logger: quiet, stateStore: make() });
+        const lobbyName = 'acme:doc:plan';
+        const join = (clientId: string) => svc.handleCallEvent(clientId, 'join', { callId: 'call-1', lobbyName, callerId: both[clientId], userId: both[clientId] } as any);
+        const count = async () => {
+            router.sent.length = 0;
+            await svc.handleCallEvent('c-alice', 'status', { lobbyName });
+            const { active, callId, participantCount } = router.sent.filter((s) => s.clientId === 'c-alice' && s.message.action === 'active-call').pop()!.message.data;
+            return [active, callId, participantCount];
+        };
+        await join('c-alice');
+        await join('c-bob');
+        await svc.handleDisconnect('c-bob');
+        router.sent.length = 0;
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(router.sent.filter((s) => s.message?.action === 'ended')).toEqual([]);
+        // Until now alice read "reconnecting"; the drop's grace is over, so she is told once that he is gone.
+        expect(leftTold(router.sent)).toEqual([['c-alice', 'u-bob', false]]);
+        expect(await count()).toEqual([true, 'call-1', 1]);
+        await join('c-bob2');
+        expect(await count()).toEqual([true, 'call-1', 2]);
+        // The last one out still ends it.
+        await svc.handleDisconnect('c-alice');
+        await svc.handleDisconnect('c-bob2');
+        await jest.advanceTimersByTimeAsync(31_000);
+        await svc.handleCallEvent('c-eve', 'status', { lobbyName });
+        expect(router.sent.filter((s) => s.clientId === 'c-eve').pop()!.message.data).toMatchObject({ active: false });
+        await svc.dispose();
+    });
+
+    test.each(stores)('%s: somebody else comes in while one is waited for → when the wait is over, everybody hears that one left', async (_n, make) => {
+        jest.useFakeTimers();
+        const people = { ...both, 'c-eve': 'u-eve' } as Record<string, string>;
+        const router = makeRouter(people);
+        const svc = new CallService({ insecureAllowAll: true, messageRouter: router as any, logger: quiet, stateStore: make() });
+        const join = (clientId: string) => svc.handleCallEvent(clientId, 'join', { callId: 'call-1', lobbyName: 'acme:doc:plan', callerId: people[clientId], userId: people[clientId] } as any);
+        await join('c-alice');
+        await join('c-bob');
+        await svc.handleDisconnect('c-bob');
+        await jest.advanceTimersByTimeAsync(10_000);
+        await join('c-eve');
+        router.sent.length = 0;
+        await jest.advanceTimersByTimeAsync(15_000);
+        expect(leftTold(router.sent)).toEqual([]);
+        await jest.advanceTimersByTimeAsync(10_000);
+        expect(leftTold(router.sent).sort()).toEqual([['c-alice', 'u-bob', false], ['c-eve', 'u-bob', false]]);
+        await svc.dispose();
+    });
+
+    test.each(stores)('%s: the one waited for comes back in time → nobody hears that they left', async (_n, make) => {
+        jest.useFakeTimers();
+        const router = makeRouter(both);
+        const svc = new CallService({ insecureAllowAll: true, messageRouter: router as any, logger: quiet, stateStore: make() });
+        const join = (clientId: string) => svc.handleCallEvent(clientId, 'join', { callId: 'call-1', lobbyName: 'acme:doc:plan', callerId: both[clientId], userId: both[clientId] } as any);
+        await join('c-alice');
+        await join('c-bob');
+        await svc.handleDisconnect('c-bob');
+        await jest.advanceTimersByTimeAsync(10_000);
+        await join('c-bob2');
+        router.sent.length = 0;
+        await jest.advanceTimersByTimeAsync(60_000);
+        expect(leftTold(router.sent)).toEqual([]);
         await svc.dispose();
     });
 });
