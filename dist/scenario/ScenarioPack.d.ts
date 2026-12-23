@@ -26,6 +26,7 @@ export interface ScenarioPack {
     panelOnly: {
         flaws: PackFlaw[];
         rubric: PackRubric[];
+        checks?: PackCheck[];
     };
 }
 /** Something the round shows about the participant. */
@@ -158,4 +159,32 @@ export interface PackRubric {
     strong: string[];
     weak: string[];
 }
+/** Something a good participant does that the session log can show, so that a list of them fills in by itself (`checkStandings`). */
+export interface PackCheck {
+    id: string;
+    /** What the list says: "Keeps a core dump before the restart". */
+    text: string;
+    /** It is done the first time this is seen. */
+    done: PackSeen;
+    /** What it has to come before. When this is seen first, it is missed. */
+    before?: PackSeen;
+}
+/**
+ * What the log shows, one of: a command that was `run`, by a pattern, and one
+ * for what it `prints`; a file that was changed, by its path, or by its folder's
+ * with a "/" at the end; a fact that was asked for; an asset or a workspace file
+ * that was opened; something the participant said, by a pattern.
+ */
+export type PackSeen = {
+    run: string;
+    prints?: string;
+} | {
+    edits: string;
+} | {
+    asks: FactId;
+} | {
+    opens: string;
+} | {
+    says: string;
+};
 //# sourceMappingURL=ScenarioPack.d.ts.map

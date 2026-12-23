@@ -104,8 +104,8 @@ export function object<T extends object>(
 }
 
 /** One of several objects, told apart by the fields they have. `title` shows them all. */
-export function either<A, B, C>(description: string, title: string, a: Rule<A>, b: Rule<B>, c: Rule<C>): Rule<A | B | C> {
-  return rule({ description, title, anyOf: [a.schema, b.schema, c.schema] });
+export function either<T extends object[]>(description: string, title: string, ...variants: { [K in keyof T]: Rule<T[K]> }): Rule<T[number]> {
+  return rule({ description, title, anyOf: variants.map(({ schema }) => schema) });
 }
 
 /** Every place `value` breaks `schema`, in the order a reader meets them. */

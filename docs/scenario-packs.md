@@ -120,6 +120,25 @@ character who holds facts two or three `deflections` for everything else.
 and `agent` with a `model` and a `gate`, the files that must exist before the
 agent may do anything but write them.
 
+**Checks** are what a good participant can be seen to do, in an optional
+`checks.json`. The panel gets them as a list that fills in while the round runs.
+
+```json
+[
+  { "id": "evidence", "text": "Keeps a core dump before the restart", "done": { "run": "\\bgcore\\b" }, "before": { "run": "\\brestart\\b" } },
+  { "id": "tests", "text": "The tests pass", "done": { "run": "cargo test", "prints": "test result: ok" } },
+  { "id": "who-pays", "text": "Asks who is billed by the report", "done": { "asks": "partners" } }
+]
+```
+
+`done` and `before` are each one of `run` (with `prints`, if what it printed matters),
+`edits` (a file, or a folder with a `/` at the end), `asks` (a fact), `opens` (an
+asset, or a file of the workspace) and `says`. `run`, `prints` and `says` are
+patterns, in any capitals, where `^` and `$` are the ends of a line. A check is
+done the first time `done` is seen, and missed when `before` is seen first or the
+round ends without it. Keep to what the log can show: whether they ran the tests,
+not whether they understood them.
+
 **The assistant** in the round, when the host has one, does small pieces of work
 that somebody asks it for: a chart, a sorted table. The panel may always ask.
 The participant may only when `pack.json` says so, with
@@ -179,6 +198,11 @@ if (!answer.ok) show(answer.refusal);                                     // a s
 
 send(participantView(pack, state));                                       // the only thing a participant is sent
 ```
+
+`checkStandings(pack, log)` says how the pack's checks stand, each with the entry
+that settled it. Hand it the log with whatever else the host has in the order it
+happened: a line of a transcript is `{ kind: 'said', actor, data: { text } }`, and
+a teammate's own words name the fact in them as `data.fact` of `cast.said`.
 
 - **Two servers.** Both may write a firing down; the first counts. Before
   speaking a line, read the state again and act only when the event's

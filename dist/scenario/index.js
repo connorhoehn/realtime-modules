@@ -14,7 +14,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.SCENARIO_PACK_SCHEMA = exports.packContentPaths = exports.validatePack = void 0;
+exports.SCENARIO_PACK_SCHEMA = exports.packContentPaths = exports.SPOKEN_KIND = exports.checkStandings = exports.validatePack = void 0;
 // Scenario engine: the pack contract, its checks and JSON Schema, and the state
 // of a round computed from the pack and the session log. Browser-safe; nothing
 // here reads a file, a clock or a socket.
@@ -30,6 +30,9 @@ __exportStar(require("./reduceScenario"), exports);
 __exportStar(require("./commands"), exports);
 __exportStar(require("./comparability"), exports);
 __exportStar(require("./participantView"), exports);
+var checks_1 = require("./checks");
+Object.defineProperty(exports, "checkStandings", { enumerable: true, get: function () { return checks_1.checkStandings; } });
+Object.defineProperty(exports, "SPOKEN_KIND", { enumerable: true, get: function () { return checks_1.SPOKEN_KIND; } });
 var packFiles_1 = require("./packFiles");
 Object.defineProperty(exports, "packContentPaths", { enumerable: true, get: function () { return packFiles_1.packContentPaths; } });
 var packSchema_1 = require("./packSchema");

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **`./scenario`: a pack can say what the panel should see a participant do, and the list fills in by itself.** An optional `checks.json` (`ScenarioPack.panelOnly.checks?: PackCheck[]`): each check has a `text`, what shows that it is `done`, and what it has to come `before`, by a command and its output, an edited or opened file, a fact that was asked for, or something said. `checkStandings(pack, log)` answers `done`, `missed` or `open`, with the entry that settled it. `validatePack` refuses a pattern that does not compile and a fact or an asset that does not exist. A pack without the file has the hash it had.
+
 ## 0.167.0 — 2026-12-22
 
 - **`./scenario`: a pack can say that its workspace has an app to look at.** `PackWorkspace.app?: { port: number }`, 1024 or more, checked by `validatePack` and in `SCENARIO_PACK_SCHEMA`. A host can show what answers on that port beside the workspace's files.

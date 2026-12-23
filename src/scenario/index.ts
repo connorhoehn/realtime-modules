@@ -12,6 +12,7 @@ export * from './reduceScenario';
 export * from './commands';
 export * from './comparability';
 export * from './participantView';
+export { checkStandings, SPOKEN_KIND, type CheckStanding } from './checks';
 export { packContentPaths } from './packFiles';
 export { SCENARIO_PACK_SCHEMA } from './packSchema';
 export type { JsonSchema } from './schema';

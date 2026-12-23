@@ -62,7 +62,9 @@ export declare function object<T extends object>(description: string, fields: Fi
     [K in keyof T]?: Record<Extract<T[K], string>, (keyof T & string)[]>;
 }): Rule<T>;
 /** One of several objects, told apart by the fields they have. `title` shows them all. */
-export declare function either<A, B, C>(description: string, title: string, a: Rule<A>, b: Rule<B>, c: Rule<C>): Rule<A | B | C>;
+export declare function either<T extends object[]>(description: string, title: string, ...variants: {
+    [K in keyof T]: Rule<T[K]>;
+}): Rule<T[number]>;
 /** Every place `value` breaks `schema`, in the order a reader meets them. */
 export declare function checkSchema(schema: JsonSchema, value: unknown, path?: string): SchemaProblem[];
 export declare function isRecord(value: unknown): value is Record<string, unknown>;

@@ -8,8 +8,9 @@
 // mistake gives one message.
 
 import type {
-  CastMember, PackAsset, PackEvent, PackFact, PackRubric, PackWorkspace, ScenarioPack,
+  CastMember, PackAsset, PackCheck, PackEvent, PackFact, PackRubric, PackWorkspace, ScenarioPack,
 } from './ScenarioPack';
+import { checkPattern } from './checks';
 import { SCENARIO_PACK_SCHEMA } from './packSchema';
 import { checkSchema, isRecord, type SchemaProblem } from './schema';
 import { isSessionLogKind, parseTrigger, SESSION_LOG_KINDS } from './sessionLog';
@@ -97,7 +98,7 @@ function reportTwice(report: Report, placed: { value: string; path: string }[], 
   }
 }
 
-const LISTS_WITH_IDS = ['competencies', 'cast', 'assets', 'facts', 'events', 'panelOnly.flaws'];
+const LISTS_WITH_IDS = ['competencies', 'cast', 'assets', 'facts', 'events', 'panelOnly.flaws', 'panelOnly.checks'];
 
 const idsAreUnique: Check = (parts, report) => {
   for (const path of LISTS_WITH_IDS) {
@@ -240,7 +241,35 @@ const rubricsMatchCompetencies: Check = (parts, report) => {
   reportTwice(report, judged, (id, first) => `"${id}" is already judged at ${parts.show(first)}`);
 };
 
+const checksCanBeSeen: Check = (parts, report) => {
+  const files = parts.list<PackWorkspace['files'][number]>('workspace.files').map(({ item }) => item.to);
+  for (const { item, path } of parts.list<PackCheck>('panelOnly.checks')) {
+    for (const moment of ['done', 'before'] as const) {
+      const what = item[moment];
+      if (!what) continue;
+      for (const [key, value] of Object.entries(what)) {
+        const at = `${path}.${moment}.${key}`;
+        if (key === 'asks') expectId(report, at, value, parts.ids('facts'), 'a fact');
+        // A path may be of a file nobody has made yet; a word that looks like an id has to be one.
+        else if (key === 'opens' && !/[./]/.test(value) && !files.includes(value)) expectId(report, at, value, parts.ids('assets'), 'an asset, or a path in the workspace');
+        else if (key === 'run' || key === 'prints' || key === 'says') {
+          const problem = patternProblem(value);
+          if (problem) report(at, problem);
+        }
+      }
+    }
+  }
+};
+
+function patternProblem(source: string): string | undefined {
+  try {
+    return checkPattern(source).test('') ? `"${source}" matches everything, so it would show nothing` : undefined;
+  } catch (error) {
+    return `"${source}" is not a pattern: ${error instanceof Error ? error.message : String(error)}`;
+  }
+}
+
 const CHECKS: Check[] = [
   idsAreUnique, eventIdsAreFree, castCanAnswer, factsPointAtThePack, assetsPointAtThePack, eventsPointAtThePack,
-  eventsCanHappen, eventsFitTheRound, workspaceFilesHaveRoom, rubricsMatchCompetencies,
+  eventsCanHappen, eventsFitTheRound, workspaceFilesHaveRoom, rubricsMatchCompetencies, checksCanBeSeen,
 ];
