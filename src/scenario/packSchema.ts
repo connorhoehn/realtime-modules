@@ -166,6 +166,8 @@ const workspace = object<PackWorkspace>('the container behind the workspace surf
   app: optional(object<NonNullable<PackWorkspace['app']>>('the app the participants work on, when it shows itself in a browser', {
     port: number('the port it listens on in the container', { minimum: 1024 }),
   })),
+  start: optional(text('a shell command that is run when the files are there, and again when the container has been stopped')),
+  opens: optional(choice('what it opens in, when not in its files', { terminal: 'one terminal, the same one for everybody' })),
 });
 
 const assistant = object<PackAssistant>('the assistant that is in the round with everybody', {
