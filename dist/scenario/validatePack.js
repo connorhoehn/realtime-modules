@@ -276,8 +276,8 @@ const checksCanBeSeen = (parts, report) => {
                 const at = `${path}.${moment}.${key}`;
                 if (key === 'asks')
                     expectId(report, at, value, parts.ids('facts'), 'a fact');
-                // A path may be of a file nobody has made yet; a word that looks like an id has to be one.
-                else if (key === 'opens' && !/[./]/.test(value) && !files.includes(value))
+                // A path may be of a file nobody has made yet, and a host names places of its own ("sheet:teams"). A plain word has to be an id.
+                else if (key === 'opens' && !/[./:]/.test(value) && !files.includes(value))
                     expectId(report, at, value, parts.ids('assets'), 'an asset, or a path in the workspace');
                 else if (key === 'run' || key === 'prints' || key === 'says') {
                     const problem = patternProblem(value);

@@ -171,7 +171,8 @@ and its files are the panel's, so they are kept outside `assets/`.
 
 `done` and `before` are each one of `run` (with `prints`, if what it printed matters),
 `edits` (a file, or a folder with a `/` at the end), `asks` (a fact), `opens` (an
-asset, or a file of the workspace) and `says`. `run`, `prints` and `says` are
+asset, a file of the workspace, or a place your host writes down, such as
+`sheet:teams`) and `says`. `run`, `prints` and `says` are
 patterns, in any capitals, where `^` and `$` are the ends of a line. A check is
 done the first time `done` is seen, and missed when `before` is seen first or the
 round ends without it. Keep to what the log can show: whether they ran the tests,

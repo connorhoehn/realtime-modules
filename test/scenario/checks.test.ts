@@ -102,7 +102,8 @@ describe('checks.json', () => {
     expect(problemsWith(checks)).toEqual([expect.stringContaining(`panelOnly.${message}`)]);
   });
 
-  it('takes a path nobody has made yet', () => {
+  it('takes a path nobody has made yet, and a place only the host knows', () => {
     expect(problemsWith(one({ edits: 'plan.md' }, { before: { opens: 'src/line.rs' } }))).toEqual([]);
+    expect(problemsWith(one({ opens: 'workspace:app' }))).toEqual([]);
   });
 });

@@ -204,7 +204,7 @@ const seen = (description: string): Rule<PackSeen> => either<[
   }),
   object('a file that was changed', { edits: text('its path in the workspace, or a folder\'s with a "/" at the end') }),
   object('a fact that was asked for', { asks: id('the fact') }),
-  object('a file that was opened', { opens: text('the id of an asset, or a path in the workspace') }),
+  object('a file that was opened', { opens: text('the id of an asset, a path in the workspace, or a place the host writes down, such as "sheet:teams"') }),
   object('something the participant said', { says: text('a pattern the line matches') }),
 );
 

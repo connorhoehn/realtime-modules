@@ -166,7 +166,7 @@ const rubric = (0, schema_1.object)('how to judge one competency', {
 const seen = (description) => (0, schema_1.either)(description, 'one of { "run": "cargo test", "prints": "0 failed" }, { "edits": "src/route.rs" }, { "asks": "a-fact" }, { "opens": "notes.md" } or { "says": "how do you know" }', (0, schema_1.object)('a command that was run', {
     run: (0, schema_1.text)('a pattern the command matches'),
     prints: (0, schema_1.optional)((0, schema_1.text)('a pattern its output matches')),
-}), (0, schema_1.object)('a file that was changed', { edits: (0, schema_1.text)('its path in the workspace, or a folder\'s with a "/" at the end') }), (0, schema_1.object)('a fact that was asked for', { asks: id('the fact') }), (0, schema_1.object)('a file that was opened', { opens: (0, schema_1.text)('the id of an asset, or a path in the workspace') }), (0, schema_1.object)('something the participant said', { says: (0, schema_1.text)('a pattern the line matches') }));
+}), (0, schema_1.object)('a file that was changed', { edits: (0, schema_1.text)('its path in the workspace, or a folder\'s with a "/" at the end') }), (0, schema_1.object)('a fact that was asked for', { asks: id('the fact') }), (0, schema_1.object)('a file that was opened', { opens: (0, schema_1.text)('the id of an asset, a path in the workspace, or a place the host writes down, such as "sheet:teams"') }), (0, schema_1.object)('something the participant said', { says: (0, schema_1.text)('a pattern the line matches') }));
 const check = (0, schema_1.object)('something to see the participant do', {
     id: id('this check'),
     text: (0, schema_1.text)('what the list says, in a few words'),
