@@ -14,7 +14,7 @@ import type { EventId, PackEvent, PackVisit, ScenarioPack } from './ScenarioPack
 import { packMinute } from './packMinute';
 import { releaseResult } from './releaseResult';
 import type {
-  ScenarioCastLine, ScenarioClock, ScenarioDeflection, ScenarioEventState, ScenarioHold, ScenarioMoment, ScenarioPresence, ScenarioPresenceReason,
+  ScenarioCastLine, ScenarioClock, ScenarioDeflection, ScenarioEventState, ScenarioHold, ScenarioMoment, ScenarioPresence,
   ScenarioRelease, ScenarioStageState, ScenarioState, ScenarioStatus, ScenarioSteer, ScenarioVisitState,
 } from './ScenarioState';
 import { matchesTrigger, parseTrigger, type SessionLogEntry } from './sessionLog';
