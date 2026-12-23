@@ -198,4 +198,27 @@ describe('CallService — the last two sockets dropping together (D-9)', () => {
         expect(router.sent.find((s) => s.clientId === 'c-bob2')?.message).toMatchObject({ type: 'error', code: 'not-in-call', action: 'participant-state', callId: 'call-1' });
         await svc.dispose();
     });
+
+    // A page's huddle is entered with `join`, not by announcing a seat: the connection held for the grace is not that person elsewhere.
+    test.each(stores)('%s: both drop at once and both press Join again → each has a seat, and nobody is told they answered elsewhere', async (_n, make) => {
+        jest.useFakeTimers();
+        const router = makeRouter(both);
+        const svc = new CallService({ insecureAllowAll: true, messageRouter: router as any, logger: quiet, stateStore: make() });
+        const lobbyName = 'acme:doc:plan';
+        const join = (clientId: string) => svc.handleCallEvent(clientId, 'join', { callId: 'call-1', lobbyName, callerId: both[clientId], userId: both[clientId] } as any);
+        await join('c-alice');
+        await join('c-bob');
+        await Promise.all([svc.handleDisconnect('c-alice'), svc.handleDisconnect('c-bob')]);
+        await jest.advanceTimersByTimeAsync(3_000);
+        router.sent.length = 0;
+        await join('c-alice2');
+        await join('c-bob2');
+        await jest.advanceTimersByTimeAsync(31_000);
+        expect(router.sent.filter((s) => s.message?.action === 'ended').map((s) => [s.clientId, s.message.data.reason])).toEqual([]);
+        await svc.handleCallEvent('c-alice2', 'status', { lobbyName });
+        const reply = router.sent.filter((s) => s.clientId === 'c-alice2' && s.message.action === 'active-call').pop()!.message.data;
+        expect(reply).toMatchObject({ active: true, participantCount: 2 });
+        expect([...reply.participantUserIds].sort()).toEqual(['u-alice', 'u-bob']);
+        await svc.dispose();
+    });
 });

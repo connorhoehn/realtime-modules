@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.166.1 — 2026-12-22
+
+- **`join` after everyone dropped at once gives each person their seat.** The last connection to go is held on the call's roster for the rejoin grace, so the call's record survives. That held connection counted as the person being in the call elsewhere, so pressing Join again was answered `answered-elsewhere`, and the call then ended for whoever had come back. `join` and `accepted` now treat a held seat as free, as `participant-state` did.
+
 ## 0.166.0 — 2026-12-22
 
 - **`./scenario`: a teammate who does not know is on the record.** `ScenarioState.deflections` lists each time somebody said they do not know, with its moment, and `participantView(...).deflections` gives the participant the words that were said to them. Before, only the voice said it, so without one it reached nobody. Pages that build either object by hand add the new list.
