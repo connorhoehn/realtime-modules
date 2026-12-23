@@ -49,7 +49,7 @@ export type ScenarioCommand = {
     type: 'let-in';
     eventId: EventId;
 }
-/** Puts a visit off by this many minutes from now, or from its own minute when that is still to come. */
+/** Puts a visit or a planned line off by this many minutes from now, or from its own minute when that is still to come. */
  | {
     type: 'later';
     eventId: EventId;
@@ -65,6 +65,15 @@ export type ScenarioCommand = {
  | {
     type: 'thank';
     eventId?: EventId;
+}
+/** Whoever has a hand up with this fact keeps it to themselves. */
+ | {
+    type: 'pass';
+    factId: FactId;
+}
+/** "Anyone else?" The host then finds somebody, when no hand is up. */
+ | {
+    type: 'ask-around';
 }
 /** Brings a character in to answer questions, with no visit of theirs. The participant may do this too. */
  | {

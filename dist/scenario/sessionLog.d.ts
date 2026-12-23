@@ -39,6 +39,9 @@ export declare const SESSION_LOG_KINDS: {
     readonly 'cast.joined': "cast";
     readonly 'cast.said': "cast";
     readonly 'cast.left': "cast";
+    readonly 'cast.hand': "cast";
+    readonly 'cast.passed': "cast";
+    readonly 'scenario.asked-around': "nothing";
     readonly 'release.made': "nothing";
     readonly 'release.ran': "nothing";
     readonly 'asset.opened': "asset";

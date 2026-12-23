@@ -25,12 +25,16 @@ export type ScenarioCommand =
   | { type: 'introduce' }
   /** Lets a visitor in, due or not. One character is in the room at a time. */
   | { type: 'let-in'; eventId: EventId }
-  /** Puts a visit off by this many minutes from now, or from its own minute when that is still to come. */
+  /** Puts a visit or a planned line off by this many minutes from now, or from its own minute when that is still to come. */
   | { type: 'later'; eventId: EventId; minutes: number }
   /** Tells whoever is in the room what to press on. They take it as a wish. */
   | { type: 'steer'; eventId?: EventId; words: string }
   /** Whoever is in the room says goodbye and leaves. */
   | { type: 'thank'; eventId?: EventId }
+  /** Whoever has a hand up with this fact keeps it to themselves. */
+  | { type: 'pass'; factId: FactId }
+  /** "Anyone else?" The host then finds somebody, when no hand is up. */
+  | { type: 'ask-around' }
   /** Brings a character in to answer questions, with no visit of theirs. The participant may do this too. */
   | { type: 'ask-in'; castId: CastId }
   | { type: 'end' };
@@ -153,7 +157,7 @@ const COMMANDS: Commands = {
   },
 
   later: (state, { eventId, minutes }) => {
-    const event = openVisit(state, eventId);
+    const event = openEvent(state, eventId);
     if (typeof event === 'string') return event;
     if (typeof minutes !== 'number' || !(minutes > 0) || minutes > MAX_LATER_MINUTES) return `Say how many minutes later: more than 0, and at most ${MAX_LATER_MINUTES}.`;
     return { kind: 'scenario.event-later', ref: eventId, data: { minutes } };
@@ -173,6 +177,13 @@ const COMMANDS: Commands = {
     if (here.thanked) return `${nameOf(state, here.castId)} is on the way out already.`;
     return { kind: 'scenario.thanked', ref: here.castId, data: about(here) };
   },
+
+  pass: (state, { factId }) => {
+    const hand = state.hands.find((one) => one.factId === factId);
+    return hand ? { kind: 'cast.passed', ref: hand.castId, data: { factId } } : 'Nobody has a hand up with that any more.';
+  },
+
+  'ask-around': (state) => ({ kind: 'scenario.asked-around', data: { found: state.hands.length > 0 } }),
 
   'ask-in': (state, { castId }) => {
     if (!state.cast.some((one) => one.castId === castId)) return `There is no "${castId}" in the cast.`;

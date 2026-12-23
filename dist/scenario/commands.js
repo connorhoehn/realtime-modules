@@ -118,7 +118,7 @@ const COMMANDS = {
         return occupied(state) ?? { kind: 'cast.joined', ref: who, data: { eventId } };
     },
     later: (state, { eventId, minutes }) => {
-        const event = openVisit(state, eventId);
+        const event = openEvent(state, eventId);
         if (typeof event === 'string')
             return event;
         if (typeof minutes !== 'number' || !(minutes > 0) || minutes > exports.MAX_LATER_MINUTES)
@@ -143,6 +143,11 @@ const COMMANDS = {
             return `${nameOf(state, here.castId)} is on the way out already.`;
         return { kind: 'scenario.thanked', ref: here.castId, data: about(here) };
     },
+    pass: (state, { factId }) => {
+        const hand = state.hands.find((one) => one.factId === factId);
+        return hand ? { kind: 'cast.passed', ref: hand.castId, data: { factId } } : 'Nobody has a hand up with that any more.';
+    },
+    'ask-around': (state) => ({ kind: 'scenario.asked-around', data: { found: state.hands.length > 0 } }),
     'ask-in': (state, { castId }) => {
         if (!state.cast.some((one) => one.castId === castId))
             return `There is no "${castId}" in the cast.`;

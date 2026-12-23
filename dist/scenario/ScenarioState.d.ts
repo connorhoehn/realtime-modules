@@ -81,6 +81,31 @@ export interface ScenarioCastLine {
     from: 'model' | 'stored';
     said: ScenarioMoment;
 }
+/** Why somebody wants to speak: the participant asked something they know, their planned line is due, or the lead asked whether anyone else has something. */
+export type ScenarioHandReason = 'asked' | 'planned' | 'more';
+/** Somebody who wants to say something, and what. The lead lets them in with `fire` or `answer-fact`. Never shown to the participant. */
+export interface ScenarioHand {
+    /** `event:<id>` or `fact:<id>`. */
+    id: string;
+    castId: CastId;
+    /** The words they will say. Missing for a planned line that only hands over a file. */
+    text?: string;
+    why: ScenarioHandReason;
+    /** What the participant asked. */
+    question?: string;
+    eventId?: EventId;
+    factId?: FactId;
+    /** The round's minute it went up. */
+    upMinute: number;
+    /** It waits for the lead, however long that takes. */
+    waits: boolean;
+}
+/** The last time the lead asked whether anyone else has something to say. */
+export interface ScenarioAskedAround {
+    set: ScenarioMoment;
+    /** Whether somebody had. */
+    found: boolean;
+}
 /** What the lead wants a character to do. Never shown to the participant. */
 export interface ScenarioSteer {
     castId: CastId;
@@ -170,6 +195,9 @@ export interface ScenarioState {
     /** What visitors said, in order. Lines of the pack's other events are not here. */
     said: ScenarioCastLine[];
     steers: ScenarioSteer[];
+    /** Who wants to speak: an answer first, then the planned lines, the longest due first. Empty unless the round is running. */
+    hands: ScenarioHand[];
+    askedAround?: ScenarioAskedAround;
     /** In the order they were made. */
     releases: ScenarioRelease[];
     /** Holds on the whole round. */

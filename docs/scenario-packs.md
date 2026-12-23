@@ -252,6 +252,13 @@ a teammate's own words name the fact in them as `data.fact` of `cast.said`.
   the participant may `ask-in` a character. One character is in at a time. The
   host writes `cast.said` and `cast.left`; what comes `after` a visit counts from
   when they left.
+- **Hands.** `state.hands` is who wants to speak, for the lead: an answer
+  somebody has first, then the planned lines that are due. `fire` or
+  `answer-fact` lets one in, `later` puts a planned line off, `pass` drops an
+  answer, and `ask-around` is "Anyone else?". The host raises the answers: it
+  writes `cast.hand` with the `factId` (or an `eventId`, to bring a planned line
+  early), `why` (`asked` or `more`) and the `question`. A newer one takes the
+  place of the one before.
 - **Releases.** The host writes `release.made` when the participant releases and
   `release.ran` with the check's result. `participantView` gives the versions and
   why one did not start, never the numbers.

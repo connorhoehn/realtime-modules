@@ -51,6 +51,9 @@ class Round {
     here;
     said = [];
     steers = [];
+    /** The one hand that is not up because of the clock: an answer, or something more. A newer one takes its place. */
+    hand;
+    askedAround;
     releases = [];
     startedAt;
     endedAt;
@@ -172,6 +175,8 @@ class Round {
             return false; // Somebody comes in by `cast.joined`.
         this.close(this.openHold(progress.holds), moment);
         Object.assign(progress, { status, settled: moment });
+        if (this.hand?.event?.id === ref)
+            this.hand = undefined;
         return true;
     }
     answer(ref, moment) {
@@ -180,6 +185,33 @@ class Round {
             return false;
         if (!this.answered.has(fact.id))
             this.answered.set(fact.id, moment);
+        if (this.hand?.fact?.id === fact.id)
+            this.hand = undefined;
+        return true;
+    }
+    /** Somebody wants to say something the round did not plan for now: a fact of theirs, or a planned line before its time. */
+    raise(ref, data = {}, up) {
+        const fact = this.pack.facts.find(({ id, holder }) => id === data.factId && holder === ref);
+        const progress = this.events.get(typeof data.eventId === 'string' ? data.eventId : '');
+        const event = progress?.status === 'pending' && !progress.event.visit && progress.event.who === ref ? progress.event : undefined;
+        if (!this.open || ref === undefined || (!fact && !event) || (fact && this.answered.has(fact.id)))
+            return false;
+        this.hand = {
+            castId: ref, why: data.why === 'more' ? 'more' : 'asked', ...(typeof data.question === 'string' ? { question: data.question } : {}),
+            ...(fact ? { fact } : { event }), up,
+        };
+        return true;
+    }
+    pass(data = {}) {
+        if (!this.hand?.fact || this.hand.fact.id !== data.factId)
+            return false;
+        this.hand = undefined;
+        return true;
+    }
+    askAround(found, set) {
+        if (!this.open)
+            return false;
+        this.askedAround = { set, found: found === true };
         return true;
     }
     deflect(ref, index, said) {
@@ -191,11 +223,13 @@ class Round {
     }
     putOff(ref, minutes, set) {
         const progress = this.events.get(ref ?? '');
-        if (!this.open || !progress?.event.visit || progress.status !== 'pending')
+        if (!this.open || progress?.status !== 'pending')
             return false;
         if (typeof minutes !== 'number' || !(minutes > 0) || !Number.isFinite(minutes))
             return false;
         progress.later.push({ minutes, set });
+        if (this.hand?.event?.id === ref)
+            this.hand = undefined;
         return true;
     }
     introduce(moment) {
@@ -217,6 +251,9 @@ class Round {
         }
         else if (eventId === undefined) {
             this.here = { castId: member.id, why: 'asked', since };
+            // They were asked by name since: whoever wanted to answer the last question is too late.
+            if (this.hand?.why === 'asked')
+                this.hand = undefined;
         }
         else {
             const progress = typeof eventId === 'string' ? this.events.get(eventId) : undefined;
@@ -340,10 +377,24 @@ class Round {
             ...(this.here ? { here: { ...this.here } } : {}),
             said: [...this.said],
             steers: [...this.steers],
+            hands: status === 'running' ? this.hands(events) : [],
+            ...(this.askedAround ? { askedAround: this.askedAround } : {}),
             releases: this.releases.map((release) => ({ ...release })),
             holds: lasting(this.holds),
             paces: [...this.paces],
         };
+    }
+    hands(events) {
+        const { hand } = this;
+        const planned = events
+            .filter(({ event, status }) => status === 'due' && event.who !== undefined && !event.visit && event.id !== hand?.event?.id)
+            .sort((a, b) => a.dueMinute - b.dueMinute)
+            .map(({ event, dueMinute }) => ({ ...handOf(event), why: 'planned', upMinute: dueMinute }));
+        if (!hand)
+            return planned;
+        const { castId, why, question, fact, event, up } = hand;
+        const first = event ? handOf(event) : { id: `fact:${fact.id}`, castId, text: fact.text, factId: fact.id, waits: false };
+        return [{ ...first, why, ...(question === undefined ? {} : { question }), upMinute: up.minute }, ...planned];
     }
     visitState({ event, later, left }, visit) {
         const lines = this.said.filter(({ eventId }) => eventId === event.id);
@@ -371,6 +422,8 @@ class Round {
         return reached ? 'due' : 'pending';
     }
 }
+/** The hand of whoever says a planned line. */
+const handOf = ({ id, who, text, mode }) => ({ id: `event:${id}`, castId: who, ...(text === undefined ? {} : { text }), eventId: id, waits: mode === 'cue' });
 /** Works out when each event is due. One event can wait for another, so answers are kept as they are found. */
 class EventTimes {
     events;
@@ -413,7 +466,7 @@ class EventTimes {
         const { due } = this.of(before);
         return { from: due === undefined ? undefined : Math.max(due, this.minute), wait: when.minutes, known: false };
     }
-    /** A visit's due minute with every "later" counted, and not before the release it needs has run. */
+    /** The due minute with every "later" counted, and for a visit not before the release it needs has run. */
     whenReady({ event: { visit }, later }, due) {
         const put = later.reduce((minute, { minutes, set }) => Math.max(minute, set.minute) + minutes, due);
         if (visit?.needs !== 'release')
@@ -467,6 +520,9 @@ const EFFECTS = new Map([
     ['cast.joined', (round, entry, moment) => round.join(entry.ref, entry.data, moment)],
     ['cast.said', (round, entry, moment) => round.speak(entry.ref, entry.data, moment)],
     ['cast.left', (round, entry, moment) => round.leave(entry.ref, moment)],
+    ['cast.hand', (round, entry, moment) => round.raise(entry.ref, entry.data, moment)],
+    ['cast.passed', (round, entry) => round.pass(entry.data)],
+    ['scenario.asked-around', (round, entry, moment) => round.askAround(entry.data?.found, moment)],
     ['release.made', (round, entry, moment) => round.releaseMade(entry.data, moment)],
     ['release.ran', (round, entry, moment) => round.releaseRan(entry.data, moment)],
 ]);

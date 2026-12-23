@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.170.0 — 2026-12-23
+
+- **`./scenario`: whoever wants to speak raises a hand.** `ScenarioState.hands` is the queue a lead looks at: who, the words, why (`asked`, `planned` or `more`), and whether it waits for the lead. A planned line that is due is a hand by itself; a host raises an answer with the new entry `cast.hand`. New commands: `pass` drops an answer, `ask-around` is "Anyone else?" (`ScenarioState.askedAround` says whether somebody had something), and `later` now also puts off a planned line that is no visit. New entries: `cast.hand`, `cast.passed`, `scenario.asked-around`. The participant's view has none of it.
+
 ## 0.169.0 — 2026-12-22
 
 - **`./scenario`: a pack can say what the panel should see a participant do, and the list fills in by itself.** An optional `checks.json` (`ScenarioPack.panelOnly.checks?: PackCheck[]`): each check has a `text`, what shows that it is `done`, and what it has to come `before`, by a command and its output, an edited or opened file, a fact that was asked for, or something said. `checkStandings(pack, log)` answers `done`, `missed` or `open`, with the entry that settled it. `validatePack` refuses a pattern that does not compile and a fact or an asset that does not exist. A pack without the file has the hash it had.
