@@ -111,6 +111,8 @@ export interface PackWorkspace {
   files: { path: string; to: string }[];
   /** The AI agent the participant may use. Without one there is no agent. */
   agent?: PackAgent;
+  /** What the participants build shows itself in a browser: the port it listens on in the container once somebody runs it. */
+  app?: { port: number };
 }
 
 export interface PackAgent {

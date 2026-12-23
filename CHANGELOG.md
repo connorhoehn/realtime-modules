@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.167.0 — 2026-12-22
+
+- **`./scenario`: a pack can say that its workspace has an app to look at.** `PackWorkspace.app?: { port: number }`, 1024 or more, checked by `validatePack` and in `SCENARIO_PACK_SCHEMA`. A host can show what answers on that port beside the workspace's files.
+
 ## 0.166.2 — 2026-12-22
 
 - **A page call outlives the rejoin grace of whoever dropped.** When one of two people lost their connection and did not come back within the grace, the call was ended for the other one too, though the same person pressing Leave would have left them in it. A lobby where one person may be alone (a page call nobody was rung for, a `room:`) now keeps its call, and the one who dropped can join it again. A direct call, and a call that rang somebody, end as before.

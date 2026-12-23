@@ -90,6 +90,9 @@ const workspace = (0, schema_1.object)('the container behind the workspace surfa
         to: (0, schema_1.text)('where it goes in the workspace', WORKSPACE_PATH),
     })),
     agent: (0, schema_1.optional)(agent),
+    app: (0, schema_1.optional)((0, schema_1.object)('the app the participants work on, when it shows itself in a browser', {
+        port: (0, schema_1.number)('the port it listens on in the container', { minimum: 1024 }),
+    })),
 });
 const assistant = (0, schema_1.object)('the assistant that is in the round with everybody', {
     participantMayAsk: (0, schema_1.flag)('whether the participant may ask it for small pieces of work; without this only the panel may'),
