@@ -143,11 +143,33 @@ const COMMANDS = {
             return `${nameOf(state, here.castId)} is on the way out already.`;
         return { kind: 'scenario.thanked', ref: here.castId, data: about(here) };
     },
-    pass: (state, { factId }) => {
-        const hand = state.hands.find((one) => one.factId === factId);
-        return hand ? { kind: 'cast.passed', ref: hand.castId, data: { factId } } : 'Nobody has a hand up with that any more.';
+    pass: (state, { factId, handId }) => {
+        const hand = state.hands.find((one) => one.why !== 'planned' && (handId === undefined ? factId !== undefined && one.factId === factId : one.id === handId));
+        if (!hand)
+            return 'Nobody has a hand up with that any more.';
+        return { kind: 'cast.passed', ref: hand.castId, data: handId === undefined ? { factId } : { hand: hand.id } };
     },
-    'ask-around': (state) => ({ kind: 'scenario.asked-around', data: { found: state.hands.length > 0 } }),
+    'let-say': (state, { handId }) => {
+        const hand = state.hands.find((one) => one.id === handId);
+        if (!hand)
+            return 'Nobody has a hand up with that any more.';
+        if (hand.eventId !== undefined || hand.factId !== undefined)
+            return 'These are words of the pack: use "fire" or "answer-fact".';
+        return occupied(state) ?? { kind: 'cast.said', ref: hand.castId, data: { hand: hand.id, text: hand.text, from: 'model' } };
+    },
+    'pass-change': (state, { eventId }) => (state.events.some(({ event, offered }) => event.id === eventId && offered)
+        ? { kind: 'scenario.change-passed', ref: eventId }
+        : 'Nobody proposes that change any more.'),
+    'bring-in': ({ groundwork }) => {
+        if (!groundwork)
+            return 'This round has no groundwork.';
+        return groundwork.over ? 'The groundwork is over already.' : { kind: 'scenario.groundwork-over' };
+    },
+    'ask-decision': (state, { decisionId }) => decided(state, decisionId, 'scenario.decision-asked'),
+    'pass-decision': (state, { decisionId }) => decided(state, decisionId, 'scenario.decision-passed'),
+    'ask-around': (state) => (state.groundwork && !state.groundwork.over
+        ? 'The team is not in yet. Bring them in first.'
+        : { kind: 'scenario.asked-around', data: { found: state.hands.length > 0 } }),
     'ask-in': (state, { castId }) => {
         if (!state.cast.some((one) => one.castId === castId))
             return `There is no "${castId}" in the cast.`;
@@ -155,6 +177,12 @@ const COMMANDS = {
     },
     end: () => ({ kind: 'scenario.ended' }),
 };
+function decided(state, id, kind) {
+    const decision = state.decisions.find((one) => one.id === id);
+    if (!decision)
+        return `There is no question "${id}".`;
+    return decision.status === 'open' ? { kind, ref: id } : `The question "${id}" was ${decision.status === 'asked' ? 'asked' : 'put aside'} already.`;
+}
 function nameOf(state, castId) {
     return state.cast.find((one) => one.castId === castId)?.name ?? 'Somebody';
 }

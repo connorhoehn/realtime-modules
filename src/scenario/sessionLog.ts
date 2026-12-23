@@ -49,6 +49,13 @@ export const SESSION_LOG_KINDS = {
   'cast.hand': 'cast',
   'cast.passed': 'cast',
   'scenario.asked-around': 'nothing',
+  'scenario.step-done': 'step',
+  'scenario.groundwork-over': 'nothing',
+  'scenario.decision-raised': 'decision',
+  'scenario.decision-asked': 'decision',
+  'scenario.decision-passed': 'decision',
+  'scenario.change-offered': 'event',
+  'scenario.change-passed': 'event',
   'release.made': 'nothing',
   'release.ran': 'nothing',
   'asset.opened': 'asset',
@@ -59,7 +66,7 @@ export const SESSION_LOG_KINDS = {
   'agent.action': 'place',
   'agent.result': 'place',
   'milo.action': 'place',
-} as const satisfies Record<string, 'event' | 'fact' | 'cast' | 'asset' | 'place' | 'nothing'>;
+} as const satisfies Record<string, 'event' | 'fact' | 'cast' | 'asset' | 'step' | 'decision' | 'place' | 'nothing'>;
 
 export type SessionLogKind = keyof typeof SESSION_LOG_KINDS;
 

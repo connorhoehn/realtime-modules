@@ -68,6 +68,15 @@ export interface ParticipantScenario {
     brief?: string;
     cast: ParticipantCastMember[];
     assets: ParticipantAsset[];
+    /** What to do before the team comes in, when the round begins like that. */
+    groundwork?: {
+        steps: {
+            id: string;
+            text: string;
+            done: boolean;
+        }[];
+        over: boolean;
+    };
     /** In the order they happened. */
     events: ParticipantEvent[];
     facts: ParticipantFact[];

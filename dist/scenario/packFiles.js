@@ -11,12 +11,14 @@ exports.PART_FILES = [
     { file: 'cast.json', part: 'cast' },
     { file: 'facts.json', part: 'facts' },
     { file: 'events.json', part: 'events' },
+    { file: 'groundwork.json', part: 'groundwork', optional: true },
     { file: 'stages.json', part: 'stages', optional: true },
     { file: 'workspace.json', part: 'workspace', optional: true },
     { file: 'release.json', part: 'release', optional: true },
     { file: 'flaws.json', part: 'panelOnly.flaws' },
     { file: 'rubric.json', part: 'panelOnly.rubric' },
     { file: 'checks.json', part: 'panelOnly.checks', optional: true },
+    { file: 'decisions.json', part: 'panelOnly.decisions', optional: true },
 ];
 exports.PACK_FILE = 'pack.json';
 /** Every file of the folder the participant can be given, each once: the assets and the workspace's starting files. */

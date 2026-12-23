@@ -8,7 +8,8 @@
 // mistake gives one message.
 
 import type {
-  CastMember, PackAsset, PackCheck, PackEvent, PackFact, PackPoint, PackRubric, PackStage, PackWorkspace, ScenarioPack,
+  CastMember, PackAsset, PackCheck, PackDecision, PackEvent, PackFact, PackGroundworkStep, PackPoint, PackRubric, PackSeen, PackStage, PackWorkspace,
+  ScenarioPack,
 } from './ScenarioPack';
 import { checkPattern } from './checks';
 import { packMinute } from './packMinute';
@@ -51,6 +52,11 @@ class PackParts {
 
   get minutes(): number | undefined {
     return this.sound('minutes') ? (this.pack.minutes as number) : undefined;
+  }
+
+  /** How long the groundwork may last; 0 without one. */
+  get groundwork(): number {
+    return this.sound('groundwork') && isRecord(this.pack.groundwork) ? (this.pack.groundwork.atMost as number) : 0;
   }
 
   has(part: 'release' | 'workspace'): boolean {
@@ -103,7 +109,7 @@ function reportTwice(report: Report, placed: { value: string; path: string }[], 
   }
 }
 
-const LISTS_WITH_IDS = ['competencies', 'cast', 'assets', 'facts', 'events', 'stages', 'panelOnly.flaws', 'panelOnly.checks'];
+const LISTS_WITH_IDS = ['competencies', 'cast', 'assets', 'facts', 'events', 'stages', 'panelOnly.flaws', 'panelOnly.checks', 'panelOnly.decisions', 'groundwork.steps', 'workspace.runs'];
 
 const idsAreUnique: Check = (parts, report) => {
   for (const path of LISTS_WITH_IDS) {
@@ -180,6 +186,8 @@ const TRIGGER_LISTS = {
   fact: { path: 'facts', what: 'a fact' },
   cast: { path: 'cast', what: 'in the cast' },
   asset: { path: 'assets', what: 'an asset' },
+  step: { path: 'groundwork.steps', what: 'a step of the groundwork' },
+  decision: { path: 'panelOnly.decisions', what: 'a question about a decision' },
 };
 
 const eventsCanHappen: Check = (parts, report) => {
@@ -212,17 +220,18 @@ function waitsFor({ when }: PackEvent, arrivesWith: Map<string, string>): string
 }
 
 const eventsFitTheRound: Check = (parts, report) => {
-  const { minutes } = parts;
+  const { minutes, groundwork } = parts;
   if (minutes === undefined) return;
+  if (groundwork >= minutes) report('groundwork.atMost', `is minute ${groundwork}, and the round is ${minutes} minutes long`);
   const placed = parts.list<PackEvent>('events');
   const events = new Map(placed.map(({ item }) => [item.id, item]));
-  const earliest = (event: PackEvent): number => packMinute(event, events).minute;
+  const earliest = (event: PackEvent): number => groundwork + packMinute(event, events).minute;
   for (const { item, path } of placed) {
     const minute = earliest(item);
     if (minute <= minutes) continue;
     const before = 'after' in item.when ? events.get(item.when.after) : undefined;
     if (before && earliest(before) > minutes) continue; // The event it follows has the message already.
-    report(`${path}.when`, `puts "${item.id}" at minute ${minute}${before ? ' at the earliest' : ''}, and the round is ${minutes} minutes long`);
+    report(`${path}.when`, `puts "${item.id}" at minute ${minute}${before ? ' at the earliest' : ''}${groundwork > 0 ? `, after ${groundwork} of groundwork` : ''}, and the round is ${minutes} minutes long`);
   }
 };
 
@@ -281,23 +290,41 @@ const releaseHasAWorkspace: Check = (parts, report) => {
   if (parts.has('release') && !parts.has('workspace')) report('release', 'needs a workspace: it is a file of the workspace that is released');
 };
 
-const checksCanBeSeen: Check = (parts, report) => {
+const changesCanBeMade: Check = (parts, report) => {
+  for (const { item, path } of parts.list<PackEvent>('events')) {
+    if (item.does !== 'change') {
+      if (item.run !== undefined) report(`${path}.run`, `is only for an event with "does": "change", and "${item.id}" is a "${item.does}"`);
+      continue;
+    }
+    if (!parts.has('workspace')) report(`${path}.does`, 'changes something in the workspace, and the pack has none');
+    if (item.who !== undefined && item.text === undefined) report(`${path}.text`, `is missing: "${item.who}" makes this change, so say what they tell the participant`);
+  }
+};
+
+const whatIsWatchedCanBeSeen: Check = (parts, report) => {
   const files = parts.list<PackWorkspace['files'][number]>('workspace.files').map(({ item }) => item.to);
-  for (const { item, path } of parts.list<PackCheck>('panelOnly.checks')) {
-    for (const moment of ['done', 'before'] as const) {
-      const what = item[moment];
-      if (!what) continue;
-      for (const [key, value] of Object.entries(what)) {
-        const at = `${path}.${moment}.${key}`;
-        if (key === 'asks') expectId(report, at, value, parts.ids('facts'), 'a fact');
-        // A path may be of a file nobody has made yet, and a host names places of its own ("sheet:teams"). A plain word has to be an id.
-        else if (key === 'opens' && !/[./:]/.test(value) && !files.includes(value)) expectId(report, at, value, parts.ids('assets'), 'an asset, or a path in the workspace');
-        else if (key === 'run' || key === 'prints' || key === 'says') {
-          const problem = patternProblem(value);
-          if (problem) report(at, problem);
-        }
+  const watched: { what?: PackSeen; path: string }[] = [
+    ...parts.list<PackCheck>('panelOnly.checks').flatMap(({ item, path }) => [{ what: item.done, path: `${path}.done` }, { what: item.before, path: `${path}.before` }]),
+    ...parts.list<PackDecision>('panelOnly.decisions').map(({ item, path }) => ({ what: item.when, path: `${path}.when` })),
+    ...parts.list<PackGroundworkStep>('groundwork.steps').map(({ item, path }) => ({ what: item.done, path: `${path}.done` })),
+  ];
+  for (const { what, path } of watched) {
+    for (const [key, value] of Object.entries((what ?? {}) as Record<string, string>)) {
+      const at = `${path}.${key}`;
+      if (key === 'asks') expectId(report, at, value, parts.ids('facts'), 'a fact');
+      // A path may be of a file nobody has made yet, and a host names places of its own ("sheet:teams"). A plain word has to be an id.
+      else if (key === 'opens' && !/[./:]/.test(value) && !files.includes(value)) expectId(report, at, value, parts.ids('assets'), 'an asset, or a path in the workspace');
+      else if (key === 'run' || key === 'prints' || key === 'says') {
+        const problem = patternProblem(value);
+        if (problem) report(at, problem);
       }
     }
+  }
+};
+
+const decisionsMatchCompetencies: Check = (parts, report) => {
+  for (const { item, path } of parts.list<PackDecision>('panelOnly.decisions')) {
+    expectId(report, `${path}.competencyId`, item.competencyId, parts.ids('competencies'), 'a competency of this pack');
   }
 };
 
@@ -312,5 +339,5 @@ function patternProblem(source: string): string | undefined {
 const CHECKS: Check[] = [
   idsAreUnique, eventIdsAreFree, castCanAnswer, factsPointAtThePack, assetsPointAtThePack, eventsPointAtThePack,
   eventsCanHappen, eventsFitTheRound, workspaceFilesHaveRoom, rubricsMatchCompetencies,
-  visitsCanHappen, stagesAreInOrder, releaseHasAWorkspace, checksCanBeSeen,
+  visitsCanHappen, stagesAreInOrder, releaseHasAWorkspace, changesCanBeMade, whatIsWatchedCanBeSeen, decisionsMatchCompetencies,
 ];

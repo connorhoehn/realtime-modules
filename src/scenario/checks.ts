@@ -3,7 +3,8 @@
 // so it says that something happened and never how well.
 
 import type { PackCheck, PackSeen, ScenarioPack } from './ScenarioPack';
-import type { SessionLogDraft } from './sessionLog';
+import type { ScenarioState } from './ScenarioState';
+import type { SessionLogDraft, SessionLogEntry } from './sessionLog';
 
 /** The kind of an entry with a line somebody said, in `data.text`. The engine writes none: a host that keeps a transcript hands its lines in like this. */
 export const SPOKEN_KIND = 'said';
@@ -38,6 +39,26 @@ export function checkStandings<E extends SessionLogDraft>(pack: ScenarioPack, en
   });
 }
 
+/**
+ * What the entries show for the first time: steps of the groundwork that are
+ * done, and questions about a decision. The host appends these. `entries` are
+ * as in `checkStandings`; a `seq` is kept as what the question is about.
+ */
+export function newlySeen(pack: ScenarioPack, state: ScenarioState, entries: readonly (SessionLogDraft & Partial<Pick<SessionLogEntry, 'seq'>>)[]): SessionLogDraft[] {
+  if (state.status !== 'running') return [];
+  const actor = { kind: 'system', id: 'scenario' } as const;
+  const done = new Set(state.groundwork?.steps.filter((step) => step.done).map(({ id }) => id));
+  const raised = new Set(state.decisions.map(({ id }) => id));
+  return [
+    ...(pack.groundwork?.steps ?? []).filter((step) => !done.has(step.id) && entries.some(seen(pack, step.done)))
+      .map((step) => ({ actor, kind: 'scenario.step-done', ref: step.id })),
+    ...(pack.panelOnly.decisions ?? []).filter(({ id }) => !raised.has(id)).flatMap(({ id, when }) => {
+      const entry = entries.find(seen(pack, when));
+      return entry ? [{ actor, kind: 'scenario.decision-raised', ref: id, ...(entry.seq === undefined ? {} : { data: { because: entry.seq } }) }] : [];
+    }),
+  ];
+}
+
 type Matches = (entry: SessionLogDraft) => boolean;
 
 /**
@@ -53,8 +74,8 @@ function seen(pack: ScenarioPack, what: PackSeen): Matches {
       && (!output || output.test(word(entry, 'output')));
   }
   if ('edits' in what) {
-    const { edits } = what;
-    return (entry) => changed(entry) && (entry.ref === edits || (edits.endsWith('/') && !!entry.ref?.startsWith(edits)));
+    const { edits, by } = what;
+    return (entry) => changed(entry) && (!by || (by === 'agent') === (entry.kind === 'agent.action')) && (entry.ref === edits || (edits.endsWith('/') && !!entry.ref?.startsWith(edits)));
   }
   if ('asks' in what) {
     return ({ kind, ref, data }) => (kind === 'scenario.fact-answered' && ref === what.asks) || (kind === 'cast.said' && data?.fact === what.asks);

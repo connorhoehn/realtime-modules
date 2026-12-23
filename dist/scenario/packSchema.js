@@ -93,7 +93,7 @@ const visit = (0, schema_1.object)('why they come in, and what they have to rais
 });
 const event = (0, schema_1.object)('one event', {
     id: id('this event'),
-    when: (0, schema_1.either)('when it comes due', 'one of { "at": 14 }, { "after": "another-event", "minutes": 5 } or { "on": "asset.opened:teams" }', (0, schema_1.object)('a time on the round\'s clock', { at: minutes('minutes from the start of the round') }), (0, schema_1.object)('a time after another event', {
+    when: (0, schema_1.either)('when it comes due', 'one of { "at": 14 }, { "after": "another-event", "minutes": 5 } or { "on": "asset.opened:teams" }', (0, schema_1.object)('a time on the round\'s clock', { at: minutes('minutes from the start of the round, or from the end of its groundwork') }), (0, schema_1.object)('a time after another event', {
         after: id('the event it follows'),
         minutes: minutes('how many minutes later'),
     }), (0, schema_1.object)('something the participant does', {
@@ -103,15 +103,16 @@ const event = (0, schema_1.object)('one event', {
     does: (0, schema_1.choice)('what happens', {
         say: 'a character says something', drop: 'a file arrives',
         ask: 'the participant is asked something', checkpoint: 'the participant shows where they are',
-        visit: 'a character joins, raises a few points and leaves',
+        visit: 'a character joins, raises a few points and leaves', change: 'something changes in the workspace',
     }),
     text: (0, schema_1.optional)((0, schema_1.text)('the exact words')),
     assetId: (0, schema_1.optional)(id('the file that arrives')),
+    run: (0, schema_1.optional)((0, schema_1.text)('the shell command that makes the change')),
     mode: (0, schema_1.choice)('who fires it', { auto: 'the clock', cue: 'the lead, once it is due' }),
     required: (0, schema_1.flag)('whether every round must have it to be compared with the others'),
     visit: (0, schema_1.optional)(visit),
 }, {
-    does: { say: ['who', 'text'], drop: ['assetId'], ask: ['text'], checkpoint: ['text'], visit: ['who', 'visit'] },
+    does: { say: ['who', 'text'], drop: ['assetId'], ask: ['text'], checkpoint: ['text'], visit: ['who', 'visit'], change: ['run'] },
 });
 const stage = (0, schema_1.object)('one part of the round', {
     id: id('this stage'),
@@ -142,6 +143,12 @@ const workspace = (0, schema_1.object)('the container behind the workspace surfa
     })),
     start: (0, schema_1.optional)((0, schema_1.text)('a shell command that is run when the files are there, and again when the container has been stopped')),
     opens: (0, schema_1.optional)((0, schema_1.choice)('what it opens in, when not in its files', { terminal: 'one terminal, the same one for everybody' })),
+    runs: (0, schema_1.optional)((0, schema_1.list)('what can be run with one press', (0, schema_1.object)('one command', {
+        id: id('this run'),
+        title: (0, schema_1.text)('what the button says', { maxLength: 40 }),
+        command: (0, schema_1.text)('the shell command'),
+        seconds: (0, schema_1.optional)((0, schema_1.number)('how long it may take', { minimum: 1, maximum: 600 })),
+    }), { minItems: 1, maxItems: 6 })),
 });
 const assistant = (0, schema_1.object)('the assistant that is in the round with everybody', {
     participantMayAsk: (0, schema_1.flag)('whether the participant may ask it for small pieces of work; without this only the panel may'),
@@ -166,12 +173,30 @@ const rubric = (0, schema_1.object)('how to judge one competency', {
 const seen = (description) => (0, schema_1.either)(description, 'one of { "run": "cargo test", "prints": "0 failed" }, { "edits": "src/route.rs" }, { "asks": "a-fact" }, { "opens": "notes.md" } or { "says": "how do you know" }', (0, schema_1.object)('a command that was run', {
     run: (0, schema_1.text)('a pattern the command matches'),
     prints: (0, schema_1.optional)((0, schema_1.text)('a pattern its output matches')),
-}), (0, schema_1.object)('a file that was changed', { edits: (0, schema_1.text)('its path in the workspace, or a folder\'s with a "/" at the end') }), (0, schema_1.object)('a fact that was asked for', { asks: id('the fact') }), (0, schema_1.object)('a file that was opened', { opens: (0, schema_1.text)('the id of an asset, a path in the workspace, or a place the host writes down, such as "sheet:teams"') }), (0, schema_1.object)('something the participant said', { says: (0, schema_1.text)('a pattern the line matches') }));
+}), (0, schema_1.object)('a file that was changed', {
+    edits: (0, schema_1.text)('its path in the workspace, or a folder\'s with a "/" at the end'),
+    by: (0, schema_1.optional)((0, schema_1.choice)('who has to have changed it, when that matters', { participant: 'the participant', agent: 'their agent' })),
+}), (0, schema_1.object)('a fact that was asked for', { asks: id('the fact') }), (0, schema_1.object)('a file that was opened', { opens: (0, schema_1.text)('the id of an asset, a path in the workspace, or a place the host writes down, such as "sheet:teams"') }), (0, schema_1.object)('something the participant said', { says: (0, schema_1.text)('a pattern the line matches') }));
 const check = (0, schema_1.object)('something to see the participant do', {
     id: id('this check'),
     text: (0, schema_1.text)('what the list says, in a few words'),
     done: seen('what shows that it was done'),
     before: (0, schema_1.optional)(seen('what it has to come before')),
+});
+const decision = (0, schema_1.object)('a question about something the participant just did', {
+    id: id('this question'),
+    when: seen('what brings it up, the first time it is seen'),
+    ask: line('the question, in the lead\'s words'),
+    competencyId: id('the competency the answer is evidence for'),
+});
+const groundwork = (0, schema_1.object)('what the participant does before anybody else speaks', {
+    says: line('what the lead says to begin with'),
+    atMost: (0, schema_1.number)('the minute it is over at the latest', { minimum: 1 }),
+    steps: (0, schema_1.list)('the participant\'s own list, in order', (0, schema_1.object)('one step', {
+        id: id('this step'),
+        text: (0, schema_1.text)('what the participant reads, in a few words', { maxLength: 80 }),
+        done: seen('what shows that it was done'),
+    }), { minItems: 1, maxItems: 5 }),
 });
 /** The JSON Schema of a whole pack. For one file of a pack folder, use the part it fills: `properties.cast` for `cast.json`. */
 exports.SCENARIO_PACK_SCHEMA = {
@@ -189,6 +214,7 @@ exports.SCENARIO_PACK_SCHEMA = {
         assets: (0, schema_1.list)('the files the participant gets', asset),
         facts: (0, schema_1.list)('what the characters know and tell only when asked', fact),
         events: (0, schema_1.list)('what happens, and when', event),
+        groundwork: (0, schema_1.optional)(groundwork),
         stages: (0, schema_1.optional)((0, schema_1.list)('the round\'s parts, in order', stage)),
         workspace: (0, schema_1.optional)(workspace),
         release: (0, schema_1.optional)(release),
@@ -197,6 +223,7 @@ exports.SCENARIO_PACK_SCHEMA = {
             flaws: (0, schema_1.list)('the mistakes planted in the material', flaw),
             rubric: (0, schema_1.list)('how to judge each competency', rubric),
             checks: (0, schema_1.optional)((0, schema_1.list)('what the session log can show, for a list that fills in by itself', check)),
+            decisions: (0, schema_1.optional)((0, schema_1.list)('questions that come up when the participant does something', decision)),
         }),
     }).schema,
 };

@@ -41,6 +41,11 @@ export interface ScenarioEventState {
     settled?: ScenarioMoment;
     /** Only for a visit. */
     visit?: ScenarioVisitState;
+    /** A director proposed to make this change now, and the lead has not said. */
+    offered?: {
+        by: string;
+        set: ScenarioMoment;
+    };
 }
 export interface ScenarioVisitState {
     /** In the pack's order. */
@@ -83,9 +88,9 @@ export interface ScenarioCastLine {
 }
 /** Why somebody wants to speak: the participant asked something they know, their planned line is due, or the lead asked whether anyone else has something. */
 export type ScenarioHandReason = 'asked' | 'planned' | 'more';
-/** Somebody who wants to say something, and what. The lead lets them in with `fire` or `answer-fact`. Never shown to the participant. */
+/** Somebody who wants to say something, and what. The lead lets them in with `fire`, `answer-fact` or `let-say`. Never shown to the participant. */
 export interface ScenarioHand {
-    /** `event:<id>` or `fact:<id>`. */
+    /** `event:<id>`, `fact:<id>`, or `own:<seq>` for words that are not in the pack. */
     id: string;
     castId: CastId;
     /** The words they will say. Missing for a planned line that only hands over a file. */
@@ -97,8 +102,10 @@ export interface ScenarioHand {
     factId?: FactId;
     /** The round's minute it went up. */
     upMinute: number;
-    /** It waits for the lead, however long that takes. */
+    /** It waits for the lead, however long that takes. What a director proposed always does. */
     waits: boolean;
+    /** The director that proposed it. */
+    by?: string;
 }
 /** The last time the lead asked whether anyone else has something to say. */
 export interface ScenarioAskedAround {
@@ -172,6 +179,36 @@ export interface ScenarioClock {
     startedAt?: number;
     endedAt?: number;
 }
+/** The quiet beginning: until it is `over` no line of the pack is due and nobody raises a hand. */
+export interface ScenarioGroundwork {
+    /** In the pack's order. A step may still be done after it is over. */
+    steps: {
+        id: string;
+        text: string;
+        done?: ScenarioMoment;
+    }[];
+    /** The round's minute it is over at the latest. */
+    atMost: number;
+    /** The minute it ended, and what ended it. */
+    over?: {
+        minute: number;
+        by: 'steps' | 'lead' | 'time';
+    };
+}
+/** A question about something the participant did. */
+export interface ScenarioDecision {
+    /** The pack's id, or the host's own for a question that is not in the pack. */
+    id: string;
+    ask: string;
+    raised: ScenarioMoment;
+    /** The entry it is about, by its `seq`. */
+    because?: number;
+    /** The director that proposed it. */
+    by?: string;
+    status: 'open' | 'asked' | 'passed';
+    /** When the lead asked it or put it aside. */
+    settled?: ScenarioMoment;
+}
 export interface ScenarioState {
     packId: string;
     version: string;
@@ -185,6 +222,10 @@ export interface ScenarioState {
     cast: ScenarioCastState[];
     /** In the order they were said. */
     deflections: ScenarioDeflection[];
+    /** Missing when the pack has none. */
+    groundwork?: ScenarioGroundwork;
+    /** In the order they came up. */
+    decisions: ScenarioDecision[];
     /** In the pack's order; empty when the pack has no stages. */
     stages: ScenarioStageState[];
     /** When the lead had the team introduced. */
@@ -192,7 +233,7 @@ export interface ScenarioState {
     /** Everyone who has something to say about themselves, in the pack's order. */
     introductions: ScenarioIntroduction[];
     here?: ScenarioPresence;
-    /** What visitors said, in order. Lines of the pack's other events are not here. */
+    /** What visitors said, in order, and words of a director's that the lead let somebody say. Lines of the pack's other events are not here. */
     said: ScenarioCastLine[];
     steers: ScenarioSteer[];
     /** Who wants to speak: an answer first, then the planned lines, the longest due first. Empty unless the round is running. */

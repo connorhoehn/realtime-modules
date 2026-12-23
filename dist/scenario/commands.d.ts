@@ -66,10 +66,33 @@ export type ScenarioCommand = {
     type: 'thank';
     eventId?: EventId;
 }
-/** Whoever has a hand up with this fact keeps it to themselves. */
+/** Whoever has this hand up, or one with this fact, keeps it to themselves. Not for a planned line: that has `later` and `skip`. */
  | {
     type: 'pass';
-    factId: FactId;
+    factId?: FactId;
+    handId?: string;
+}
+/** Has somebody say the words that are not in the pack. */
+ | {
+    type: 'let-say';
+    handId: string;
+}
+/** The change a director proposed is not made now. It keeps its own minute. */
+ | {
+    type: 'pass-change';
+    eventId: EventId;
+}
+/** Ends the groundwork: from here the team may speak. */
+ | {
+    type: 'bring-in';
+}
+/** The lead asked a question about something the participant did, or will not. */
+ | {
+    type: 'ask-decision';
+    decisionId: string;
+} | {
+    type: 'pass-decision';
+    decisionId: string;
 }
 /** "Anyone else?" The host then finds somebody, when no hand is up. */
  | {

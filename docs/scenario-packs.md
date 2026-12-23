@@ -178,6 +178,41 @@ done the first time `done` is seen, and missed when `before` is seen first or th
 round ends without it. Keep to what the log can show: whether they ran the tests,
 not whether they understood them.
 
+**Groundwork** is the quiet beginning, in an optional `groundwork.json`: the
+participant reads, runs and says what they think before anybody else speaks.
+
+```json
+{
+  "says": "Take your time. Read it, run it, and tell me what you see as you go.",
+  "atMost": 10,
+  "steps": [
+    { "id": "crash", "text": "Make it crash", "done": { "run": "depot run", "prints": "segmentation fault" } },
+    { "id": "plan", "text": "Say what you will try first", "done": { "edits": "plan.md" } }
+  ]
+}
+```
+
+The participant sees the steps, and they tick by themselves: `done` is written as
+in a check. It is over when all are done, when the lead brings the team in
+(`bring-in`), or at minute `atMost`. Until then nothing is due and nobody raises a
+hand, and every time in `events.json` counts from its end.
+
+**Questions about a decision** are for the lead to ask, in an optional
+`decisions.json`. Each comes up the first time the participant does something:
+
+```json
+[{ "id": "why-this", "when": { "edits": "src/", "by": "participant" }, "ask": "What else could you have changed here?", "competencyId": "mending" }]
+```
+
+`by` is `participant` or `agent`, for a file that was changed; leave it out when it
+does not matter who did.
+
+**Runs** are commands anybody can start with one press, in `workspace.json`:
+`"runs": [{ "id": "night", "title": "Thursday night", "command": "./depot run thursday" }]`.
+An event with `"does": "change"` and a `run` does the same by itself when it fires:
+a server is deployed, a second file arrives. With a `who` its `text` is what they
+tell the participant; without one, `text` is what the lead reads of it.
+
 **The assistant** in the round, when the host has one, does small pieces of work
 that somebody asks it for: a chart, a sorted table. The panel may always ask.
 The participant may only when `pack.json` says so, with
@@ -242,6 +277,12 @@ send(participantView(pack, state));                                       // the
 that settled it. Hand it the log with whatever else the host has in the order it
 happened: a line of a transcript is `{ kind: 'said', actor, data: { text } }`, and
 a teammate's own words name the fact in them as `data.fact` of `cast.said`.
+
+`newlySeen(pack, state, entries)` gives the entries to append for what the log shows
+for the first time: a step of the groundwork, and a question about a decision
+(`state.decisions`, each with the `seq` it is about). Call it when the log has
+grown. The lead answers a question with `ask-decision` or `pass-decision`. A host
+may raise one of its own: `scenario.decision-raised` with its words in `data.text`.
 
 - **Two servers.** Both may write a firing down; the first counts. Before
   speaking a line, read the state again and act only when the event's

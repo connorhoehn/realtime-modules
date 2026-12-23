@@ -20,6 +20,8 @@ export interface ScenarioPack {
     assets: PackAsset[];
     facts: PackFact[];
     events: PackEvent[];
+    /** What the participant does before anybody else speaks. Every time in `events` then counts from its end. */
+    groundwork?: PackGroundwork;
     /** The round's parts in order, for the panel's run sheet. Nothing happens because of a stage. */
     stages?: PackStage[];
     workspace?: PackWorkspace;
@@ -32,6 +34,7 @@ export interface ScenarioPack {
         flaws: PackFlaw[];
         rubric: PackRubric[];
         checks?: PackCheck[];
+        decisions?: PackDecision[];
     };
 }
 /** Something the round shows about the participant. */
@@ -88,7 +91,7 @@ export interface PackFact {
 }
 /**
  * When an event comes due, in minutes on the round's clock:
- * `at` from the start, `after` another event has fired or been skipped, or `on`
+ * `at` from the start, or from the end of the groundwork when the pack has one, `after` another event has fired or been skipped, or `on`
  * the first matching entry of the session log (`"asset.opened:teams"`, or a
  * kind alone, `"edit"`).
  */
@@ -105,10 +108,12 @@ export interface PackEvent {
     when: PackEventTime;
     /** Who does it. An `ask` or a `checkpoint` without one is for the lead to say. */
     who?: CastId;
-    does: 'say' | 'drop' | 'ask' | 'checkpoint' | 'visit';
+    does: 'say' | 'drop' | 'ask' | 'checkpoint' | 'visit' | 'change';
     text?: string;
     /** The file a `drop` hands over. */
     assetId?: AssetId;
+    /** The shell command a `change` runs in the workspace. Panel only. */
+    run?: string;
     /** `auto` fires when it is due; `cue` waits for the lead to fire it. */
     mode: 'auto' | 'cue';
     /** A round that did not have every required event cannot be compared with one that did. */
@@ -151,6 +156,26 @@ export interface PackPoint {
     /** What a release really did says it better: its headline, or one of its emails read out. `stored` is for when there is none. */
     release?: 'headline' | 'example';
 }
+/**
+ * The quiet beginning: the participant reads, runs and says what they think
+ * before the team comes in. It is over when every step is done, when the lead
+ * brings the team in, or by the clock.
+ */
+export interface PackGroundwork {
+    /** What the lead says to begin with. */
+    says: string;
+    /** The round's minute it is over at the latest. */
+    atMost: number;
+    /** The participant's own list, in order. */
+    steps: PackGroundworkStep[];
+}
+export interface PackGroundworkStep {
+    id: string;
+    /** What the participant reads: "Make it crash". */
+    text: string;
+    /** What shows that it was done. Panel only. */
+    done: PackSeen;
+}
 export interface PackStage {
     id: StageId;
     title: string;
@@ -191,6 +216,17 @@ export interface PackWorkspace {
     start?: string;
     /** What the workspace opens in. Without it, the host's own choice: its files, or the first notebook. */
     opens?: 'terminal';
+    /** What can be run with one press. */
+    runs?: PackRun[];
+}
+/** A command of the pack's own that the participant and the panel can run from the room. */
+export interface PackRun {
+    id: string;
+    title: string;
+    /** A shell command, run in the workspace. */
+    command: string;
+    /** How long it may take. Without it, the host's own limit. */
+    seconds?: number;
 }
 export interface PackAgent {
     model: string;
@@ -246,10 +282,20 @@ export interface PackCheck {
     /** What it has to come before. When this is seen first, it is missed. */
     before?: PackSeen;
 }
+/** A question about something the participant just did, for the lead to ask: why this, and what else they thought of. */
+export interface PackDecision {
+    id: string;
+    /** It comes up the first time this is seen. */
+    when: PackSeen;
+    /** The question, in the lead's words. */
+    ask: string;
+    /** What the answer is evidence for. */
+    competencyId: string;
+}
 /**
  * What the log shows, one of: a command that was `run`, by a pattern, and one
  * for what it `prints`; a file that was changed, by its path, or by its folder's
- * with a "/" at the end; a fact that was asked for; an asset or a workspace file
+ * with a "/" at the end, by anybody or only `by` one of them; a fact that was asked for; an asset or a workspace file
  * that was opened; something the participant said, by a pattern.
  */
 export type PackSeen = {
@@ -257,6 +303,7 @@ export type PackSeen = {
     prints?: string;
 } | {
     edits: string;
+    by?: 'participant' | 'agent';
 } | {
     asks: FactId;
 } | {

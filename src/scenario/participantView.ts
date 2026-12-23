@@ -81,6 +81,8 @@ export interface ParticipantScenario {
   brief?: string;
   cast: ParticipantCastMember[];
   assets: ParticipantAsset[];
+  /** What to do before the team comes in, when the round begins like that. */
+  groundwork?: { steps: { id: string; text: string; done: boolean }[]; over: boolean };
   /** In the order they happened. */
   events: ParticipantEvent[];
   facts: ParticipantFact[];
@@ -123,12 +125,16 @@ export function participantView(pack: ScenarioPack, state: ScenarioState): Parti
     assets: pack.assets
       .filter(({ from }) => begun && (from === 'start' || fired.has(from)))
       .map(({ id, title, kind, opensIn }) => ({ id, title, kind, ...(opensIn === undefined ? {} : { opensIn }) })),
+    ...(begun && state.groundwork ? {
+      groundwork: { steps: state.groundwork.steps.map(({ id, text, done }) => ({ id, text, done: done !== undefined })), over: state.groundwork.over !== undefined },
+    } : {}),
     events: inOrder(pack.events, fired).map(({ item: { id, does, who, text, assetId }, at }) => ({
       id,
       at,
       does,
       ...(who === undefined ? {} : { who }),
-      ...(text === undefined ? {} : { text }),
+      // What a change is called, when nobody makes it, is for the lead.
+      ...(text === undefined || (does === 'change' && who === undefined) ? {} : { text }),
       ...(assetId === undefined ? {} : { assetId }),
     })),
     facts: inOrder(pack.facts, told).map(({ item: { id, holder, text }, at }) => ({ id, at, holder, text })),

@@ -31,8 +31,17 @@ export type ScenarioCommand =
   | { type: 'steer'; eventId?: EventId; words: string }
   /** Whoever is in the room says goodbye and leaves. */
   | { type: 'thank'; eventId?: EventId }
-  /** Whoever has a hand up with this fact keeps it to themselves. */
-  | { type: 'pass'; factId: FactId }
+  /** Whoever has this hand up, or one with this fact, keeps it to themselves. Not for a planned line: that has `later` and `skip`. */
+  | { type: 'pass'; factId?: FactId; handId?: string }
+  /** Has somebody say the words that are not in the pack. */
+  | { type: 'let-say'; handId: string }
+  /** The change a director proposed is not made now. It keeps its own minute. */
+  | { type: 'pass-change'; eventId: EventId }
+  /** Ends the groundwork: from here the team may speak. */
+  | { type: 'bring-in' }
+  /** The lead asked a question about something the participant did, or will not. */
+  | { type: 'ask-decision'; decisionId: string }
+  | { type: 'pass-decision'; decisionId: string }
   /** "Anyone else?" The host then finds somebody, when no hand is up. */
   | { type: 'ask-around' }
   /** Brings a character in to answer questions, with no visit of theirs. The participant may do this too. */
@@ -178,12 +187,38 @@ const COMMANDS: Commands = {
     return { kind: 'scenario.thanked', ref: here.castId, data: about(here) };
   },
 
-  pass: (state, { factId }) => {
-    const hand = state.hands.find((one) => one.factId === factId);
-    return hand ? { kind: 'cast.passed', ref: hand.castId, data: { factId } } : 'Nobody has a hand up with that any more.';
+  pass: (state, { factId, handId }) => {
+    const hand = state.hands.find((one) => one.why !== 'planned' && (handId === undefined ? factId !== undefined && one.factId === factId : one.id === handId));
+    if (!hand) return 'Nobody has a hand up with that any more.';
+    return { kind: 'cast.passed', ref: hand.castId, data: handId === undefined ? { factId } : { hand: hand.id } };
   },
 
-  'ask-around': (state) => ({ kind: 'scenario.asked-around', data: { found: state.hands.length > 0 } }),
+  'let-say': (state, { handId }) => {
+    const hand = state.hands.find((one) => one.id === handId);
+    if (!hand) return 'Nobody has a hand up with that any more.';
+    if (hand.eventId !== undefined || hand.factId !== undefined) return 'These are words of the pack: use "fire" or "answer-fact".';
+    return occupied(state) ?? { kind: 'cast.said', ref: hand.castId, data: { hand: hand.id, text: hand.text, from: 'model' } };
+  },
+
+  'pass-change': (state, { eventId }) => (
+    state.events.some(({ event, offered }) => event.id === eventId && offered)
+      ? { kind: 'scenario.change-passed', ref: eventId }
+      : 'Nobody proposes that change any more.'
+  ),
+
+  'bring-in': ({ groundwork }) => {
+    if (!groundwork) return 'This round has no groundwork.';
+    return groundwork.over ? 'The groundwork is over already.' : { kind: 'scenario.groundwork-over' };
+  },
+
+  'ask-decision': (state, { decisionId }) => decided(state, decisionId, 'scenario.decision-asked'),
+  'pass-decision': (state, { decisionId }) => decided(state, decisionId, 'scenario.decision-passed'),
+
+  'ask-around': (state) => (
+    state.groundwork && !state.groundwork.over
+      ? 'The team is not in yet. Bring them in first.'
+      : { kind: 'scenario.asked-around', data: { found: state.hands.length > 0 } }
+  ),
 
   'ask-in': (state, { castId }) => {
     if (!state.cast.some((one) => one.castId === castId)) return `There is no "${castId}" in the cast.`;
@@ -192,6 +227,12 @@ const COMMANDS: Commands = {
 
   end: () => ({ kind: 'scenario.ended' }),
 };
+
+function decided(state: ScenarioState, id: string, kind: SessionLogKind): Entry | string {
+  const decision = state.decisions.find((one) => one.id === id);
+  if (!decision) return `There is no question "${id}".`;
+  return decision.status === 'open' ? { kind, ref: id } : `The question "${id}" was ${decision.status === 'asked' ? 'asked' : 'put aside'} already.`;
+}
 
 function nameOf(state: ScenarioState, castId: CastId | undefined): string {
   return state.cast.find((one) => one.castId === castId)?.name ?? 'Somebody';

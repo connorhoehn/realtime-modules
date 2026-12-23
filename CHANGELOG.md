@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.172.0 — 2026-12-23
+
+- **`./scenario`: a round can begin quietly.** An optional `groundwork.json` (`ScenarioPack.groundwork`): what the lead says, the participant's own steps, and the minute it is over at the latest. Until then no event is due and no hand goes up, and every `at` counts from its end. The new command `bring-in` ends it. `ScenarioState.groundwork` and `participantView(...).groundwork` say how it stands; what shows a step stays with the panel.
+- **`./scenario`: questions about what the participant just did.** An optional `decisions.json` (`panelOnly.decisions`), `ScenarioState.decisions`, and the commands `ask-decision` and `pass-decision`. `newlySeen(pack, state, entries)` gives a host the entries to append. A host may raise a question with words of its own.
+- **`./scenario`: runs and changes.** `PackWorkspace.runs` are commands with a button; an event that `does: "change"` runs its `run` in the workspace. The engine runs nothing itself.
+- **`PackSeen`: `edits` takes `by`**, `participant` or `agent`.
+- **`./scenario`: a director can propose.** Somebody besides the pack, such as a model, may put up a hand (`cast.hand` with `by`, and with `words` of its own), a question (`scenario.decision-raised` with `text` and `by`) or a change of the pack's (`scenario.change-offered`). All of it waits for the lead, who has the commands `let-say`, `pass-change`, and `pass` with a `handId`.
+- `ScenarioState` has a new field that is always there, `decisions`. A page that builds a state by hand adds it. A pack without the new files plays as before.
+
 ## 0.170.0 — 2026-12-23
 
 - **`./scenario`: whoever wants to speak raises a hand.** `ScenarioState.hands` is the queue a lead looks at: who, the words, why (`asked`, `planned` or `more`), and whether it waits for the lead. A planned line that is due is a hand by itself; a host raises an answer with the new entry `cast.hand`. New commands: `pass` drops an answer, `ask-around` is "Anyone else?" (`ScenarioState.askedAround` says whether somebody had something), and `later` now also puts off a planned line that is no visit. New entries: `cast.hand`, `cast.passed`, `scenario.asked-around`. The participant's view has none of it.

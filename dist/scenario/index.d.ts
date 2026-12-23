@@ -10,7 +10,7 @@ export * from './commands';
 export * from './comparability';
 export * from './participantView';
 export * from './releaseResult';
-export { checkStandings, SPOKEN_KIND, type CheckStanding } from './checks';
+export { checkStandings, newlySeen, SPOKEN_KIND, type CheckStanding } from './checks';
 export { packContentPaths, packFilePaths } from './packFiles';
 export { MAX_LINE_CHARS, SCENARIO_PACK_SCHEMA } from './packSchema';
 export type { JsonSchema } from './schema';

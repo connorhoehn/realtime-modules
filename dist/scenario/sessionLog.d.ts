@@ -42,6 +42,13 @@ export declare const SESSION_LOG_KINDS: {
     readonly 'cast.hand': "cast";
     readonly 'cast.passed': "cast";
     readonly 'scenario.asked-around': "nothing";
+    readonly 'scenario.step-done': "step";
+    readonly 'scenario.groundwork-over': "nothing";
+    readonly 'scenario.decision-raised': "decision";
+    readonly 'scenario.decision-asked': "decision";
+    readonly 'scenario.decision-passed': "decision";
+    readonly 'scenario.change-offered': "event";
+    readonly 'scenario.change-passed': "event";
     readonly 'release.made': "nothing";
     readonly 'release.ran': "nothing";
     readonly 'asset.opened': "asset";

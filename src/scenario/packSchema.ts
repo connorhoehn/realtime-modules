@@ -4,8 +4,8 @@
 // `validatePack.ts`.
 
 import type {
-  CastMember, PackAgent, PackAsset, PackAssistant, PackCheck, PackCompetency, PackEvent, PackFact, PackFlaw, PackLiveVoice, PackPoint, PackRelease,
-  PackRubric, PackSeen, PackStage, PackVisit, PackWorkspace, ScenarioPack,
+  CastMember, PackAgent, PackAsset, PackAssistant, PackCheck, PackCompetency, PackDecision, PackEvent, PackFact, PackFlaw, PackGroundwork, PackGroundworkStep,
+  PackLiveVoice, PackPoint, PackRelease, PackRubric, PackRun, PackSeen, PackStage, PackVisit, PackWorkspace, ScenarioPack,
 } from './ScenarioPack';
 import { choice, either, flag, list, number, object, optional, text, type JsonSchema, type Rule } from './schema';
 
@@ -112,7 +112,7 @@ const event = object<PackEvent>('one event', {
   when: either(
     'when it comes due',
     'one of { "at": 14 }, { "after": "another-event", "minutes": 5 } or { "on": "asset.opened:teams" }',
-    object<{ at: number }>('a time on the round\'s clock', { at: minutes('minutes from the start of the round') }),
+    object<{ at: number }>('a time on the round\'s clock', { at: minutes('minutes from the start of the round, or from the end of its groundwork') }),
     object<{ after: string; minutes: number }>('a time after another event', {
       after: id('the event it follows'),
       minutes: minutes('how many minutes later'),
@@ -125,15 +125,16 @@ const event = object<PackEvent>('one event', {
   does: choice('what happens', {
     say: 'a character says something', drop: 'a file arrives',
     ask: 'the participant is asked something', checkpoint: 'the participant shows where they are',
-    visit: 'a character joins, raises a few points and leaves',
+    visit: 'a character joins, raises a few points and leaves', change: 'something changes in the workspace',
   }),
   text: optional(text('the exact words')),
   assetId: optional(id('the file that arrives')),
+  run: optional(text('the shell command that makes the change')),
   mode: choice('who fires it', { auto: 'the clock', cue: 'the lead, once it is due' }),
   required: flag('whether every round must have it to be compared with the others'),
   visit: optional(visit),
 }, {
-  does: { say: ['who', 'text'], drop: ['assetId'], ask: ['text'], checkpoint: ['text'], visit: ['who', 'visit'] },
+  does: { say: ['who', 'text'], drop: ['assetId'], ask: ['text'], checkpoint: ['text'], visit: ['who', 'visit'], change: ['run'] },
 });
 
 const stage = object<PackStage>('one part of the round', {
@@ -168,6 +169,12 @@ const workspace = object<PackWorkspace>('the container behind the workspace surf
   })),
   start: optional(text('a shell command that is run when the files are there, and again when the container has been stopped')),
   opens: optional(choice('what it opens in, when not in its files', { terminal: 'one terminal, the same one for everybody' })),
+  runs: optional(list('what can be run with one press', object<PackRun>('one command', {
+    id: id('this run'),
+    title: text('what the button says', { maxLength: 40 }),
+    command: text('the shell command'),
+    seconds: optional(number('how long it may take', { minimum: 1, maximum: 600 })),
+  }), { minItems: 1, maxItems: 6 })),
 });
 
 const assistant = object<PackAssistant>('the assistant that is in the round with everybody', {
@@ -194,7 +201,7 @@ const rubric = object<PackRubric>('how to judge one competency', {
 });
 
 const seen = (description: string): Rule<PackSeen> => either<[
-  { run: string; prints?: string }, { edits: string }, { asks: string }, { opens: string }, { says: string },
+  { run: string; prints?: string }, { edits: string; by?: 'participant' | 'agent' }, { asks: string }, { opens: string }, { says: string },
 ]>(
   description,
   'one of { "run": "cargo test", "prints": "0 failed" }, { "edits": "src/route.rs" }, { "asks": "a-fact" }, { "opens": "notes.md" } or { "says": "how do you know" }',
@@ -202,7 +209,10 @@ const seen = (description: string): Rule<PackSeen> => either<[
     run: text('a pattern the command matches'),
     prints: optional(text('a pattern its output matches')),
   }),
-  object('a file that was changed', { edits: text('its path in the workspace, or a folder\'s with a "/" at the end') }),
+  object<{ edits: string; by?: 'participant' | 'agent' }>('a file that was changed', {
+    edits: text('its path in the workspace, or a folder\'s with a "/" at the end'),
+    by: optional(choice('who has to have changed it, when that matters', { participant: 'the participant', agent: 'their agent' })),
+  }),
   object('a fact that was asked for', { asks: id('the fact') }),
   object('a file that was opened', { opens: text('the id of an asset, a path in the workspace, or a place the host writes down, such as "sheet:teams"') }),
   object('something the participant said', { says: text('a pattern the line matches') }),
@@ -213,6 +223,23 @@ const check = object<PackCheck>('something to see the participant do', {
   text: text('what the list says, in a few words'),
   done: seen('what shows that it was done'),
   before: optional(seen('what it has to come before')),
+});
+
+const decision = object<PackDecision>('a question about something the participant just did', {
+  id: id('this question'),
+  when: seen('what brings it up, the first time it is seen'),
+  ask: line('the question, in the lead\'s words'),
+  competencyId: id('the competency the answer is evidence for'),
+});
+
+const groundwork = object<PackGroundwork>('what the participant does before anybody else speaks', {
+  says: line('what the lead says to begin with'),
+  atMost: number('the minute it is over at the latest', { minimum: 1 }),
+  steps: list('the participant\'s own list, in order', object<PackGroundworkStep>('one step', {
+    id: id('this step'),
+    text: text('what the participant reads, in a few words', { maxLength: 80 }),
+    done: seen('what shows that it was done'),
+  }), { minItems: 1, maxItems: 5 }),
 });
 
 /** The JSON Schema of a whole pack. For one file of a pack folder, use the part it fills: `properties.cast` for `cast.json`. */
@@ -231,6 +258,7 @@ export const SCENARIO_PACK_SCHEMA: JsonSchema = {
     assets: list('the files the participant gets', asset),
     facts: list('what the characters know and tell only when asked', fact),
     events: list('what happens, and when', event),
+    groundwork: optional(groundwork),
     stages: optional(list('the round\'s parts, in order', stage)),
     workspace: optional(workspace),
     release: optional(release),
@@ -239,6 +267,7 @@ export const SCENARIO_PACK_SCHEMA: JsonSchema = {
       flaws: list('the mistakes planted in the material', flaw),
       rubric: list('how to judge each competency', rubric),
       checks: optional(list('what the session log can show, for a list that fills in by itself', check)),
+      decisions: optional(list('questions that come up when the participant does something', decision)),
     }),
   }).schema,
 };
