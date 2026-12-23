@@ -2023,8 +2023,7 @@ class CallService {
                 const userId = await Promise.resolve(this.messageRouter.getUserIdForClient(clientId));
                 if (userId) {
                     let claim = await this.stateStore.claimAcceptedSeat(callId, clientId, userId, resolvedLobbyName);
-                    if (!claim.accepted && claim.winnerClientId && this.isClientAliveHook
-                        && await this.isClientAliveHook(claim.winnerClientId) === false) {
+                    if (!claim.accepted && claim.winnerClientId && await this.seatIsVacated(callId, claim.winnerClientId)) {
                         if (this.messageRouter.isReady?.() === false)
                             return;
                         claim = await this.stateStore.claimAcceptedSeat(callId, clientId, userId, resolvedLobbyName, claim.winnerClientId);
@@ -2719,8 +2718,7 @@ class CallService {
                 await this.stateStore.registerParticipant(callId, clientId, userId, lobbyName, [], typeof payload.channel === 'string' ? payload.channel : undefined);
                 result = await claim();
             }
-            if (!result.accepted && result.winnerClientId && this.isClientAliveHook
-                && await this.isClientAliveHook(result.winnerClientId) === false) {
+            if (!result.accepted && result.winnerClientId && await this.seatIsVacated(callId, result.winnerClientId)) {
                 if (this.messageRouter.isReady?.() === false)
                     return;
                 result = await claim(result.winnerClientId);
@@ -2816,11 +2814,19 @@ class CallService {
         }
         this.recordCallActionMetric('join', 'targeted');
     }
+    /** The store still has a seat for this socket, and nobody is on it: held for a joint drop's grace, or known to be gone. */
+    async seatIsVacated(callId, clientId) {
+        if (this.graceHeldClients.get(callId)?.has(clientId))
+            return true;
+        return !!this.isClientAliveHook && await this.isClientAliveHook(clientId) === false;
+    }
     /**
      * The live socket of the sender's own user that is already a participant
      * of `callId`, other than the sender — or null. A socket this node knows
      * to be closed (isClientLive false) does not count, so a refresh whose
-     * old socket has not finished closing still gets back in.
+     * old socket has not finished closing still gets back in. Neither does
+     * one a joint drop holds on the roster (D-9): it is there for the call's
+     * record, and its person is the one asking.
      */
     sameUserSeatedElsewhere(clientId, callId, storeView) {
         const lookup = (cid) => {
@@ -2845,7 +2851,7 @@ class CallService {
         const callerId = local?.callerId || storeView?.callerId || '';
         members.delete(clientId);
         for (const cid of members) {
-            if (lookup(cid) !== userId)
+            if (lookup(cid) !== userId || this.graceHeldClients.get(callId)?.has(cid))
                 continue;
             if (typeof this.messageRouter.isClientLive === 'function') {
                 try {

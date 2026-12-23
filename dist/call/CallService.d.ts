@@ -379,11 +379,15 @@ export declare class CallService {
      * real id and who is there.
      */
     private handleLobbyJoin;
+    /** The store still has a seat for this socket, and nobody is on it: held for a joint drop's grace, or known to be gone. */
+    private seatIsVacated;
     /**
      * The live socket of the sender's own user that is already a participant
      * of `callId`, other than the sender — or null. A socket this node knows
      * to be closed (isClientLive false) does not count, so a refresh whose
-     * old socket has not finished closing still gets back in.
+     * old socket has not finished closing still gets back in. Neither does
+     * one a joint drop holds on the roster (D-9): it is there for the call's
+     * record, and its person is the one asking.
      */
     private sameUserSeatedElsewhere;
     /**
