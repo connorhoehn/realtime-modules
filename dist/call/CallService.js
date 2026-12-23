@@ -241,6 +241,8 @@ class CallService {
      *  call's timer is pending. */
     rejoinGraceInfo = new Map();
     rejoinGraceMs = 30_000;
+    /** After a grace somebody's arrival ended early: when the one it waited for would have been given up (`tellGone`). */
+    goneTimers = new Set();
     /** D-9 — calls whose LAST socket dropped while a rejoin grace was
      *  already running (two people's sockets went together: a network
      *  blip, a laptop lid, a gateway restart). Those departed clients stay
@@ -535,7 +537,7 @@ class CallService {
                     lobbyName,
                     status: 'left',
                     userId: evt.departedUserId ?? null,
-                    reason: 'peer-disconnected',
+                    reason: evt.reason ?? 'peer-disconnected',
                     ...(evt.rejoinGraceMs ? { rejoinGraceMs: evt.rejoinGraceMs } : {}),
                 },
                 timestamp: new Date().toISOString(),
@@ -578,6 +580,9 @@ class CallService {
             clearTimeout(t);
         this.rejoinGraceTimers.clear();
         this.rejoinGraceInfo.clear();
+        for (const t of this.goneTimers)
+            clearTimeout(t);
+        this.goneTimers.clear();
         for (const t of this.docLeaveTimers.values())
             clearTimeout(t);
         this.docLeaveTimers.clear();
@@ -642,8 +647,16 @@ class CallService {
         if (pendingEnd && (!jointDrop || priorSize + 1 >= 2)) {
             clearTimeout(pendingEnd);
             this.rejoinGraceTimers.delete(callId);
+            const awaited = this.rejoinGraceInfo.get(callId);
             this.rejoinGraceInfo.delete(callId);
             this.purgeGraceHeld(callId);
+            if (awaited) {
+                // It may be somebody else who came in: then the one waited for still has until the end of their grace.
+                const timer = setTimeout(() => { this.goneTimers.delete(timer); void this.tellGone(callId, awaited); }, Math.max(0, awaited.until - Date.now()));
+                if (typeof timer.unref === 'function')
+                    timer.unref();
+                this.goneTimers.add(timer);
+            }
             this.logger.info(`[CallService] rejoin within grace — cancelled deferred end for ${callId}`);
         }
         let state = this.activeCalls.get(callId);
@@ -2285,9 +2298,7 @@ class CallService {
                 // A DM has two parties; 0.157.0: a call that rang people is
                 // over at one seat too. A page huddle and a `room:` lobby (a
                 // meeting room) may still hold one person.
-                const lobbyKind = (0, lobbyChannel_1.lobbyConversationKind)(state.lobbyName);
-                const closesAtOne = lobbyKind === 'dm'
-                    || (lobbyKind !== 'room' && action !== 'declined' && this.rangSomeone(state));
+                const closesAtOne = !this.oneMayStay(state.lobbyName, action !== 'declined' && this.rangSomeone(state));
                 if (sharedRemaining === 1 && sharedAccepted && closesAtOne) {
                     // The other party is on a peer node. Its remaining seat
                     // must not keep an explicitly ended DM discoverable.
@@ -2816,7 +2827,7 @@ class CallService {
     }
     /** The store still has a seat for this socket, and nobody is on it: held for a joint drop's grace, or known to be gone. */
     async seatIsVacated(callId, clientId) {
-        if (this.graceHeldClients.get(callId)?.has(clientId))
+        if (this.graceHeldClients.get(callId)?.has(clientId) || this.messageRouter.isClientLive?.(clientId) === false)
             return true;
         return !!this.isClientAliveHook && await this.isClientAliveHook(clientId) === false;
     }
@@ -2829,18 +2840,7 @@ class CallService {
      * record, and its person is the one asking.
      */
     sameUserSeatedElsewhere(clientId, callId, storeView) {
-        const lookup = (cid) => {
-            if (typeof this.messageRouter.getUserIdForClient === 'function') {
-                try {
-                    const uid = this.messageRouter.getUserIdForClient(cid);
-                    if (typeof uid === 'string' && uid)
-                        return uid;
-                }
-                catch { /* fall through */ }
-            }
-            return this.participantUserIds.get(cid) ?? null;
-        };
-        const userId = lookup(clientId);
+        const userId = this.userOfClient(clientId);
         if (!userId)
             return null;
         const members = new Set(storeView?.participantClientIds ?? []);
@@ -2851,7 +2851,7 @@ class CallService {
         const callerId = local?.callerId || storeView?.callerId || '';
         members.delete(clientId);
         for (const cid of members) {
-            if (lookup(cid) !== userId || this.graceHeldClients.get(callId)?.has(cid))
+            if (this.userOfClient(cid) !== userId || this.graceHeldClients.get(callId)?.has(cid))
                 continue;
             if (typeof this.messageRouter.isClientLive === 'function') {
                 try {
@@ -2899,6 +2899,59 @@ class CallService {
         catch {
             return null;
         }
+    }
+    /** Whose socket this is, as far as this node knows. */
+    userOfClient(clientId) {
+        if (typeof this.messageRouter.getUserIdForClient === 'function') {
+            try {
+                const uid = this.messageRouter.getUserIdForClient(clientId);
+                if (typeof uid === 'string' && uid)
+                    return uid;
+            }
+            catch { /* fall through */ }
+        }
+        return this.participantUserIds.get(clientId) ?? null;
+    }
+    /**
+     * The grace for `gone` is over and the call goes on without them: whoever is in it was told "reconnecting" and hears now that they
+     * left. Nothing is said when they are back, or when a seat on another node might be theirs.
+     */
+    async tellGone(callId, gone) {
+        if (!gone?.userId || this.messageRouter.isReady?.() === false)
+            return;
+        const state = this.activeCalls.get(callId);
+        const view = await this.stateStore?.getCall(callId).catch(() => null);
+        const seats = new Set([...(state?.participantClientIds ?? []), ...(view?.participantClientIds ?? [])]);
+        const people = Array.from(seats, (cid) => this.userOfClient(cid));
+        if (seats.size === 0 || people.includes(gone.userId) || (seats.size > 1 && people.includes(null)))
+            return;
+        const at = { callId, callerId: state?.callerId ?? view?.callerId ?? '', lobbyName: state?.lobbyName ?? view?.lobbyName ?? '' };
+        const envelope = {
+            type: 'call',
+            action: 'user-status',
+            data: { ...at, status: 'left', userId: gone.userId, reason: 'rejoin-grace-expired' },
+            timestamp: new Date().toISOString(),
+        };
+        const notifiedClientIds = [];
+        for (const cid of state?.participantClientIds ?? []) {
+            try {
+                if (await Promise.resolve(this.messageRouter.sendToClient(cid, envelope)) !== false)
+                    notifiedClientIds.push(cid);
+            }
+            catch { /* best-effort */ }
+        }
+        const payload = {
+            ...at, departedClientId: gone.clientId, departedUserId: gone.userId, callContinues: true, reason: 'rejoin-grace-expired', notifiedClientIds,
+        };
+        try {
+            await this.crossNodePubSub?.publish(CROSS_NODE_DEPARTED_TOPIC, JSON.stringify(payload));
+        }
+        catch { /* best-effort */ }
+    }
+    /** May one person be alone in a call of this lobby? In a meeting room always, on a page unless the call rang somebody, in a DM never. */
+    oneMayStay(lobbyName, rang) {
+        const kind = (0, lobbyChannel_1.lobbyConversationKind)(lobbyName);
+        return kind === 'room' || (kind !== 'dm' && !rang);
     }
     /** 0.157.0: did this call ring anyone (as opposed to a page huddle)? */
     rangSomeone(state) {
@@ -3396,7 +3449,8 @@ class CallService {
     }
     /**
      * F2 — deferred end-of-call. Fires rejoinGraceMs after a departure
-     * left the call with <=1 participants and nobody re-registered.
+     * left the call with <=1 participants and nobody re-registered. One
+     * person who may be alone in it (`oneMayStay`) keeps the call.
      * Sends the synthetic `ended` to whoever is still around, fans the
      * terminal departure cross-node, and forgets the call.
      */
@@ -3412,6 +3466,7 @@ class CallService {
             if (this.messageRouter.isReady?.() === false)
                 return;
             this.rejoinGraceTimers.delete(callId);
+            const awaited = this.rejoinGraceInfo.get(callId);
             this.rejoinGraceInfo.delete(callId);
             void (async () => {
                 const state = this.activeCalls.get(callId);
@@ -3419,10 +3474,16 @@ class CallService {
                 // ended) may have already resolved the call.
                 let remaining = state ? state.participantClientIds.size : 0;
                 const roster = new Set(state ? state.participantClientIds : []);
+                let lobbyName = state?.lobbyName ?? '';
+                let rang = !!state && this.rangSomeone(state);
                 if (this.stateStore) {
                     try {
                         const view = await this.stateStore.getCall(callId);
                         if (view) {
+                            if (!state) {
+                                lobbyName = view.lobbyName;
+                                rang = (view.targetUserIds?.length ?? 0) > 0;
+                            }
                             // D-9: clients a joint drop held on the roster
                             // are gone; they never count as a rejoin.
                             const held = this.graceHeldClients.get(callId);
@@ -3440,6 +3501,11 @@ class CallService {
                     this.publishCallLobbies(state);
                 if (remaining >= 2)
                     return; // rejoined — call lives
+                // Whoever waits on a page or in a meeting room goes on waiting, as they do when the other one leaves.
+                if (remaining === 1 && this.oneMayStay(lobbyName, rang) && !await this.seatIsVacated(callId, Array.from(roster)[0])) {
+                    await this.tellGone(callId, awaited);
+                    return;
+                }
                 if (this.messageRouter.isReady?.() === false)
                     return;
                 const envelope = {

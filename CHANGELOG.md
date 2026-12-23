@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.166.2 — 2026-12-22
+
+- **A page call outlives the rejoin grace of whoever dropped.** When one of two people lost their connection and did not come back within the grace, the call was ended for the other one too, though the same person pressing Leave would have left them in it. A lobby where one person may be alone (a page call nobody was rung for, a `room:`) now keeps its call, and the one who dropped can join it again. A direct call, and a call that rang somebody, end as before.
+- **The end of a grace is told.** People still in the call were told the dropped person was reconnecting (`user-status: left` with `rejoinGraceMs`) and then nothing, so they read "reconnecting" from then on. They now get `user-status: left` without it, `reason: 'rejoin-grace-expired'`, also when somebody else's arrival had ended the grace early.
+
 ## 0.166.1 — 2026-12-22
 
 - **`join` after everyone dropped at once gives each person their seat.** The last connection to go is held on the call's roster for the rejoin grace, so the call's record survives. That held connection counted as the person being in the call elsewhere, so pressing Join again was answered `answered-elsewhere`, and the call then ended for whoever had come back. `join` and `accepted` now treat a held seat as free, as `participant-state` did.

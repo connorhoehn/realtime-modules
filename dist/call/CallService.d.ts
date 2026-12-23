@@ -119,6 +119,8 @@ export declare class CallService {
      *  call's timer is pending. */
     private rejoinGraceInfo;
     private rejoinGraceMs;
+    /** After a grace somebody's arrival ended early: when the one it waited for would have been given up (`tellGone`). */
+    private goneTimers;
     /** D-9 — calls whose LAST socket dropped while a rejoin grace was
      *  already running (two people's sockets went together: a network
      *  blip, a laptop lid, a gateway restart). Those departed clients stay
@@ -405,6 +407,15 @@ export declare class CallService {
     /** A call that rang nobody: every user it knows is its caller or someone seated. */
     /** 0.157.0: the lobby a call belongs to, from this node or the shared store. */
     private callLobbyName;
+    /** Whose socket this is, as far as this node knows. */
+    private userOfClient;
+    /**
+     * The grace for `gone` is over and the call goes on without them: whoever is in it was told "reconnecting" and hears now that they
+     * left. Nothing is said when they are back, or when a seat on another node might be theirs.
+     */
+    private tellGone;
+    /** May one person be alone in a call of this lobby? In a meeting room always, on a page unless the call rang somebody, in a DM never. */
+    private oneMayStay;
     /** 0.157.0: did this call ring anyone (as opposed to a page huddle)? */
     private rangSomeone;
     private isOpenHuddle;
@@ -455,7 +466,8 @@ export declare class CallService {
     onClientDisconnect(clientId: string): Promise<void>;
     /**
      * F2 — deferred end-of-call. Fires rejoinGraceMs after a departure
-     * left the call with <=1 participants and nobody re-registered.
+     * left the call with <=1 participants and nobody re-registered. One
+     * person who may be alone in it (`oneMayStay`) keeps the call.
      * Sends the synthetic `ended` to whoever is still around, fans the
      * terminal departure cross-node, and forgets the call.
      */
