@@ -146,6 +146,9 @@ must make sense with nothing else around it. A line is at most 200 characters.
 `intro` is their one sentence when the team is introduced, and `voice.live` is
 the voice for words nobody recorded.
 
+A point may have a short `title` for the lead's lists, and `release` (`headline` or
+`example`) when what a release really did says it better than the stored words.
+
 **Stages** are the round's parts for the panel's run sheet, in an optional
 `stages.json`: `[{ "id": "testing", "title": "Testing", "at": 14 }]`. A visit
 belongs to the stage its minute falls in, or to the one it names in `stage`.

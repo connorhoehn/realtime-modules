@@ -153,6 +153,8 @@ export interface PackPoint {
   point: string;
   /** Stored words that do it. */
   stored: string;
+  /** What a release really did says it better: its headline, or one of its emails read out. `stored` is for when there is none. */
+  release?: 'headline' | 'example';
 }
 
 export interface PackStage {
