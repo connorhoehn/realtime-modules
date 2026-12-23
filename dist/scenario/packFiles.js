@@ -16,6 +16,7 @@ exports.PART_FILES = [
     { file: 'release.json', part: 'release', optional: true },
     { file: 'flaws.json', part: 'panelOnly.flaws' },
     { file: 'rubric.json', part: 'panelOnly.rubric' },
+    { file: 'checks.json', part: 'panelOnly.checks', optional: true },
 ];
 exports.PACK_FILE = 'pack.json';
 /** Every file of the folder the participant can be given, each once: the assets and the workspace's starting files. */

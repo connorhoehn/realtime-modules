@@ -10,6 +10,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.validatePack = validatePack;
 exports.findProblems = findProblems;
+const checks_1 = require("./checks");
 const packMinute_1 = require("./packMinute");
 const packSchema_1 = require("./packSchema");
 const schema_1 = require("./schema");
@@ -83,7 +84,7 @@ function reportTwice(report, placed, message) {
             report(path, message(value, earlier));
     }
 }
-const LISTS_WITH_IDS = ['competencies', 'cast', 'assets', 'facts', 'events', 'stages', 'panelOnly.flaws'];
+const LISTS_WITH_IDS = ['competencies', 'cast', 'assets', 'facts', 'events', 'stages', 'panelOnly.flaws', 'panelOnly.checks'];
 const idsAreUnique = (parts, report) => {
     for (const path of LISTS_WITH_IDS) {
         const ids = parts.list(path).map(({ item, path: at }) => ({ value: item.id, path: `${at}.id` }));
@@ -264,9 +265,40 @@ const releaseHasAWorkspace = (parts, report) => {
     if (parts.has('release') && !parts.has('workspace'))
         report('release', 'needs a workspace: it is a file of the workspace that is released');
 };
+const checksCanBeSeen = (parts, report) => {
+    const files = parts.list('workspace.files').map(({ item }) => item.to);
+    for (const { item, path } of parts.list('panelOnly.checks')) {
+        for (const moment of ['done', 'before']) {
+            const what = item[moment];
+            if (!what)
+                continue;
+            for (const [key, value] of Object.entries(what)) {
+                const at = `${path}.${moment}.${key}`;
+                if (key === 'asks')
+                    expectId(report, at, value, parts.ids('facts'), 'a fact');
+                // A path may be of a file nobody has made yet; a word that looks like an id has to be one.
+                else if (key === 'opens' && !/[./]/.test(value) && !files.includes(value))
+                    expectId(report, at, value, parts.ids('assets'), 'an asset, or a path in the workspace');
+                else if (key === 'run' || key === 'prints' || key === 'says') {
+                    const problem = patternProblem(value);
+                    if (problem)
+                        report(at, problem);
+                }
+            }
+        }
+    }
+};
+function patternProblem(source) {
+    try {
+        return (0, checks_1.checkPattern)(source).test('') ? `"${source}" matches everything, so it would show nothing` : undefined;
+    }
+    catch (error) {
+        return `"${source}" is not a pattern: ${error instanceof Error ? error.message : String(error)}`;
+    }
+}
 const CHECKS = [
     idsAreUnique, eventIdsAreFree, castCanAnswer, factsPointAtThePack, assetsPointAtThePack, eventsPointAtThePack,
     eventsCanHappen, eventsFitTheRound, workspaceFilesHaveRoom, rubricsMatchCompetencies,
-    visitsCanHappen, stagesAreInOrder, releaseHasAWorkspace,
+    visitsCanHappen, stagesAreInOrder, releaseHasAWorkspace, checksCanBeSeen,
 ];
 //# sourceMappingURL=validatePack.js.map

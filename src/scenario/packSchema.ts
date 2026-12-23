@@ -4,8 +4,8 @@
 // `validatePack.ts`.
 
 import type {
-  CastMember, PackAgent, PackAsset, PackAssistant, PackCompetency, PackEvent, PackFact, PackFlaw, PackLiveVoice, PackPoint, PackRelease, PackRubric,
-  PackStage, PackVisit, PackWorkspace, ScenarioPack,
+  CastMember, PackAgent, PackAsset, PackAssistant, PackCheck, PackCompetency, PackEvent, PackFact, PackFlaw, PackLiveVoice, PackPoint, PackRelease,
+  PackRubric, PackSeen, PackStage, PackVisit, PackWorkspace, ScenarioPack,
 } from './ScenarioPack';
 import { choice, either, flag, list, number, object, optional, text, type JsonSchema, type Rule } from './schema';
 
@@ -193,6 +193,28 @@ const rubric = object<PackRubric>('how to judge one competency', {
   weak: list('signs of a weak answer', text('one sign')),
 });
 
+const seen = (description: string): Rule<PackSeen> => either<[
+  { run: string; prints?: string }, { edits: string }, { asks: string }, { opens: string }, { says: string },
+]>(
+  description,
+  'one of { "run": "cargo test", "prints": "0 failed" }, { "edits": "src/route.rs" }, { "asks": "a-fact" }, { "opens": "notes.md" } or { "says": "how do you know" }',
+  object<{ run: string; prints?: string }>('a command that was run', {
+    run: text('a pattern the command matches'),
+    prints: optional(text('a pattern its output matches')),
+  }),
+  object('a file that was changed', { edits: text('its path in the workspace, or a folder\'s with a "/" at the end') }),
+  object('a fact that was asked for', { asks: id('the fact') }),
+  object('a file that was opened', { opens: text('the id of an asset, or a path in the workspace') }),
+  object('something the participant said', { says: text('a pattern the line matches') }),
+);
+
+const check = object<PackCheck>('something to see the participant do', {
+  id: id('this check'),
+  text: text('what the list says, in a few words'),
+  done: seen('what shows that it was done'),
+  before: optional(seen('what it has to come before')),
+});
+
 /** The JSON Schema of a whole pack. For one file of a pack folder, use the part it fills: `properties.cast` for `cast.json`. */
 export const SCENARIO_PACK_SCHEMA: JsonSchema = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
@@ -216,6 +238,7 @@ export const SCENARIO_PACK_SCHEMA: JsonSchema = {
     panelOnly: object<ScenarioPack['panelOnly']>('what only the panel may see', {
       flaws: list('the mistakes planted in the material', flaw),
       rubric: list('how to judge each competency', rubric),
+      checks: optional(list('what the session log can show, for a list that fills in by itself', check)),
     }),
   }).schema,
 };

@@ -46,6 +46,8 @@ function packFromFiles(files) {
             problems.push({ path: `${packFiles_1.PACK_FILE} ${key}`, message: `belongs in ${file}` });
         delete pack[key];
         const value = read(file, !optional);
+        if (value === undefined && optional)
+            continue;
         if (inner !== undefined)
             panelOnly[inner] = value;
         else if (value !== undefined)

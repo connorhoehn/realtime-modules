@@ -63,8 +63,8 @@ function object(description, fields, needs = {}) {
     });
 }
 /** One of several objects, told apart by the fields they have. `title` shows them all. */
-function either(description, title, a, b, c) {
-    return rule({ description, title, anyOf: [a.schema, b.schema, c.schema] });
+function either(description, title, ...variants) {
+    return rule({ description, title, anyOf: variants.map(({ schema }) => schema) });
 }
 /** Every place `value` breaks `schema`, in the order a reader meets them. */
 function checkSchema(schema, value, path = '') {

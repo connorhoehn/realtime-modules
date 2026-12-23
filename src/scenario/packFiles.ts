@@ -21,6 +21,7 @@ export const PART_FILES: readonly PartFile[] = [
   { file: 'release.json', part: 'release', optional: true },
   { file: 'flaws.json', part: 'panelOnly.flaws' },
   { file: 'rubric.json', part: 'panelOnly.rubric' },
+  { file: 'checks.json', part: 'panelOnly.checks', optional: true },
 ];
 
 export const PACK_FILE = 'pack.json';

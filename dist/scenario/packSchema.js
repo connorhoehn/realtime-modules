@@ -140,6 +140,8 @@ const workspace = (0, schema_1.object)('the container behind the workspace surfa
     app: (0, schema_1.optional)((0, schema_1.object)('the app the participants work on, when it shows itself in a browser', {
         port: (0, schema_1.number)('the port it listens on in the container', { minimum: 1024 }),
     })),
+    start: (0, schema_1.optional)((0, schema_1.text)('a shell command that is run when the files are there, and again when the container has been stopped')),
+    opens: (0, schema_1.optional)((0, schema_1.choice)('what it opens in, when not in its files', { terminal: 'one terminal, the same one for everybody' })),
 });
 const assistant = (0, schema_1.object)('the assistant that is in the round with everybody', {
     participantMayAsk: (0, schema_1.flag)('whether the participant may ask it for small pieces of work; without this only the panel may'),
@@ -160,6 +162,16 @@ const rubric = (0, schema_1.object)('how to judge one competency', {
     evidence: (0, schema_1.list)('what to look at', (0, schema_1.text)('one thing to look at')),
     strong: (0, schema_1.list)('signs of a strong answer', (0, schema_1.text)('one sign')),
     weak: (0, schema_1.list)('signs of a weak answer', (0, schema_1.text)('one sign')),
+});
+const seen = (description) => (0, schema_1.either)(description, 'one of { "run": "cargo test", "prints": "0 failed" }, { "edits": "src/route.rs" }, { "asks": "a-fact" }, { "opens": "notes.md" } or { "says": "how do you know" }', (0, schema_1.object)('a command that was run', {
+    run: (0, schema_1.text)('a pattern the command matches'),
+    prints: (0, schema_1.optional)((0, schema_1.text)('a pattern its output matches')),
+}), (0, schema_1.object)('a file that was changed', { edits: (0, schema_1.text)('its path in the workspace, or a folder\'s with a "/" at the end') }), (0, schema_1.object)('a fact that was asked for', { asks: id('the fact') }), (0, schema_1.object)('a file that was opened', { opens: (0, schema_1.text)('the id of an asset, or a path in the workspace') }), (0, schema_1.object)('something the participant said', { says: (0, schema_1.text)('a pattern the line matches') }));
+const check = (0, schema_1.object)('something to see the participant do', {
+    id: id('this check'),
+    text: (0, schema_1.text)('what the list says, in a few words'),
+    done: seen('what shows that it was done'),
+    before: (0, schema_1.optional)(seen('what it has to come before')),
 });
 /** The JSON Schema of a whole pack. For one file of a pack folder, use the part it fills: `properties.cast` for `cast.json`. */
 exports.SCENARIO_PACK_SCHEMA = {
@@ -184,6 +196,7 @@ exports.SCENARIO_PACK_SCHEMA = {
         panelOnly: (0, schema_1.object)('what only the panel may see', {
             flaws: (0, schema_1.list)('the mistakes planted in the material', flaw),
             rubric: (0, schema_1.list)('how to judge each competency', rubric),
+            checks: (0, schema_1.optional)((0, schema_1.list)('what the session log can show, for a list that fills in by itself', check)),
         }),
     }).schema,
 };
