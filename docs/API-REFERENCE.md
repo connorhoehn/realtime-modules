@@ -36,7 +36,7 @@ Every key in the package `exports` map is one entry point. Import from the narro
 | `./cursor` | `CursorService`: live cursor fan-out |
 | `./reactions` | `ReactionService`: ephemeral and durable reactions |
 | `./notification` | `NotificationService`: a per-user inbox with replay |
-| `./fileupload` | `FileUploadService` and blob storage |
+| `./fileupload` | `FileUploadService`, blob storage, and the content-addressed `MediaStore` with its Range-serving HTTP handler |
 | `./call` | `CallService`: invites, call state and lobbies |
 | `./room` | `RoomService`: hangout room lifecycle and state |
 | `./hangout-rooms` | Framework-free room types, layout validation and REST client |
@@ -58,6 +58,22 @@ Every key in the package `exports` map is one entry point. Import from the narro
 | `./deck/paint-pdf` | Node only: deck scenes as a vector PDF with embedded subset fonts and a bookmark per slide (`paintPdf`, pdfkit) |
 | `./deck/paint-png` | Node only: one deck scene rasterised with resvg from its SVG (`paintPng`); refuses a font family it was not given |
 | `./testing` | Test doubles for hosts built on `attachRealtime`; never for production |
+
+### Media store
+
+`./fileupload` also exports `MediaStore`, a content-addressed store for pictures, sound, video and 3D models. Bytes are addressed by sha256 (the same bytes put twice are one object); a host's own names for them are logical keys linked to a sha256.
+
+```ts
+import { FolderMediaStore, createMediaHandler } from '@connorhoehn/realtime-modules/fileupload';
+
+const store = new FolderMediaStore({ baseDir: '/srv/media', routeBase: '/media' });
+const { sha256 } = await store.put(fs.createReadStream('cup.glb'), { key: 'assets/models/cup.glb', type: 'model/gltf-binary' });
+const href = await store.url(sha256);           // '/media/<sha256>'
+const media = createMediaHandler(store);         // (req, res, sha256?) with Range: 200 / 206 / 416
+app.get('/media/:sha', (req, res) => media(req, res, req.params.sha));
+```
+
+`open(sha256, { start, end })` reads an inclusive range; `list(prefix)` lists logical keys. Only the folder backend ships; an object-store backend satisfies the same interface (mapping in `src/fileupload/MediaStore.ts`).
 
 ## Hook reference
 

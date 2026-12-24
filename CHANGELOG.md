@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **MediaStore** (`./fileupload`, additive): a content-addressed store for media and model files. `FolderMediaStore` is its folder backend: `put` (stream or buffer, hashed while streaming, one object per sha256, optional `maxBytes` and MIME `type`), `stat`, `open` with an inclusive byte range, `url` (the host's route, `/media/<sha256>` by default; the interface allows a signed URL later), `list` by logical-key prefix, `link` and `resolve` (logical key to sha256). `createMediaHandler(store)` is a framework-free `(req, res, sha256?)` handler serving GET/HEAD with `Range` (200, 206, 416), `Accept-Ranges`, the stored `Content-Type`, an ETag of the sha256 and an immutable cache header. No cloud backend ships (no cloud SDK); the interface comment maps one. `FileBlobStore` and `FileUploadService` are unchanged.
+
 ## 0.173.0 — 2026-12-23
 
 - **`./scenario`: an agent that works in steps before code.** `PackAgent.steps` (`PackAgentStep`: `file`, `title`, `by: 'person'`, `tasks`) names one to seven files, in order, that an agent drafts one at a time and a person accepts before any code is written; with `tasks` a file is a checklist whose ticks leave it accepted. In `workspace.json`, in place of `gate`. The pack check refuses `gate` beside `steps`, a file named twice and a second checklist. Accepting, and holding the agent to it, is the host's.
